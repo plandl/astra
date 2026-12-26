@@ -39,3 +39,64 @@ test("bounded execution and recovery", async () => {
   );
   assert.equal((await evaluate(base)).length, 1);
 });
+
+import { cliEnv, requireChatGPT } from "./generate.mjs";
+import { interpret } from "./voice.js";
+import { batches, meshFor } from "./engine/geometry.js";
+import { surfaces } from "./engine/skins.js";
+import { LOOKS } from "./engine/catalog.js";
+import { Studio } from "./engine/renderer.js";
+
+test("CLI authentication fails closed and removes API key configuration", () => {
+  assert.deepEqual(
+    cliEnv({
+      PATH: "path",
+      OPENAI_API_KEY: "test",
+      OPENAI_BASE_URL: "test",
+      CODEX_API_KEY: "test",
+    }),
+    { PATH: "path" },
+  );
+  requireChatGPT("Logged in using ChatGPT\n");
+  for (const status of ["Logged in using an API key", "", "Not logged in"])
+    assert.throws(() => requireChatGPT(status));
+});
+test("typed and spoken commands route to actions or semantic surfaces", () => {
+  assert.equal(interpret("Walk inside.").action, "walk");
+  assert.equal(interpret("Make the roof slate.").surface, "Roof");
+  assert.equal(interpret("Make the interior walls blue").surface, "Interior");
+  assert.equal(interpret("Glazed ceramic", "Tile").surface, "Tile");
+});
+test("scene batches preserve finite coordinates, UVs and the storey cut", () => {
+  const model = buildScene(
+    resolveSource(readFileSync("house.json", "utf8")).plan,
+  );
+  const layers = batches(model);
+  assert.ok(layers.some((b) => b.ceiling));
+  assert.deepEqual(new Set(layers.map((b) => b.storey)), new Set([0, 1]));
+  for (const b of layers) {
+    assert.ok(LOOKS[b.material]);
+    const mesh = meshFor(new Map(), b.material, b);
+    for (const attr of Object.values(mesh.geometry.attributes)) {
+      assert.equal(attr.count, b.positions.length / 3);
+      assert.ok(attr.array.every(Number.isFinite));
+    }
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  for (const keys of Object.values(surfaces))
+    for (const key of keys) assert.ok(LOOKS[key]);
+  for (const fn of [
+    "show",
+    "set",
+    "startWalk",
+    "walkOutside",
+    "stopWalk",
+    "setModelView",
+    "setShading",
+    "resetView",
+    "setSkins",
+    "dispose",
+  ])
+    assert.equal(typeof Studio.prototype[fn], "function");
+});

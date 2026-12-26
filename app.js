@@ -1,8 +1,9 @@
-import { resolveSource } from "@plandl/core";
-import { buildScene } from "@plandl/3d";
-import { PlanViewer3D } from "@plandl/3d/viewer";
+import { mountViewer } from "@plandl/viewer";
+import { Studio } from "./engine/renderer.js";
+import { surfaces } from "./engine/skins.js";
+import { interpret, voice } from "./voice.js";
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
-import { landscape } from "./landscape.js";
+
 import house from "./house.json";
 
 const $ = (s) => document.querySelector(s);
@@ -63,47 +64,56 @@ function paint([base, ...ops]) {
   map.anisotropy = 8;
   return { map, roughness: base[3] };
 }
-const viewer = new PlanViewer3D($("#scene"));
-viewer.show(
-  buildScene(resolveSource(JSON.stringify(house)).plan),
-  { roof: true, sun: { azimuth: 145, altitude: 32, north: 0 } },
-  true,
-);
+let viewer;
+const baseline = location.search === "?original";
+class Demo extends Studio {
+  constructor(host) {
+    super(host);
+    viewer = this;
+    this.demoGarden = true;
+    this.setSkins(current());
+  }
+}
 function home() {
-  const k = Math.max(1, (1.29 * $("#scene").clientHeight) / innerWidth);
-  viewer.setModelView({
+  const k = Math.max(1.15, (1.32 * innerHeight) / innerWidth);
+  return handle.apply({
+    mode: "3d",
+    look: "outside",
     camera: {
       position: {
         x: 4650 + 12600 * k,
         y: 5400 - 20200 * k,
         z: 4500 + 4300 * k,
       },
-      target: { x: 4650, y: 5400, z: 4400 },
+      target: { x: 4650, y: 5400, z: 4000 },
       fov: 38,
     },
   });
 }
-home();
-const style = landscape(viewer);
-let enhanced = true;
-style(true);
-$("#compare").onclick = () => {
-  enhanced = !enhanced;
-  style(enhanced);
-  render(current());
-  $("#compare").textContent = enhanced ? "Original" : "Skin Lab";
-};
 $("#home").onclick = home;
-const targets = {
-  Walls: ["outer-wall"],
-  Roof: ["roof-tile", "roof"],
-  Frames: ["frame"],
-};
-const original = new Map();
-for (const key of Object.values(targets).flat()) {
-  const { map, roughness, color } = viewer.materials.get(key);
-  original.set(key, { map, roughness, color: color.clone() });
+function views(open) {
+  document.body.classList.toggle("views", open);
+  $("#views").setAttribute("aria-expanded", String(open));
+  if (open) tools(false);
 }
+$("#views").onclick = () => views(!document.body.classList.contains("views"));
+function tools(open) {
+  if (open) views(false);
+  $("#tools").hidden = !open;
+  $("#more").setAttribute("aria-expanded", String(open));
+}
+$("#more").onclick = () => tools($("#tools").hidden);
+$("#scene").addEventListener("pointerdown", () => tools(false));
+$("#compare").onclick = () => {
+  const state = handle.state();
+  if (baseline) location.href = "/";
+  else
+    window.open(
+      "/?original#" + encodeURIComponent(JSON.stringify(state)),
+      "_blank",
+      "noopener",
+    );
+};
 let history = [{}],
   index = 0,
   surface = "Walls",
@@ -112,35 +122,21 @@ const current = () => history[index];
 function buttons() {
   $("#undo").disabled = busy || index === 0;
   $("#redo").disabled = busy || index === history.length - 1;
-  for (const b of document.querySelectorAll("footer button, input"))
+  for (const b of document.querySelectorAll(
+    "footer button, footer input, footer select, #ideas button,#fault,#reset,#load",
+  ))
     b.disabled = busy;
   $("#status").classList.toggle("busy", busy);
 }
 function render(snapshot) {
-  for (const [name, keys] of Object.entries(targets)) {
-    for (const key of keys) {
-      const mat = viewer.materials.get(key),
-        skin = snapshot[name] ?? original.get(key);
-      mat.map = skin.map;
-      mat.bumpMap = enhanced && name !== "Frames" ? skin.map : null;
-      mat.bumpScale = 0.012;
-      mat.color.set(
-        enhanced && skin.color
-          ? { Roof: 0x574b49, Frames: 0x303537, Walls: 0xffebcb }[name]
-          : (skin.color ?? 0xffffff),
-      );
-      mat.roughness = skin.roughness;
-      mat.needsUpdate = true;
-    }
-  }
-  viewer.render();
+  viewer?.setSkins(snapshot);
 }
 function preview(snapshot) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => finish(Error("Frame timeout")), 5000);
     function finish(error) {
       clearTimeout(timeout);
-      viewer.onRender = undefined;
+      viewer.afterFrame = undefined;
       window.removeEventListener("error", fail);
       if (error) {
         render(current());
@@ -151,7 +147,7 @@ function preview(snapshot) {
       finish(Error(e.message));
     }
     window.addEventListener("error", fail);
-    viewer.onRender = () => finish();
+    viewer.afterFrame = () => finish();
     try {
       render(snapshot);
     } catch (e) {
@@ -194,6 +190,9 @@ async function run(test = false) {
     ? "Fix the incorrect drawing function name to make a dark teal material with fine gold vertical stripes."
     : $("#prompt").value.trim();
   if (!request) return;
+  tools(false);
+  if (handle.state().mode === "2d") await home();
+  if (!viewer) return notify("Open the 3D view first.");
   lastCode = "";
   busy = true;
   buttons();
@@ -244,7 +243,7 @@ async function run(test = false) {
 }
 $("form").onsubmit = (e) => {
   e.preventDefault();
-  run();
+  command($("#prompt").value);
 };
 $("#fault").onclick = () => run(true);
 $("#inspect").onclick = () => {
@@ -283,14 +282,18 @@ const choices = {
     ["Ink", "#262734", "Satin black steel"],
   ],
 };
-function select(button) {
-  $(".active").classList.remove("active");
-  button.classList.add("active");
-  surface = button.textContent;
-  $("#prompt").placeholder =
-    "Describe a finish for the " + surface.toLowerCase() + "…";
-  $("#ideas").replaceChildren($("#ideas small"));
-  for (const [label, color, description] of choices[surface]) {
+
+for (const name of Object.keys(surfaces))
+  $("#surface").add(new Option(name, name));
+function select(name) {
+  surface = name;
+  $("#surface").value = name;
+  $("#ideas").replaceChildren();
+  for (const [label, color, description] of choices[name] ?? [
+    ["Oak", "#af8458", "Natural white oak"],
+    ["Linen", "#dfd9c7", "Fine woven linen texture"],
+    ["Forest", "#30463c", "Forest green satin paint"],
+  ]) {
     const chip = document.createElement("button"),
       dot = document.createElement("i");
     dot.style.background = color;
@@ -301,9 +304,133 @@ function select(button) {
     };
     $("#ideas").append(chip);
   }
-  status("Astra 6.3 · Codex CLI");
 }
-for (const b of $("#targets").children) b.onclick = () => select(b);
-render(current());
-select($(".active"));
-log("House ready · original materials");
+$("#surface").onchange = (e) => select(e.target.value);
+$("#reset").onclick = () => {
+  commit({});
+  render({});
+  buttons();
+  tools(false);
+  status("Original finishes restored");
+};
+// A skin file contains source only. Imported programs take the same isolated
+// validation path as new generations, and the whole set commits in one frame.
+$("#save").onclick = () => {
+  const finishes = Object.fromEntries(
+    Object.entries(current()).map(([name, skin]) => [name, skin.code]),
+  );
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify({ version: 1, finishes }, null, 2)], {
+      type: "application/json",
+    }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "house.skin.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("#load").onclick = () => $("#file").click();
+$("#file").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file || busy) return;
+  tools(false);
+  busy = true;
+  buttons();
+  notify("");
+  const next = {};
+  try {
+    if (file.size > 300000) throw Error("Skin file too large");
+    const { version, finishes } = JSON.parse(await file.text());
+    if (
+      version !== 1 ||
+      !finishes ||
+      typeof finishes !== "object" ||
+      Array.isArray(finishes)
+    )
+      throw Error("Invalid skin format");
+    for (const [name, code] of Object.entries(finishes)) {
+      if (!Object.hasOwn(surfaces, name) || typeof code !== "string")
+        throw Error("Unknown surface or invalid code");
+      next[name] = { ...paint(await compile(code)), code };
+    }
+    if (handle.state().mode === "2d") await home();
+    await preview(next);
+    commit(next);
+    status("Skin loaded");
+  } catch (e) {
+    for (const skin of Object.values(next)) skin.map.dispose();
+    notify(e.message);
+  } finally {
+    busy = false;
+    buttons();
+  }
+};
+const handle = mountViewer($("#scene"), {
+  source: JSON.stringify(house),
+  ...(baseline ? {} : { three: async () => ({ PlanViewer3D: Demo }) }),
+});
+const clock = (minutes) =>
+  handle.apply({
+    mode: "3d",
+    sun: { latitude: 40, longitude: 0, dayOfYear: 263, minutes, north: 0 },
+  });
+function command(text) {
+  if (busy) return;
+  notify("");
+  tools(false);
+  $("#prompt").value = text;
+  const result = interpret(text, surface);
+  if (result.surface) {
+    select(result.surface);
+    run();
+    return;
+  }
+  if (
+    ["sunset", "night", "noon", "plan", "top", "walk"].includes(result.action)
+  )
+    views(true);
+  const actions = {
+    home,
+    undo: () => $("#undo").click(),
+    redo: () => $("#redo").click(),
+    outside: () => handle.apply({ mode: "3d", look: "outside" }),
+    top: () => handle.apply({ mode: "3d", look: "top" }),
+    plan: () => handle.apply({ mode: "2d" }),
+    walk: async () => {
+      if (handle.state().mode === "2d") await home();
+      viewer?.startWalk();
+    },
+    sunset: () => clock(1060),
+    night: () => clock(1320),
+    noon: () => clock(720),
+    resetSun: () => handle.apply({ mode: "3d" }),
+  };
+  $("#prompt").value = "";
+  status(text);
+  actions[result.action]();
+}
+select("Walls");
+if (baseline) {
+  views(true);
+  $("#compare").textContent = "Open Skin Lab";
+  $("footer").style.display = "none";
+  $("#more").parentNode.replaceChildren($("#compare"));
+  $(".brand").textContent = "PlanDL · Original";
+  handle.apply(
+    JSON.parse(decodeURIComponent(location.hash.slice(1) || "%7B%7D")),
+  );
+} else {
+  voice($("#mic"), status, command, (message) => {
+    status("Tap to speak");
+    notify(message);
+  });
+  home()
+    .then(() => {
+      if (viewer) viewer.wheelZooms = true;
+      status("Tap to speak");
+      log("Studio ready");
+    })
+    .catch((e) => notify(e.message));
+}

@@ -1,0 +1,401 @@
+import * as T from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import {
+  cutStorey,
+  solidShown,
+  coverGrid,
+  SUMMER,
+  occlusionFor,
+  skyLight,
+  sunColour,
+  sunVector,
+  sunStrength,
+  lampsOn,
+} from "@plandl/3d";
+import { SkyDome } from "../node_modules/@plandl/3d/dist/sky.js";
+import {
+  GroundMaterial,
+  GROUND_REACH,
+  groundGeometry,
+} from "../node_modules/@plandl/3d/dist/ground.js";
+import {
+  SeasonUniforms,
+  PlantMesh,
+  addSnow,
+} from "../node_modules/@plandl/3d/dist/season-look.js";
+import { FestiveLights } from "../node_modules/@plandl/3d/dist/festive.js";
+import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
+import { Interaction, glowTexture } from "./interaction.js";
+import { SkinLibrary } from "./skins.js";
+import { LOOKS, PLANT_ROLES, NO_SHADOW } from "./catalog.js";
+import { meshFor, batches } from "./geometry.js";
+import { film } from "./film.js";
+import { reveals } from "./details.js";
+import { landscape } from "../landscape.js";
+
+export class Studio extends Interaction {
+  scene = new T.Scene();
+  camera = new T.PerspectiveCamera(40, 1, 0.05, 500);
+  sky = new SkyDome();
+  ambient = new T.AmbientLight();
+  fill = new T.HemisphereLight();
+  key = new T.DirectionalLight();
+  masks = new SeasonUniforms();
+  library = new SkinLibrary(this.masks);
+  materials = this.library.materials;
+  ghost = new T.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+    shadowSide: T.FrontSide,
+  });
+  buckets = [];
+  shaded = occlusionFor("auto");
+  constructor(host) {
+    super();
+    this.canvas = document.createElement("canvas");
+    this.canvas.className = "plandl-3d-canvas";
+    host.append(this.canvas);
+    const gpu = (this.renderer = new T.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: "high-performance",
+    }));
+    gpu.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    gpu.toneMapping = T.ACESFilmicToneMapping;
+    gpu.shadowMap.enabled = true;
+    gpu.shadowMap.type = T.PCFShadowMap;
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.setScalar(
+      Math.min(4096, gpu.capabilities.maxTextureSize),
+    );
+    Object.assign(this.key.shadow, {
+      bias: -0.00012,
+      normalBias: 0.012,
+      radius: 3.8,
+    });
+    const env = new T.PMREMGenerator(gpu),
+      studio = new RoomEnvironment();
+    this.probe = env.fromScene(studio, 0.035);
+    this.scene.environment = this.probe.texture;
+    this.scene.environmentRotation.x = Math.PI / 2;
+    env.dispose();
+    studio.dispose();
+    this.ground = new T.Mesh(
+      new T.PlaneGeometry(),
+      new GroundMaterial(textureFor("ground")),
+    );
+    this.ground.scale.set(2 * GROUND_REACH, 2 * GROUND_REACH, 1);
+    addSnow(this.ground.material, this.masks, { ground: true });
+    this.sky.mesh.userData.noAO = true;
+    // Compress solar scattering before bloom, preserving a blue horizon.
+    const dome = this.sky.mesh.material;
+    dome.fragmentShader = dome.fragmentShader.replace(
+      "gl_FragColor = vec4( sky, 1.0 );",
+      `
+      vec3 skyDay=sky/(1.0+sky)*vec3(.48,.79,1.22);
+      gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);`,
+    );
+    this.porch = new T.PointLight(0xffc474, 0, 6, 2);
+    this.porch.position.set(4.8, -0.37, 2.45);
+    this.scene.add(this.porch);
+    this.glowMaterial = new T.MeshBasicMaterial({
+      color: 0xffbf79,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      map: glowTexture(),
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    this.beamMaterial = this.glowMaterial.clone();
+    this.beamMaterial.side = T.DoubleSide;
+    this.beamMaterial.color.set(0xeefaff);
+    this.festive = new FestiveLights(this.materials.get("evergreen"));
+    this.scene.add(
+      this.ambient,
+      this.fill,
+      this.key,
+      this.key.target,
+      this.sky.mesh,
+      this.ground,
+      this.festive.group,
+    );
+    this.bindControls();
+    this.fit();
+  }
+  meshOf(key, sink) {
+    return meshFor(this.materials, key, sink);
+  }
+  clearModel() {
+    for (const { mesh } of this.buckets) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+    }
+    this.buckets = [];
+    if (this.detail) {
+      this.detail.removeFromParent();
+      this.detail.dispose();
+      this.detail.geometry.dispose();
+      this.detail = null;
+    }
+    if (this.garden) {
+      this.garden.removeFromParent();
+      for (const mesh of this.garden.children) {
+        mesh.dispose();
+        mesh.material.dispose();
+        mesh.geometry.dispose();
+      }
+      this.garden = null;
+    }
+  }
+  show(model, options = this.options, reset = false) {
+    const first = !this.model;
+    this.clearModel();
+    this.model = model;
+    this.masks.setCovers(
+      coverGrid(
+        model.solids.filter((s) =>
+          ["slab", "roof", "carport-roof"].includes(s.kind),
+        ),
+        model.bounds,
+      ),
+    );
+    for (const batch of batches(model)) {
+      const { storey, ceiling, material, plants } = batch;
+      const mesh = this.meshOf(material, batch);
+      const plant = plants.length
+        ? new PlantMesh(
+            mesh,
+            new Float32Array(plants),
+            PLANT_ROLES[material],
+            new T.Color(LOOKS[material].colour),
+          )
+        : null;
+      this.buckets.push({ mesh, plant, material, storey, ceiling });
+      this.scene.add(mesh);
+    }
+    this.buildDoors(model);
+    this.buildFires(model);
+    this.buildLights(model);
+    this.buildMirrors(model);
+    this.festive.build(model.festive);
+    this.aimDoors(this.isWalking, true);
+    const { min, max } = model.bounds;
+    this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
+    this.cutKey = null;
+    this.season = null;
+    if (this.demoGarden) {
+      this.garden = landscape(this);
+      this.detail = reveals(model, this.materials.get("frame"));
+      this.scene.add(this.detail);
+    }
+    if (this.walking) {
+      const world = this.walkWorld(model),
+        p = this.walking.walker;
+      if (
+        world.clear(p.x, p.y, p.z) &&
+        Math.abs(world.floorAt(p.x, p.y, p.z) - p.z) < 1
+      )
+        this.walking.world = world;
+      else if (!this.startWalk()) this.stopWalk();
+    } else if (first || reset) this.fly(this.restAt("home"), 0);
+    this.set(options);
+  }
+  set(options) {
+    this.options = options;
+    const model = this.model;
+    if (!model) return;
+    const walking = this.isWalking && !this.walking.arriving;
+    const roof = walking || !!options.roof,
+      cut = cutStorey(model.storeys.length, options.storey, walking);
+    const excavation = model.groundCuts?.[cut],
+      key = excavation ? cut : -1;
+    if (key !== this.cutKey) {
+      this.cutKey = key;
+      this.ground.position.z =
+        (excavation?.level ?? model.ground) / 1000 - 0.002;
+      this.ground.geometry.dispose();
+      this.ground.geometry = groundGeometry(
+        excavation?.holes ?? model.groundHoles,
+        this.ground.position,
+      );
+    }
+    this.ground.receiveShadow = cut >= (model.groundStorey ?? 0);
+    const season = options.season ?? SUMMER;
+    this.masks.setSeason(season);
+    for (const b of this.buckets) {
+      const visible = solidShown(b, cut, roof);
+      b.mesh.material = visible ? this.materials.get(b.material) : this.ghost;
+      b.mesh.visible = visible || !NO_SHADOW.has(b.material);
+      if (this.season !== season) b.plant?.apply(season);
+    }
+    this.season = season;
+    for (const door of this.doors) {
+      door.shown = door.solid.storey <= cut;
+      for (const m of door.meshes)
+        m.material = door.shown
+          ? this.materials.get(m.userData.material)
+          : this.ghost;
+    }
+    this.aimDoors(walking, false);
+    for (const fire of this.fires) fire.shown = fire.solid.storey <= cut;
+    this.showFires();
+    if (this.garden) {
+      const whole = roof && cut >= model.storeys.length - 1;
+      this.detail.visible = whole;
+      this.garden.visible = whole;
+      // Context planting must not change the plan's daylight study.
+      this.detail.castShadow = !options.sun;
+      for (const m of this.garden.children) {
+        m.castShadow = !options.sun;
+        m.visible = !m.userData.grass || season.snow < 0.45;
+        m.material.color
+          .setRGB(1, 1, 1)
+          .lerp(new T.Color(0xffbb72), season.turn * 0.5);
+      }
+    }
+    const sun = options.sun ?? { azimuth: 230, altitude: 23, north: 0 };
+    const dusk = lampsOn(sun.altitude);
+    this.dusk = dusk;
+    this.porch.intensity = this.demoGarden && roof ? dusk * 14 : 0;
+    this.festive.show(season.festive, dusk, cut, roof);
+    this.lightHouse(dusk, cut, walking);
+    for (const name of ["pane", "glass"]) {
+      const mat = this.materials.get(name);
+      mat.opacity = walking ? 0.19 : 0.63 + dusk * 0.22;
+      mat.metalness = walking ? 0.05 : 0.34;
+      mat.roughness = 0.14;
+    }
+    this.light(sun, walking, roof);
+    this.render();
+  }
+  light(sun, walking, roof) {
+    const sky = skyLight(sun.altitude),
+      v = sunVector(sun, sun.north);
+    const cold = this.season.cold;
+    this.sky.setHaze(cold);
+    this.sky.update(v, sun.altitude, sky.background);
+    this.scene.background = new T.Color(sky.background);
+    this.ground.material.setHaze(sky.background);
+    this.scene.fog = roof ? new T.FogExp2(sky.background, 0.0065) : null;
+    this.renderer.toneMappingExposure = walking ? 1.21 : roof ? 0.91 : 1.07;
+    this.scene.environmentIntensity = sky.environment * (walking ? 1.45 : 1.07);
+    this.fill.color.set(sky.sky).lerp(new T.Color(0xc8dcff), cold * 0.15);
+    this.fill.groundColor.set(sky.ground);
+    this.fill.intensity = sky.hemisphere * (roof ? 0.83 : 1.14);
+    if (this.dusk > 0) {
+      this.fill.color.lerp(new T.Color(0x91b8ff), this.dusk);
+      this.fill.intensity += 0.48 * this.dusk;
+      this.renderer.toneMappingExposure += 0.42 * this.dusk;
+    }
+    const key = this.key;
+    key.visible = sun.altitude > 0;
+    if (!key.visible) return;
+    const { r, g, b } = sunColour(sun.altitude);
+    key.color
+      .setRGB(r, g, b, T.SRGBColorSpace)
+      .lerp(new T.Color(0xcadeff), cold * 0.28);
+    key.intensity = (1.4 + 2.8 * sunStrength(sun.altitude)) * (1 - cold * 0.22);
+    const { min, max } = this.model.bounds;
+    const radius = Math.max(
+      5,
+      Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2000,
+    );
+    const span =
+      radius +
+      Math.min(24, (max.z - this.model.ground) / 2000 / Math.max(0.05, v.z)) *
+        0.62;
+    const focus = key.target.position.set(
+      (min.x + max.x) / 2000,
+      (min.y + max.y) / 2000,
+      (min.z + max.z) / 2000,
+    );
+    key.position
+      .set(v.x, v.y, v.z)
+      .multiplyScalar(span * 2)
+      .add(focus);
+    const cam = key.shadow.camera;
+    Object.assign(cam, {
+      left: -span,
+      right: span,
+      bottom: -span,
+      top: span,
+      near: 0.05,
+      far: span * 4,
+    });
+    cam.updateProjectionMatrix();
+  }
+  setSkins(snapshot) {
+    this.library.apply(snapshot);
+    this.render();
+  }
+  setShading(mode) {
+    this.shaded = occlusionFor(
+      mode,
+      matchMedia("(min-width: 680px) and (pointer: fine)").matches,
+    );
+    if (!this.shaded) this.releaseFilm();
+    this.render();
+  }
+  releaseFilm() {
+    for (const pass of this.composer?.passes ?? []) pass.dispose();
+    this.composer?.dispose();
+    this.composer = null;
+  }
+  render() {
+    if (this.frame || this.closed) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.sky.follow(this.camera.position);
+      this.aimMirrors();
+      if (this.shaded) {
+        this.composer ??= film(this.renderer, this.scene, this.camera);
+        this.composer.glow.enabled = this.dusk > 0.02;
+        this.composer.render();
+      } else this.renderer.render(this.scene, this.camera);
+      this.onRender?.();
+      this.afterFrame?.();
+    });
+  }
+  dispose() {
+    this.closed = true;
+    for (const id of [
+      this.frame,
+      this.walking?.loop,
+      this.hoverFrame,
+      this.swinging,
+      this.flickering,
+    ])
+      cancelAnimationFrame(id);
+    this.cancelFlight();
+    this.stopSpin();
+    this.resize.disconnect();
+    this.controls.dispose();
+    this.clearModel();
+    this.dropFires();
+    this.dropMirrors();
+    this.releaseFilm();
+    this.scene.traverse((o) => {
+      o.geometry?.dispose();
+      o.dispose?.();
+    });
+    this.glowMaterial.map.dispose();
+    this.ground.material.map?.dispose();
+    for (const resource of [
+      this.library,
+      this.gripMaterial,
+      this.festive,
+      this.flameMaterial,
+      this.ghost,
+      this.ground.material,
+      this.beamMaterial,
+      this.glowMaterial,
+      this.masks,
+      this.sky,
+      this.probe,
+      this.renderer,
+    ])
+      resource.dispose();
+    this.canvas.remove();
+  }
+}

@@ -3,6 +3,7 @@
   "plan:House":{
     "note":"A two-storey house on a 10 x 10 m block with an entrance porch. Both storeys share one grid, so walls and the stair line up between floors.",
     "grid":{"lines_x":[1600,4000,5600,9300],"lines_y":[1500,2900,4800,7000,8200,10800]},
+    "group:Living":{"label":"Living room seating","default":"Chaise"},
     "storey:Ground":{"level":0,
       "label":"Ground floor",
       "height":3200,
@@ -83,7 +84,8 @@
           "curtains":true
         },
         "table":{"wall":"top","offset":1200,"padding":1100,"width":1800},
-        "sofa":{"wall":"top","offset":5800,"padding":200,"width":2800,"chaise":"end"}
+        "sofa:1:Living:Chaise":{"wall":"top","offset":5800,"padding":200,"width":2800,"chaise":"end"},
+        "sofa:1:Living:Compact":{"wall":"top","offset":5800,"padding":200,"width":2000}
       },
       "terrace:Porch":{"x":[2,3],"y":[0,1]},
       "stair:Stair":{

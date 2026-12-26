@@ -1,310 +1,447 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Skin Lab · PlanDL</title>
+  <link rel="stylesheet" href="/viewer.css" />
   <style>
     * {
       box-sizing: border-box;
     }
     body {
       margin: 0;
-      color: #1a302c;
-      background: #dce7ed;
+      background: #cbdbe0;
+      color: #172f2b;
       font:
-        14px -apple-system,
-        BlinkMacSystemFont,
-        Arial,
+        14px system-ui,
         sans-serif;
+      --plandl-color-accent: #12604f;
+      --plandl-color-accent-wash: #daefe7;
+      --plandl-color-accent-deep: #114c40;
+      --plandl-color-focus: #319473;
     }
     #scene {
       position: fixed;
-      inset: 0 0 148px;
+      inset: 0;
+      margin: 0;
     }
-    #scene canvas {
-      display: block;
+    #scene .plandl-view-canvas {
+      border: 0;
+      border-radius: 0;
+      height: 100%;
+      background: #fcfbf7;
+    }
+    #scene .plandl-3d,
+    #scene .plandl-drawing {
+      height: 100% !important;
+      min-height: 0;
+    }
+    #scene .plandl-drawing > svg:not(.plandl-walk-figure) {
       width: 100%;
       height: 100%;
-      touch-action: none;
+    }
+    .plandl-view-caption {
+      position: absolute;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94%, 820px);
+      z-index: 4;
+    }
+    .plandl-view-caption > .plandl-controls {
+      background: #fffc;
+      padding: 6px;
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 4px 20px #182e3221;
+      margin: 0;
     }
     header,
     footer,
-    .row,
-    nav,
-    form {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    #tools,
+    #status,
+    dialog {
+      position: fixed;
+      z-index: 6;
     }
     header,
-    footer {
-      position: fixed;
-      left: 0;
-      right: 0;
-      justify-content: space-between;
+    header > div,
+    footer,
+    footer form,
+    .brand,
+    #ideas,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     header {
-      top: 0;
-      padding: 18px 22px;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      justify-content: space-between;
       pointer-events: none;
     }
-    header > * {
+    header > div {
       pointer-events: auto;
     }
     .panel,
-    details[open],
     dialog {
-      background: #fffffcf7;
+      background: #fffffff0;
+      backdrop-filter: blur(16px);
+      border: 1px solid #ffffff99;
       box-shadow:
-        0 4px 24px #152d3021,
+        0 5px 24px #152d3026,
         0 1px 3px #152d3012;
-      border: 1px solid #ffffff85;
       border-radius: 16px;
-    }
-    .panel {
-      padding: 5px;
+      padding: 4px;
     }
     .brand {
-      font-weight: 650;
-      font-size: 17px;
       letter-spacing: -0.5px;
-      padding: 9px 14px;
+      font-weight: 680;
+      font-size: 16px;
+      padding: 8px 13px;
     }
-    svg {
-      width: 24px;
-      stroke: #00745b;
-      fill: none;
-      stroke-width: 1.8;
-      stroke-linejoin: round;
-    }
-    small {
+    .brand small {
       font:
-        500 11px ui-monospace,
+        11px ui-monospace,
         monospace;
       letter-spacing: 1px;
-      text-transform: uppercase;
-      color: #54726b;
+      color: #57736b;
     }
-    button,
-    input {
+    header svg,
+    footer svg {
+      width: 22px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    :where(header, footer, #tools, dialog) button,
+    input,
+    select#surface {
       font: inherit;
       color: inherit;
     }
-    button {
-      border: 0;
-      padding: 9px 12px;
+    :where(header, footer, #tools, dialog) button,
+    select#surface {
       cursor: pointer;
-      border-radius: 11px;
-      background: transparent;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 12px;
+      background: none;
       font-weight: 550;
+      font-size: 13px;
     }
-    button:hover {
-      background: #e6eee9;
+    :where(header, footer, #tools, dialog) button:hover {
+      background: #daede6;
     }
     button:disabled {
       opacity: 0.4;
       cursor: default;
     }
-    button.primary {
-      background: #006650;
-      color: white;
-      padding: 13px 20px;
-    }
-    .primary:hover {
-      background: #014e41;
-    }
     footer {
-      bottom: 0;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
       flex-direction: column;
-      background: #fafbf7;
-      padding: 14px 16px 16px;
-      border-top: 1px solid #dde4de;
+      max-width: 96%;
+      width: 430px;
+      gap: 10px;
     }
-    .wrap {
-      width: min(800px, 100%);
-      display: grid;
-      gap: 9px;
-    }
-    nav {
-      justify-content: space-between;
-    }
-    #targets button {
-      font-size: 13px;
-    }
-    #targets .active {
-      background: #d9ede5;
-      color: #005b47;
-    }
-    form {
-      background: white;
+    footer form {
+      width: 100%;
       padding: 5px;
-      border: 1px solid #c4d2ca;
-      border-radius: 16px;
-      box-shadow: 0 2px 6px #163c2010;
     }
-    form:focus-within {
-      border-color: #00745b;
-    }
-    input {
+    #prompt {
+      min-width: 0;
       flex: 1;
-      min-width: 10px;
       border: none;
-      outline: 0;
       background: transparent;
-      padding: 9px;
-      font-size: 16px;
+      outline: 0;
+      padding: 6px;
+      font-size: 15px;
     }
-    #ideas {
-      flex-wrap: wrap;
+    #surface {
+      background: #e6eee9;
+      max-width: 100px;
     }
-    #ideas button {
-      font-size: 12px;
-      padding: 5px 10px;
-      border: 1px solid #d9e0db;
-      border-radius: 20px;
-      background: white;
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    #ideas button:hover {
-      border-color: #006650;
-    }
-    i {
-      width: 13px;
-      height: 13px;
+    #mic {
+      display: grid;
+      place-items: center;
+      background: #075744;
+      color: white;
+      border: 2px solid #fffa;
+      height: 72px;
+      width: 72px;
       border-radius: 50%;
-      display: inline-block;
+      box-shadow:
+        0 0 0 7px #ffffff46,
+        0 5px 20px #1729254d;
     }
-    #status {
-      font-size: 13px;
-      color: #365f55;
+    #mic svg {
+      width: 31px;
     }
-    #status.busy {
+    #mic:hover {
+      background: #08745a;
+    }
+    #mic[aria-pressed="true"] {
+      background: #ae4232;
       animation: pulse 1s infinite alternate;
     }
     @keyframes pulse {
       to {
-        opacity: 0.45;
+        box-shadow: 0 0 0 14px #fff6;
       }
     }
+    #status {
+      position: static;
+      background: #132921d9;
+      border-radius: 18px;
+      color: white;
+      padding: 6px 14px;
+      font-size: 12px;
+      text-align: center;
+    }
+    #notice {
+      position: fixed;
+      bottom: 212px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 7;
+      padding: 10px 14px;
+      max-width: 94vw;
+      width: max-content;
+    }
+    #tools {
+      right: 18px;
+      top: 62px;
+      padding: 14px;
+      width: min(95%, 340px);
+      max-height: 70vh;
+      overflow: auto;
+    }
+    #tools h3 {
+      font-size: 12px;
+      color: #537167;
+      margin: 6px 8px;
+    }
+    #ideas {
+      flex-wrap: wrap;
+      margin: 7px 0 16px;
+    }
+    #ideas button {
+      border: 1px solid #ccd9d4;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
     dialog {
-      width: min(680px, 94%);
-      padding: 22px;
-      color: inherit;
+      width: min(680px, 95%);
+      padding: 20px;
     }
     dialog::backdrop {
       background: #102c2855;
     }
     pre {
-      background: #162e2a;
-      color: #daeee6;
-      border-radius: 12px;
+      background: #142e29;
+      color: #def7ed;
       padding: 14px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+      border-radius: 10px;
       max-height: 42vh;
+      white-space: pre-wrap;
       overflow: auto;
     }
     #log {
       max-height: 25vh;
+      line-height: 1.6;
       overflow: auto;
-      line-height: 1.65;
     }
-    #notice {
-      position: fixed;
-      bottom: 170px;
-      left: 50%;
-      transform: translateX(-50%);
-      padding: 10px 15px;
-      max-width: 95%;
-      width: max-content;
+    #tools p {
+      margin: 8px;
+      font-size: 13px;
+      color: #45635c;
     }
-    @media (max-width: 660px) {
-      header {
-        padding: 8px;
-        gap: 4px;
-      }
-      .brand {
-        font-size: 14px;
-        padding: 8px;
-      }
-      .brand small,
-      nav small {
+    #scene .plandl-zoom,
+    #scene .plandl-north {
+      bottom: 24px;
+    }
+    @media (max-width: 615px) {
+      .brand small {
         display: none;
       }
-      button,
-      #targets button {
-        padding: 8px 6px;
-        font-size: 12px;
+      header {
+        left: 6px;
+        right: 6px;
       }
-      .row {
-        gap: 3px;
+      header button {
+        padding: 8px 6px;
+      }
+      header > div {
+        gap: 1px;
+      }
+      #scene .plandl-zoom,
+      #scene .plandl-north {
+        bottom: 85px;
+      }
+      #mic {
+        width: 59px;
+        height: 59px;
       }
       footer {
-        padding: 10px;
+        bottom: 12px;
       }
-      nav {
-        flex-wrap: wrap;
-        gap: 3px;
-      }
-      #ideas button {
-        padding: 4px 6px;
-      }
-      #scene {
-        bottom: 180px;
-      }
-      #notice {
-        bottom: 200px;
+    }
+    @media (max-height: 610px) {
+      footer {
+        flex-direction: row;
+        bottom: 6px;
       }
       #status {
-        font-size: 11px;
+        display: none;
       }
-      .primary {
+      #mic {
+        flex: none;
+        width: 54px;
+        height: 54px;
+      }
+      footer form {
+        min-width: 0;
+      }
+    }
+    #scene .plandl-hint {
+      top: 130px;
+    }
+    #scene .plandl-stage-full .plandl-hint {
+      top: 14px;
+    }
+    #scene:has(.plandl-stage-full) ~ header,
+    #scene:has(.plandl-stage-full) ~ footer {
+      display: none;
+    }
+    .plandl-view-caption .plandl-controls:has([data-layout]) {
+      max-width: 100%;
+    }
+    #tools {
+      z-index: 10;
+    }
+    #scene .plandl-3d-canvas {
+      outline: 0;
+    }
+    @media (min-width: 980px) {
+      .plandl-view-caption {
+        top: 12px;
+        width: calc(100% - 550px);
+        max-width: 830px;
+        left: 46%;
+      }
+    }
+    @media (max-width: 520px) {
+      header button {
+        font-size: 12px;
+        padding: 8px 5px;
+      }
+      .brand {
         font-size: 13px;
+        padding: 8px;
+      }
+      .brand svg {
+        width: 18px;
+      }
+      #scene .plandl-hint {
+        top: 178px;
+      }
+    }
+    body:not(.views) .plandl-view-caption {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    body:not(.views) #scene .plandl-hint {
+      top: 68px;
+    }
+    #views[aria-expanded="true"],
+    #more[aria-expanded="true"] {
+      background: #d7ece2;
+    }
+    @media (max-width: 520px) {
+      #home {
+        display: none;
+      }
+      .brand {
+        padding: 8px 5px;
+      }
+      .brand svg {
+        display: none;
       }
     }
   </style>
   <div id="scene"></div>
   <header>
-    <div class="row brand panel">
+    <div class="brand panel">
       <svg viewBox="0 0 24 24">
         <path d="M2 10 12 3l10 7v10H2zM8 20v-8l7-5M15 20v-7l-6-5" /></svg
-      >Skin Lab <small> / PlanDL</small>
+      >Skin Lab <small>/ PLANDL</small>
     </div>
-    <div class="row panel">
-      <button id="compare">Original</button><button id="home">Recenter</button
-      ><button id="undo" disabled>Undo</button
+    <div class="panel">
+      <button id="undo" disabled>Undo</button
       ><button id="redo" disabled>Redo</button
-      ><button id="inspect">Code &amp; log</button>
+      ><button id="home">Reset view</button
+      ><button id="views" aria-expanded="false">Views</button
+      ><button id="more" aria-expanded="false">Studio ▾</button>
     </div>
   </header>
+  <aside id="tools" class="panel" hidden>
+    <h3>Try a finish</h3>
+    <div id="ideas"></div>
+    <h3>Studio</h3>
+    <button id="compare">Original renderer</button
+    ><button id="inspect">Code &amp; log</button
+    ><button id="fault">Test repair</button
+    ><button id="reset">Reset finishes</button>
+    <button id="save">Save skin</button><button id="load">Load skin</button>
+    <input id="file" type="file" accept=".json" hidden />
+    <p>
+      Tap the mic, speak, then tap again. Try “Make the roof green copper”,
+      “Walk inside”, “Sunset” or “Undo”. One material per request.
+    </p>
+    <p>Local English transcription · Astra via Codex CLI</p>
+  </aside>
   <div hidden class="panel" id="notice" role="alert"></div>
   <footer>
-    <div class="wrap">
-      <nav>
-        <div class="row" id="targets">
-          <button class="active">Walls</button><button>Roof</button
-          ><button>Frames</button>
-        </div>
-        <span id="status" role="status">Loading house…</span
-        ><button id="fault">Test repair</button>
-      </nav>
-      <form>
-        <input
-          id="prompt"
-          required
-          maxlength="800"
-          aria-label="Describe a material"
-          placeholder="Describe a finish for the walls…"
-          autocomplete="off"
-        /><button class="primary" id="send">Generate ↗</button>
-      </form>
-      <div id="ideas" class="row"><small>Try</small></div>
-    </div>
+    <span id="status" role="status">Loading house…</span>
+    <button
+      id="mic"
+      aria-label="Speak a command"
+      aria-pressed="false"
+      title="Tap to speak, tap again to finish"
+    >
+      <svg viewBox="0 0 24 24">
+        <rect x="9" y="2" width="6" height="13" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6" />
+      </svg>
+    </button>
+    <form class="panel">
+      <select id="surface" aria-label="Surface"></select
+      ><input
+        id="prompt"
+        aria-label="Type a command"
+        autocomplete="off"
+        maxlength="800"
+        required
+        placeholder="Or type a request…"
+      /><button id="send" aria-label="Submit request">↑</button>
+    </form>
   </footer>
   <dialog>
-    <nav><b>Skin JavaScript</b><button id="close">Close ×</button></nav>
+    <div class="row">
+      <b>Skin JavaScript</b><button id="close">Close ×</button>
+    </div>
     <pre></pre>
     <h3>Session log</h3>
     <div id="log"></div>

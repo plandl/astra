@@ -17,6 +17,11 @@ for (const file of ["app.js", "worker.js"]) {
   });
   routes.set("/" + file, bundle.outputFiles[0].contents);
 }
+routes.set(
+  "/viewer.css",
+  await readFile("node_modules/@plandl/viewer/dist/viewer.css"),
+);
+routes.set("/?original", routes.get("/"));
 let busy = false;
 createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -28,9 +33,48 @@ createServer(async (req, res) => {
   if (req.method === "GET" && routes.has(req.url)) {
     res.setHeader(
       "Content-Type",
-      req.url === "/" ? "text/html; charset=utf-8" : "text/javascript",
+      req.url === "/viewer.css"
+        ? "text/css"
+        : req.url.startsWith("/?") || req.url === "/"
+          ? "text/html; charset=utf-8"
+          : "text/javascript",
     );
     return res.end(routes.get(req.url));
+  }
+  if (
+    req.url === "/speech" &&
+    req.method === "POST" &&
+    req.headers.origin === "http://" + host &&
+    req.headers["content-type"] === "application/octet-stream"
+  ) {
+    if (busy)
+      return res.writeHead(429).end("Please wait for the last command.");
+    busy = true;
+    try {
+      const buffers = [];
+      let bytes = 0;
+      for await (const part of req) {
+        bytes += part.length;
+        if (bytes > 16 * 16000 * 4)
+          return res.writeHead(413).end("Keep requests under 15 seconds.");
+        buffers.push(part);
+      }
+      if (bytes < 20000 || bytes % 4)
+        return res.writeHead(400).end("No speech detected.");
+      const { transcribe } = await import("./speech.mjs");
+      const audio = new Float32Array(
+        Uint8Array.from(Buffer.concat(buffers)).buffer,
+      );
+      res.end(await transcribe(audio));
+    } catch (e) {
+      console.error(e.message);
+      res
+        .writeHead(503)
+        .end("Local speech model unavailable. Type your request.");
+    } finally {
+      busy = false;
+    }
+    return;
   }
   if (
     req.method !== "POST" ||

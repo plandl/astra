@@ -5,17 +5,15 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
-  FogExp2,
   Group,
   InstancedMesh,
   MeshStandardMaterial,
   Object3D,
-  ACESFilmicToneMapping,
 } from "three";
 
 export function landscape(viewer) {
   const group = new Group();
-  const ground = viewer.ground.position.z;
+  const ground = viewer.model.ground / 1000;
   group.position.z = ground;
   viewer.scene.add(group);
   let seed = 203;
@@ -46,6 +44,28 @@ export function landscape(viewer) {
   const leaf = batch(new DodecahedronGeometry(0.5, 0));
   const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
   function tree(x, y, h) {
+    if (h > 6 && Math.hypot(x - 5, y - 5) < 26) {
+      trunk(x, y, h * 0.46, h * 0.039, h * 0.039, h * 0.92, 0x554632);
+      const color = [0x324e37, 0x758143, 0x566c33][Math.floor(rand() * 3)];
+      for (let n = 0; n < 65; n++) {
+        const a = rand() * 6.28,
+          k = rand(),
+          r = h * 0.22 * Math.sin(k * 3.14) * rand();
+        const d = h * (0.1 + rand() * 0.19);
+        leaf(
+          x + r * Math.cos(a),
+          y + r * Math.sin(a),
+          h * (0.37 + 0.59 * k),
+          d,
+          d,
+          d * 0.95,
+          color,
+          a,
+          k,
+        );
+      }
+      return;
+    }
     trunk(x, y, h * 0.27, h * 0.045, h * 0.045, h * 0.54, 0x614b38);
     const color = [0x23483f, 0x315645, 0x365745, 0x45674d][
       Math.floor(rand() * 4)
@@ -153,41 +173,20 @@ export function landscape(viewer) {
       mesh.setColorAt(i, color);
     });
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.grass = mesh.userData.noAO = items.length > 15000;
+    const snow = viewer.masks.snowDepth;
+    mesh.material.onBeforeCompile = (shader) => {
+      shader.uniforms.coverSnow = snow;
+      shader.fragmentShader =
+        "uniform float coverSnow;\n" +
+        shader.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+      float upFacing=inverseTransformDirection(normal,viewMatrix).z;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.94,.98),coverSnow*smoothstep(.08,.65,upFacing));`,
+        );
+    };
     group.add(mesh);
   }
-  const palette = {
-    door: 0x553222,
-    fascia: 0x393634,
-    soffit: 0x84684a,
-    pane: 0x587489,
-    glass: 0x668195,
-  };
-  const old = new Map(
-    Object.keys(palette).map((key) => {
-      const mat = viewer.materials.get(key);
-      return [key, { color: mat.color.clone(), opacity: mat.opacity }];
-    }),
-  );
-  const { renderer, scene } = viewer,
-    tone = renderer.toneMapping;
-  return (enabled) => {
-    group.visible = enabled;
-    viewer.set({
-      roof: true,
-      sun: {
-        azimuth: enabled ? 215 : 145,
-        altitude: enabled ? 22 : 32,
-        north: 0,
-      },
-    });
-    scene.fog = enabled ? new FogExp2(0xffedd5, 0.012) : null;
-    renderer.toneMapping = enabled ? ACESFilmicToneMapping : tone;
-    renderer.toneMappingExposure = enabled ? 0.87 : 1;
-    for (const [key, original] of old) {
-      const mat = viewer.materials.get(key);
-      mat.color.set(enabled ? palette[key] : original.color);
-      mat.opacity = enabled && mat.transparent ? 0.68 : original.opacity;
-    }
-    viewer.render();
-  };
+  return group;
 }

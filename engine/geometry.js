@@ -1,0 +1,97 @@
+import { BufferGeometry, Float32BufferAttribute, Mesh } from "three";
+import {
+  hash,
+  planarUvs,
+  prism,
+  shaped,
+  triangles,
+} from "../node_modules/@plandl/3d/dist/mesh.js";
+import { PLANT_ROLES, NO_SHADOW, SEE_THROUGH } from "./catalog.js";
+
+// Batch by cut plane and finish. All dimensions enter in millimetres.
+// The PlanDL shape tessellators output metres in a right-handed Z-up world.
+export function batches(model) {
+  const groups = new Map();
+  for (const [index, s] of model.solids.entries()) {
+    if (s.open && s.parts && s.grip) continue;
+    function layer(material) {
+      const key = [s.storey, !!s.ceiling, material].join("/");
+      if (!groups.has(key))
+        groups.set(key, {
+          material,
+          storey: s.storey,
+          ceiling: !!s.ceiling,
+          positions: [],
+          normals: [],
+          charts: [],
+          plants: [],
+        });
+      return groups.get(key);
+    }
+    if (s.parts) {
+      for (const [j, p] of s.parts.entries()) {
+        const group = layer(p.material),
+          start = group.positions.length;
+        shaped(
+          p.footprint,
+          p.bottom,
+          p.top,
+          p.form,
+          group,
+          Math.floor(hash(index, j) * 100000),
+        );
+        if (!PLANT_ROLES[p.material]) continue;
+        const t = p.plant;
+        const attr = t
+          ? [
+              t.x / 1000,
+              t.y / 1000,
+              t.z / 1000,
+              t.kind + Math.min(0.9999, t.seed),
+            ]
+          : [0, 0, 0, -1];
+        for (let i = start; i < group.positions.length; i += 3)
+          group.plants.push(...attr);
+      }
+    } else if (s.surfaces) {
+      for (const face of s.surfaces) {
+        const group = layer(face.material),
+          offset = (group.positions.length / 3) * 2;
+        const uv = triangles(group, face.positions, face.uvs);
+        if (face.uvs) group.charts.push({ offset, uv });
+      }
+    } else {
+      const side = (a, b) => {
+        const near = (m) =>
+          Math.hypot(m.x - (a.x + b.x) / 2, m.y - (a.y + b.y) / 2) < 1;
+        if (s.lining && s.lined?.some(near)) return layer(s.lining);
+        if (s.inside && !s.outdoors?.some(near)) return layer(s.inside);
+        return layer(s.sides ?? s.material);
+      };
+      prism(s.footprint, s.bottom, s.top, {
+        caps: layer(s.material),
+        sides: side,
+        top: s.finish ? layer(s.finish) : undefined,
+        bottom: s.under ? layer(s.under) : undefined,
+      });
+    }
+  }
+  return [...groups.values()].filter((g) => g.positions.length);
+}
+
+export function meshFor(materials, key, data) {
+  const g = new BufferGeometry();
+  const uv = planarUvs(data.positions, data.normals);
+  for (const chart of data.charts ?? []) uv.set(chart.uv, chart.offset);
+  for (const [name, values, size] of [
+    ["position", data.positions, 3],
+    ["normal", data.normals, 3],
+    ["uv", uv, 2],
+  ])
+    g.setAttribute(name, new Float32BufferAttribute(values, size));
+  const mesh = new Mesh(g, materials.get(key));
+  mesh.userData.material = key;
+  mesh.castShadow = !NO_SHADOW.has(key);
+  mesh.receiveShadow = !SEE_THROUGH.has(key);
+  return mesh;
+}
