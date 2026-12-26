@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skin Lab · PlanDL</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #1a302c;
+      background: #dce7ed;
+      font:
+        14px -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+    }
+    #scene {
+      position: fixed;
+      inset: 0 0 148px;
+    }
+    #scene canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    header,
+    footer,
+    .row,
+    nav,
+    form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      justify-content: space-between;
+    }
+    header {
+      top: 0;
+      padding: 18px 22px;
+      pointer-events: none;
+    }
+    header > * {
+      pointer-events: auto;
+    }
+    .panel,
+    details[open],
+    dialog {
+      background: #fffffcf7;
+      box-shadow:
+        0 4px 24px #152d3021,
+        0 1px 3px #152d3012;
+      border: 1px solid #ffffff85;
+      border-radius: 16px;
+    }
+    .panel {
+      padding: 5px;
+    }
+    .brand {
+      font-weight: 650;
+      font-size: 17px;
+      letter-spacing: -0.5px;
+      padding: 9px 14px;
+    }
+    svg {
+      width: 24px;
+      stroke: #00745b;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+    }
+    small {
+      font:
+        500 11px ui-monospace,
+        monospace;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #54726b;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      padding: 9px 12px;
+      cursor: pointer;
+      border-radius: 11px;
+      background: transparent;
+      font-weight: 550;
+    }
+    button:hover {
+      background: #e6eee9;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button.primary {
+      background: #006650;
+      color: white;
+      padding: 13px 20px;
+    }
+    .primary:hover {
+      background: #014e41;
+    }
+    footer {
+      bottom: 0;
+      flex-direction: column;
+      background: #fafbf7;
+      padding: 14px 16px 16px;
+      border-top: 1px solid #dde4de;
+    }
+    .wrap {
+      width: min(800px, 100%);
+      display: grid;
+      gap: 9px;
+    }
+    nav {
+      justify-content: space-between;
+    }
+    #targets button {
+      font-size: 13px;
+    }
+    #targets .active {
+      background: #d9ede5;
+      color: #005b47;
+    }
+    form {
+      background: white;
+      padding: 5px;
+      border: 1px solid #c4d2ca;
+      border-radius: 16px;
+      box-shadow: 0 2px 6px #163c2010;
+    }
+    form:focus-within {
+      border-color: #00745b;
+    }
+    input {
+      flex: 1;
+      min-width: 10px;
+      border: none;
+      outline: 0;
+      background: transparent;
+      padding: 9px;
+      font-size: 16px;
+    }
+    #ideas {
+      flex-wrap: wrap;
+    }
+    #ideas button {
+      font-size: 12px;
+      padding: 5px 10px;
+      border: 1px solid #d9e0db;
+      border-radius: 20px;
+      background: white;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    #ideas button:hover {
+      border-color: #006650;
+    }
+    i {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    #status {
+      font-size: 13px;
+      color: #365f55;
+    }
+    #status.busy {
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse {
+      to {
+        opacity: 0.45;
+      }
+    }
+    dialog {
+      width: min(680px, 94%);
+      padding: 22px;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #102c2855;
+    }
+    pre {
+      background: #162e2a;
+      color: #daeee6;
+      border-radius: 12px;
+      padding: 14px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 42vh;
+      overflow: auto;
+    }
+    #log {
+      max-height: 25vh;
+      overflow: auto;
+      line-height: 1.65;
+    }
+    #notice {
+      position: fixed;
+      bottom: 170px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 15px;
+      max-width: 95%;
+      width: max-content;
+    }
+    @media (max-width: 660px) {
+      header {
+        padding: 8px;
+        gap: 4px;
+      }
+      .brand {
+        font-size: 14px;
+        padding: 8px;
+      }
+      .brand small,
+      nav small {
+        display: none;
+      }
+      button,
+      #targets button {
+        padding: 8px 6px;
+        font-size: 12px;
+      }
+      .row {
+        gap: 3px;
+      }
+      footer {
+        padding: 10px;
+      }
+      nav {
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+      #ideas button {
+        padding: 4px 6px;
+      }
+      #scene {
+        bottom: 180px;
+      }
+      #notice {
+        bottom: 200px;
+      }
+      #status {
+        font-size: 11px;
+      }
+      .primary {
+        font-size: 13px;
+      }
+    }
+  </style>
+  <div id="scene"></div>
+  <header>
+    <div class="row brand panel">
+      <svg viewBox="0 0 24 24">
+        <path d="M2 10 12 3l10 7v10H2zM8 20v-8l7-5M15 20v-7l-6-5" /></svg
+      >Skin Lab <small> / PlanDL</small>
+    </div>
+    <div class="row panel">
+      <button id="compare">Original</button><button id="home">Recenter</button
+      ><button id="undo" disabled>Undo</button
+      ><button id="redo" disabled>Redo</button
+      ><button id="inspect">Code &amp; log</button>
+    </div>
+  </header>
+  <div hidden class="panel" id="notice" role="alert"></div>
+  <footer>
+    <div class="wrap">
+      <nav>
+        <div class="row" id="targets">
+          <button class="active">Walls</button><button>Roof</button
+          ><button>Frames</button>
+        </div>
+        <span id="status" role="status">Loading house…</span
+        ><button id="fault">Test repair</button>
+      </nav>
+      <form>
+        <input
+          id="prompt"
+          required
+          maxlength="800"
+          aria-label="Describe a material"
+          placeholder="Describe a finish for the walls…"
+          autocomplete="off"
+        /><button class="primary" id="send">Generate ↗</button>
+      </form>
+      <div id="ideas" class="row"><small>Try</small></div>
+    </div>
+  </footer>
+  <dialog>
+    <nav><b>Skin JavaScript</b><button id="close">Close ×</button></nav>
+    <pre></pre>
+    <h3>Session log</h3>
+    <div id="log"></div>
+  </dialog>
+  <script src="/app.js"></script>
+</html>

@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
+    "@plandl/3d": "^0.15.3",
+    "@plandl/core": "^0.15.3",
+    "esbuild": "^0.28.2",
+    "quickjs-emscripten-core": "^0.32.0",
+    "three": "^0.187.0"
+  }
+}

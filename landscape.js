@@ -1,0 +1,193 @@
+// A fixed garden for house.json, in PlanDL's Z-up world coordinates (metres).
+import {
+  BoxGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DodecahedronGeometry,
+  FogExp2,
+  Group,
+  InstancedMesh,
+  MeshStandardMaterial,
+  Object3D,
+  ACESFilmicToneMapping,
+} from "three";
+
+export function landscape(viewer) {
+  const group = new Group();
+  const ground = viewer.ground.position.z;
+  group.position.z = ground;
+  viewer.scene.add(group);
+  let seed = 203;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  // Collect transforms by geometry, then upload one instanced draw per shape.
+  const batches = new Map(),
+    dummy = new Object3D();
+  function batch(geometry) {
+    const items = [];
+    batches.set(geometry, items);
+    return (x, y, z, w, d, h, color, angle = 0, lean = 0) => {
+      dummy.position.set(x, y, z);
+      dummy.scale.set(w, d, h);
+      dummy.rotation.set(lean, 0, angle);
+      dummy.updateMatrix();
+      items.push([
+        dummy.matrix.clone(),
+        new Color(color).multiplyScalar(0.75 + rand() * 0.45),
+      ]);
+    };
+  }
+  const box = batch(new BoxGeometry());
+  const pine = batch(new ConeGeometry(0.5, 1, 10).rotateX(Math.PI / 2));
+  const trunk = batch(
+    new CylinderGeometry(0.36, 0.5, 1, 8).rotateX(Math.PI / 2),
+  );
+  const leaf = batch(new DodecahedronGeometry(0.5, 0));
+  const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
+  function tree(x, y, h) {
+    trunk(x, y, h * 0.27, h * 0.045, h * 0.045, h * 0.54, 0x614b38);
+    const color = [0x23483f, 0x315645, 0x365745, 0x45674d][
+      Math.floor(rand() * 4)
+    ];
+    for (let j = 0; j < 8; j++) {
+      const width = h * (0.49 - j * 0.046);
+      pine(
+        x,
+        y,
+        h * (0.32 + j * 0.084),
+        width,
+        width,
+        h * 0.34,
+        color,
+        rand() * 6,
+        rand() * 0.12 - 0.06,
+      );
+    }
+  }
+  for (let i = 0; i < 620; i++) {
+    const a = rand() * Math.PI * 2,
+      r = 29 + rand() * 60;
+    tree(4.6 + r * Math.cos(a), 5 + r * Math.sin(a), 3 + rand() * 8);
+  }
+  for (let i = 0; i < 40; i++)
+    tree(-7 + rand() * 24, 15 + rand() * 9, 3 + rand() * 5);
+  for (let i = 0; i < 18; i++)
+    tree(-4 - rand() * 6, rand() * 18 - 5, 4 + rand() * 5);
+  for (let j = 0; j < 24; j++) {
+    box(4.8, -0.36 - j * 0.73, 0.022, 1.52, 0.69, 0.05, 0xbab3a1);
+  }
+  // Foundation beds with flowering perennials, low shrubs and ornamental grasses.
+  for (const [x, y, w, d] of [
+    [1.8, -0.82, 3.65, 1.6],
+    [7.45, -0.82, 3.7, 1.6],
+    [10.05, 5, 1.5, 11],
+    [-0.7, 5, 1.4, 11],
+  ]) {
+    box(x, y, 0.018, w, d, 0.04, 0x493725);
+    for (let i = 0; i < w * d * 8; i++) {
+      const u = x + (rand() - 0.5) * w,
+        v = y + (rand() - 0.5) * d,
+        s = 0.29 + rand() * 0.57;
+      leaf(
+        u,
+        v,
+        s * 0.32,
+        s,
+        s,
+        s * 0.79,
+        rand() < 0.5 ? 0x54672d : 0x36512c,
+        rand() * 6,
+      );
+      if (rand() < 0.55)
+        for (let k = 0; k < 14; k++) {
+          const a = rand() * 6.28,
+            r = rand() * s * 0.42;
+          const f = u + Math.cos(a) * r,
+            g = v + Math.sin(a) * r,
+            h = s * (0.64 + rand() * 0.35);
+          blade(f, g, h * 0.5, 0.035, 0.035, h, 0x68803c);
+          leaf(
+            f,
+            g,
+            h,
+            0.049,
+            0.049,
+            0.13,
+            i % 3 ? 0x9978c2 : 0xffebbf,
+            a,
+            0.2,
+          );
+        }
+    }
+  }
+  for (let i = 0; i < 22000; i++) {
+    const x = rand() * 34 - 12,
+      y = rand() * 29 - 12;
+    if (
+      (x > 0 && x < 9.3 && y > 0 && y < 10.8) ||
+      (Math.abs(x - 4.8) < 0.78 && y < 0)
+    )
+      continue;
+    const h = 0.04 + rand() ** 3 * 0.19;
+    blade(
+      x,
+      y,
+      h * 0.38,
+      0.028,
+      0.026,
+      h,
+      rand() < 0.5 ? 0x87964c : 0x647739,
+      rand() * 6,
+      0.42,
+    );
+  }
+  for (const [geometry, items] of batches) {
+    const mesh = new InstancedMesh(
+      geometry,
+      new MeshStandardMaterial({ roughness: 1, flatShading: true }),
+      items.length,
+    );
+    items.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  const palette = {
+    door: 0x553222,
+    fascia: 0x393634,
+    soffit: 0x84684a,
+    pane: 0x587489,
+    glass: 0x668195,
+  };
+  const old = new Map(
+    Object.keys(palette).map((key) => {
+      const mat = viewer.materials.get(key);
+      return [key, { color: mat.color.clone(), opacity: mat.opacity }];
+    }),
+  );
+  const { renderer, scene } = viewer,
+    tone = renderer.toneMapping;
+  return (enabled) => {
+    group.visible = enabled;
+    viewer.set({
+      roof: true,
+      sun: {
+        azimuth: enabled ? 215 : 145,
+        altitude: enabled ? 22 : 32,
+        north: 0,
+      },
+    });
+    scene.fog = enabled ? new FogExp2(0xffedd5, 0.012) : null;
+    renderer.toneMapping = enabled ? ACESFilmicToneMapping : tone;
+    renderer.toneMappingExposure = enabled ? 0.87 : 1;
+    for (const [key, original] of old) {
+      const mat = viewer.materials.get(key);
+      mat.color.set(enabled ? palette[key] : original.color);
+      mat.opacity = enabled && mat.transparent ? 0.68 : original.opacity;
+    }
+    viewer.render();
+  };
+}
