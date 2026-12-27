@@ -2,24 +2,25 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <link rel="icon" href="/plandl.svg" />
-  <title>PlanDL · Architectural viewer</title>
-  <link rel="stylesheet" href="/viewer.css" />
+  <link rel="icon" href="./plandl.svg" />
+  <title>Astra · PlanDL</title>
+  <link rel="stylesheet" href="./css/fonts.css" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./viewer.css" />
   <style>
     * {
       box-sizing: border-box;
     }
     body {
       margin: 0;
-      background: #f5f4ef;
-      color: #172f2b;
-      font:
-        14px system-ui,
-        sans-serif;
-      --plandl-color-accent: #155447;
-      --plandl-color-accent-wash: #daefe7;
-      --plandl-color-accent-deep: #114c40;
-      --plandl-color-focus: #319473;
+      background: var(--color-paper);
+      color: var(--color-ink);
+      font: var(--text-sm) var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    :is(button, select):focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
     }
     #scene {
       position: fixed;
@@ -61,12 +62,12 @@
     }
     .plandl-view-caption > .plandl-controls,
     .panel {
-      background: #fffffff0;
+      background: color-mix(in srgb, var(--color-plate) 96%, transparent);
       backdrop-filter: blur(18px);
       box-shadow:
-        0 4px 20px #182e3215,
-        0 0 0 1px #203f3514;
-      border-radius: 15px;
+        var(--shadow-card),
+        0 0 0 1px var(--color-rule);
+      border-radius: var(--radius-card);
       padding: 6px;
       margin: 0;
     }
@@ -108,13 +109,13 @@
       color: inherit;
       cursor: pointer;
       background: none;
-      font: 600 13px system-ui;
-      border-radius: 10px;
+      font: 600 var(--text-xs) var(--font-body);
+      border-radius: var(--radius-input);
       padding: 8px 12px;
     }
     .tools button:hover,
     .styles button:hover {
-      background: #ecf1ef;
+      background: var(--color-paper-2);
     }
     footer {
       left: 50%;
@@ -130,32 +131,37 @@
       text-align: left;
     }
     .styles button[aria-pressed="true"] {
-      border-color: #226b5b;
-      background: #eef6f2;
+      border-color: var(--color-accent);
+      background: var(--color-accent-wash);
     }
     .styles i {
       width: 34px;
       height: 34px;
-      border-radius: 8px;
+      border-radius: var(--radius-input);
       box-shadow: inset 0 0 0 1px #0001;
     }
     .styles small {
       display: block;
       font-size: 11px;
-      color: #62716b;
+      color: var(--color-muted);
       font-weight: 400;
       margin-top: 2px;
     }
     #build {
-      background: #104f42;
+      font: 600 16px var(--font-display);
+      background: var(--color-accent);
       color: white;
       padding: 0 19px;
       height: 54px;
-      border-radius: 13px;
-      box-shadow: 0 4px 12px #17382e25;
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-key-accent);
+    }
+    #build:active {
+      box-shadow: var(--shadow-key-press);
+      transform: translateY(2px);
     }
     #build:hover {
-      background: #1b705e;
+      background: var(--color-accent-deep);
     }
     #build span {
       font-size: 19px;
@@ -208,7 +214,7 @@
       top: 155px;
       left: 50%;
       transform: translateX(-50%);
-      background: #183935;
+      background: var(--color-graphite);
       color: white;
       padding: 9px 16px;
       border-radius: 20px;
@@ -305,7 +311,7 @@
       .brand {
         font-size: 14px;
       }
-      .tools button:first-child {
+      #replay {
         display: none;
       }
     }
@@ -325,17 +331,17 @@
       border: 0;
       background: none;
       cursor: pointer;
-      font: 600 13px system-ui;
+      font: 600 var(--text-xs) var(--font-body);
       color: inherit;
       padding: 8px 11px;
-      border-radius: 10px;
+      border-radius: var(--radius-input);
     }
     #lighting button:hover {
-      background: #dcece8;
+      background: var(--color-accent-wash);
     }
     #lighting button[aria-pressed="true"],
     #lighting button[aria-expanded="true"] {
-      background: #164841;
+      background: var(--color-accent);
       color: white;
     }
     #rooms {
@@ -356,7 +362,7 @@
       display: block;
       margin: 13px 6px 6px;
       font-size: 12px;
-      color: #586764;
+      color: var(--color-muted);
     }
     #rooms .lamp {
       display: flex;
@@ -371,7 +377,7 @@
       content: "";
       width: 10px;
       height: 10px;
-      background: #b7c4c2;
+      background: var(--color-rule-2);
       border-radius: 50%;
     }
     #rooms .lamp[aria-pressed="true"]:after {
@@ -408,7 +414,7 @@
       border: 0;
       background: transparent;
       color: inherit;
-      font: 600 13px system-ui;
+      font: 600 var(--text-xs) var(--font-body);
       max-width: 135px;
       cursor: pointer;
       field-sizing: content;
@@ -430,7 +436,6 @@
         display: flex;
         padding: 8px;
       }
-      .brand img,
       #replay {
         display: none;
       }
@@ -456,17 +461,17 @@
     }
     #original {
       display: flex;
-      background: #e9efec;
-      border-radius: 10px;
+      background: var(--color-paper-2);
+      border-radius: var(--radius-input);
       padding: 2px;
     }
     #original button {
       padding: 6px 8px;
       font-size: 12px;
-      border-radius: 8px;
+      border-radius: var(--radius-input);
     }
     #original button[aria-pressed="true"] {
-      background: #155447;
+      background: var(--color-accent);
       color: white;
       cursor: default;
     }
@@ -506,7 +511,7 @@
       max-width: 36vw;
     }
     #tour button:hover {
-      background: #ecf1ef;
+      background: var(--color-paper-2);
     }
     #tour button:disabled {
       opacity: 0.45;
@@ -528,7 +533,7 @@
   <div id="scene"></div>
   <header>
     <div class="brand panel">
-      <img src="/plandl.svg" alt="PlanDL" width="24" height="24" />
+      <img src="./plandl.svg" alt="PlanDL" width="24" height="24" />
       <select id="plans" aria-label="PlanDL examples"></select>
       <input type="file" id="file" accept=".json" hidden />
     </div>
@@ -577,5 +582,5 @@
     </section>
     <button id="build">3D Build <span>↗</span></button>
   </footer>
-  <script src="/app.js"></script>
+  <script src="./app.js"></script>
 </html>

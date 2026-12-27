@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node server.mjs --build",
     "start": "node server.mjs",
     "test": "node --test test.mjs survey.mjs",
     "review": "node review.mjs"

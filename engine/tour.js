@@ -71,7 +71,7 @@ export function stroll({ points, look }, initial) {
 
 export function startTour(viewer, ui, finish) {
   const model = viewer.model;
-  const worker = new Worker("/route-worker.js");
+  const worker = new Worker("./route-worker.js");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let route,
     frame,

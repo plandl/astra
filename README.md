@@ -1,4 +1,4 @@
-# PlanDL architectural viewer
+# Astra · PlanDL
 
 Watch a two-storey floor plan assemble into a furnished house. Switch architectural styles while exploring the same layout.
 
@@ -13,7 +13,9 @@ npm ci
 npm start
 ```
 
-Open [the local viewer](http://127.0.0.1:4317/). Restart the server after changing source files because it bundles the app on startup. Run `npm test` for offline checks.
+Open [the local viewer](http://127.0.0.1:4317/astra/). Restart the server after changing source files because it bundles the app on startup. Run `npm test` for offline checks.
+
+Run `npm run build` for a static `dist/astra/` directory. Serve it at `/astra/` with a trailing slash redirect from `/astra` preserving the query string. The logo, design tokens and licensed fonts come from the plandl.org site.
 
 The server listens on loopback. Voice input and live code generation are inactive. The viewer needs no Codex login, API key or model credits.
 

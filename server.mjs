@@ -1,7 +1,7 @@
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { build } from "esbuild";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
 const bundle = await build({
   entryPoints: ["app.js"],
@@ -42,9 +42,40 @@ const routes = new Map([
   ],
   ["/app.js", ["text/javascript", bundle.outputFiles[0].contents]],
 ]);
+for (const dir of ["css", "fonts"]) {
+  for (const file of await readdir(dir)) {
+    const type = file.endsWith(".css")
+      ? "text/css"
+      : file.endsWith(".woff2")
+        ? "font/woff2"
+        : file.startsWith("LICENSE-")
+          ? "text/plain"
+          : null;
+    if (type)
+      routes.set("/" + dir + "/" + file, [
+        type,
+        await readFile(dir + "/" + file),
+      ]);
+  }
+}
+if (process.argv.includes("--build")) {
+  for (const [path, [, data]] of routes) {
+    const file = resolve(
+      "dist/astra",
+      path === "/" ? "index.html" : path.slice(1),
+    );
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, data);
+  }
+  console.log("Built dist/astra/");
+  process.exit(0);
+}
 const port = Number(process.env.PORT ?? 4317);
 createServer((req, res) => {
-  const path = new URL(req.url, "http://127.0.0.1").pathname;
+  const { pathname, search } = new URL(req.url, "http://127.0.0.1");
+  if (pathname === "/astra")
+    return res.writeHead(308, { Location: "/astra/" + search }).end();
+  const path = pathname.replace(/^\/astra\//, "/");
   if (req.method !== "GET" || !routes.has(path))
     return res.writeHead(404).end();
   const [type, data] = routes.get(path);
