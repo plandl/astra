@@ -92,6 +92,14 @@ export class Comparison {
         slot.scene = this.scene;
       } else to.set(from.options);
       to.setModelView({ doors: {}, ...pose });
+      // The shared camera state carries doors but omits the lit fires.
+      if (to.fires?.length) {
+        const lit = new Set(
+          from.fires.filter((f) => f.lit).map((f) => f.solid.id),
+        );
+        for (const fire of to.fires) fire.lit = lit.has(fire.solid.id);
+        to.showFires();
+      }
       // A storey and XY alone cannot recover an intermediate stair tread.
       if (from.walking && to.walking) {
         to.walking.walker = { ...from.walking.walker };

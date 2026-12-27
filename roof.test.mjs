@@ -5,7 +5,13 @@ import { MeshStandardMaterial } from "three";
 import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
 import { batches, meshFor } from "./engine/geometry.js";
-import { chimneySections, isStack, stackParts } from "./engine/chimney.js";
+import {
+  basicFireplaces,
+  chimneySections,
+  isChimneyBreast,
+  isStack,
+  stackParts,
+} from "./engine/chimney.js";
 import { changeRoof } from "./engine/roof-transition.js";
 import { VIEW_FLIGHT } from "./engine/interaction.js";
 import { movingParts, roofStart, roofEnd } from "./engine/origami.js";
@@ -33,6 +39,23 @@ test("a fitted chimney starts at the mantel without blocking the firebox", () =>
           s.storey === fire.storey,
       );
       assert.ok(breast.length);
+      const basic = basicFireplaces({ solids });
+      const posts = basic.solids.filter(
+        (s) => isChimneyBreast(s) && s.storey === fire.storey,
+      );
+      assert.equal(
+        basic.solids.find((s) => s.fire),
+        fire,
+      );
+      assert.ok(posts.length);
+      for (const post of posts) {
+        assert.equal(
+          post.bottom,
+          name === "three-wings" ? fire.bottom : fire.top,
+        );
+        assert.equal(post.material, "wall-top");
+        assert.equal(post.sides, "inner-wall");
+      }
       for (const style of ["Modern", "Art Deco", "Country"]) {
         const walls = batches({ solids: [...breast, fire] }, style).find(
           (b) => b.material === "inner-wall",
@@ -60,6 +83,14 @@ test("a chimney wider than the fireplace keeps both shoulders below the shelf", 
   );
   const parts = chimneySections(breast, solids);
   const sides = parts.filter((p) => p.bottom === breast.bottom);
+  const basic = basicFireplaces({ solids }).solids.filter(
+    (s) => isChimneyBreast(s) && s.bottom === breast.bottom,
+  );
+  assert.deepEqual(
+    basic.map((s) => s.footprint),
+    sides.map((s) => s.footprint),
+  );
+  assert.equal(new Set(basic.map((s) => s.id)).size, 2);
   assert.equal(sides.length, 2);
   const [fire] = solids.filter((s) => s.fire);
   const surround = fire.parts.find(
@@ -82,6 +113,9 @@ test("double-height fireplaces have a continuous shaft up to the roof on and off
       const styled = siteFeatures(model, sitePlan(plan, model));
       const shaft = (s) => /chimney@/.test(s.id) && s.sides === "inner-wall";
       const [lower, upper] = styled.solids.filter(shaft);
+      const [basicLower, basicUpper] =
+        basicFireplaces(model).solids.filter(shaft);
+      assert.equal(basicLower.top, basicUpper.bottom);
       assert.equal(upper.bottom, lower.top);
       assert.deepEqual(upper.footprint, lower.footprint);
       assert.equal(

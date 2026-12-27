@@ -8,7 +8,8 @@ import examples from "./examples/index.json";
 import placed from "./examples/site-three-houses.placed.json";
 import { mountViewer } from "@plandl/viewer";
 import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
-import { PlanViewer3D as Basic } from "@plandl/3d/viewer";
+import { PlanViewer3D } from "@plandl/3d/viewer";
+import { basicFireplaces } from "./engine/chimney.js";
 import { Comparison } from "./engine/comparison.js";
 import { conditions } from "./engine/conditions.js";
 import {
@@ -189,6 +190,11 @@ let style = Object.hasOwn(designs, query.get("style"))
   previousSheet;
 
 const switches = new Map();
+class Basic extends PlanViewer3D {
+  show(model, options, resetCamera) {
+    super.show(basicFireplaces(model), options, resetCamera);
+  }
+}
 class Demo extends Studio {
   constructor(host, preparing = false) {
     super(host);

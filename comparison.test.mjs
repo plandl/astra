@@ -6,6 +6,10 @@ import { startPlanner, tourPlan } from "./engine/tour-state.js";
 // No WebGL needed to check the stage contract and lifetime of the canvases.
 class Renderer {
   builds = 0;
+  fires = ["A", "B"].map((id) => ({ solid: { id }, lit: false }));
+  showFires() {
+    this.burning = this.fires.filter((f) => f.lit).map((f) => f.solid.id);
+  }
   camera = { fov: 70, updateProjectionMatrix() {} };
   show(scene, options) {
     this.builds++;
@@ -125,8 +129,13 @@ test("Basic and Astra share the pose, settings and scene, and reuse each rendere
   stage.show(scene, options);
   stage.setModelView(pose);
   assert.equal(layers.size, 1);
+  astra.fires[0].lit = true;
   await stage.switchTo(Basic, true);
   const basic = stage.active;
+  assert.deepEqual(basic.burning, ["A"]);
+  basic.fires[0].lit = false;
+  basic.fires[1].lit = true;
+  basic.fires.reverse();
   assert.equal(basic.scene, scene);
   assert.equal(basic.options, options);
   assert.deepEqual(stage.modelView, pose);
@@ -138,6 +147,7 @@ test("Basic and Astra share the pose, settings and scene, and reuse each rendere
   basic.walking.walker = step;
   await stage.switchTo(Astra, false);
   assert.equal(stage.active, astra);
+  assert.deepEqual(astra.burning, ["B"]);
   assert.deepEqual(astra.walking.walker, step);
   assert.deepEqual(stage.modelView.doors, {});
   assert.equal(astra.builds, 1);

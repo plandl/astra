@@ -27,6 +27,12 @@ export function shaftBases(solids) {
   return bases;
 }
 
+export function isChimneyBreast(s) {
+  return (
+    s.kind === "post" && s.sides === "inner-wall" && /(^|\/)chimney@/.test(s.id)
+  );
+}
+
 // PlanDL allows a fireplace to be set into a projecting chimney breast.
 // Its stone lintel outlines the whole body, including the open firebox.
 // Leave any wider shoulders intact and keep the full shaft above the shelf.
@@ -62,6 +68,24 @@ export function chimneySections(shaft, solids) {
     }
   }
   return sections;
+}
+
+// Basic draws whole posts. Give it the same open fireboxes and continuous
+// flues as Astra, keeping its own cap and side finishes on every section.
+export function basicFireplaces(model) {
+  const fires = model.solids.filter((s) => s.fire);
+  if (!fires.length) return model;
+  const bases = shaftBases(model.solids);
+  const solids = model.solids.flatMap((s) => {
+    if (!isChimneyBreast(s)) return s;
+    const shaft = bases.has(s) ? { ...s, bottom: bases.get(s) } : s;
+    return chimneySections(shaft, fires).map((part, i) => ({
+      ...shaft,
+      ...part,
+      id: i ? shaft.id + ":section:" + i : shaft.id,
+    }));
+  });
+  return { ...model, solids };
 }
 
 // Work within the compiler's stack and cap heights. The flue centre and
