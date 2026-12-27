@@ -609,6 +609,26 @@
       </details>
     </div>
   </header>
+  <dialog id="paste-plan" aria-labelledby="paste-title">
+    <form>
+      <h2 id="paste-title"><label for="plan-code">Paste PlanDL code</label></h2>
+      <p id="paste-hint">Paste the complete JSON, including any plans used by the plot. It stays in this tab.</p>
+      <textarea
+        id="plan-code"
+        aria-describedby="paste-hint plan-issue"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        placeholder='{"version":"1.0","plan:House":{…}}'
+        autofocus
+      ></textarea>
+      <p id="plan-issue" role="alert"></p>
+      <div>
+        <button type="button" id="cancel-paste">Cancel</button>
+        <button type="submit">Open plan</button>
+      </div>
+    </form>
+  </dialog>
   <div id="message" role="status"></div>
   <footer>
     <div

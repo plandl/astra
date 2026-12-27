@@ -310,3 +310,80 @@ body.moving #assembly {
     font-size: 12px;
   }
 }
+
+#paste-plan {
+  width: min(660px, 94vw);
+  max-height: 92dvh;
+  padding: clamp(16px, 4vw, 26px);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-rule);
+  border-radius: 14px;
+  box-shadow: 0 18px 72px #10182633;
+}
+#paste-plan::backdrop {
+  background: rgb(13 25 42 / 36%);
+}
+#paste-title {
+  font: 600 var(--text-xl) var(--font-display);
+  margin: 0;
+}
+#paste-hint {
+  margin: 6px 0 18px;
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+#plan-code {
+  display: block;
+  width: 100%;
+  height: clamp(120px, 38dvh, 370px);
+  padding: 14px;
+  resize: vertical;
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  font: var(--text-xs)/1.55 var(--font-mono);
+  tab-size: 2;
+}
+#plan-code:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+#plan-code[aria-invalid] {
+  outline-color: #ae2920;
+}
+#plan-issue {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  color: #ae2920;
+}
+#plan-issue:empty {
+  display: none;
+}
+#paste-plan form > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+#paste-plan button {
+  padding: 9px 16px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background: var(--color-paper);
+  color: inherit;
+  cursor: pointer;
+  font: 600 var(--text-sm) var(--font-body);
+}
+#paste-plan button:hover {
+  background: var(--color-paper-2);
+}
+#paste-plan button[type="submit"] {
+  border-color: transparent;
+  color: var(--color-accent-ink);
+  background: var(--color-accent);
+}
+#paste-plan button[type="submit"]:hover {
+  background: var(--color-accent-deep);
+}

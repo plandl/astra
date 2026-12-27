@@ -367,6 +367,7 @@ export function showcase({
   for (const b of document.querySelectorAll("#player .close"))
     b.onclick = () => close();
   function takeControl(e) {
+    if (e.target.closest?.("#paste-plan")) return;
     if (!menu.contains(e.target) && e.type === "pointerdown") menu.open = false;
     if (e.type === "keydown" && e.key === "Escape") {
       if (menu.open) menu.open = false;

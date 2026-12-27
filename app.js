@@ -53,6 +53,7 @@ if (custom || example || demo) {
   plot.parentElement.hidden = true;
 }
 picker.add(new Option("Open plan file…", "open"));
+picker.add(new Option("Paste PlanDL code…", "paste"));
 picker.value = key;
 picker.title = [picker.selectedOptions[0].text, picker.selectedOptions[0].title]
   .filter(Boolean)
@@ -97,24 +98,63 @@ function navigate(id) {
   if (!original && demos?.current) params.set("demo", demos.current);
   location.search = params.toString();
 }
+const paste = $("#paste-plan");
+const code = $("#plan-code");
+const issue = $("#plan-issue");
 picker.onchange = () => {
-  if (picker.value === "open") {
-    picker.value = key;
-    $("#file").click();
-  } else navigate(picker.value);
+  const choice = picker.value;
+  if (choice !== "open" && choice !== "paste") return navigate(choice);
+  picker.value = key;
+  if (choice === "open") $("#file").click();
+  else {
+    paste.showModal();
+    code.focus();
+    code.select();
+  }
 };
+
+function openLocal(text) {
+  const { plan } = resolveSource(text);
+  const error = plan.diagnostics.find((d) => d.severity === "error");
+  if (error) {
+    const at = error.location;
+    const where = at?.line ? "Line " + at.line + ", column " + at.column + ". " : "";
+    throw Error(where + error.message);
+  }
+  sessionStorage.setItem("plandl-viewer-file", text);
+  navigate("local");
+}
 $("#file").onchange = async (e) => {
   try {
-    const source = await e.target.files[0].text();
-    const { plan } = resolveSource(source);
-    const error = plan.diagnostics.find((d) => d.severity === "error");
-    if (error) throw Error(error.message);
-    sessionStorage.setItem("plandl-viewer-file", source);
-    navigate("local");
+    const file = e.target.files[0];
+    if (file) openLocal(await file.text());
   } catch (error) {
     $("#message").textContent = error.message;
   } finally {
     e.target.value = "";
+  }
+};
+const form = paste.querySelector("form");
+$("#cancel-paste").onclick = () => paste.close();
+code.oninput = () => {
+  code.removeAttribute("aria-invalid");
+  issue.textContent = "";
+};
+code.onkeydown = (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+};
+form.onsubmit = (event) => {
+  event.preventDefault();
+  try {
+    if (!code.value.trim()) throw Error("Paste a PlanDL plan to open it.");
+    openLocal(code.value);
+  } catch (error) {
+    issue.textContent = error.message;
+    code.setAttribute("aria-invalid", "true");
+    code.focus();
   }
 };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
