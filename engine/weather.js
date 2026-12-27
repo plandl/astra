@@ -1,5 +1,6 @@
 import * as T from "three";
 import { wetPaving } from "./weather-paving.js";
+import { snowBanks } from "./snow.js";
 
 // Day and night stay independent of the weather. Leave explicit Sun study
 // positions alone, and keep the cutaway as clear as the original drawing.
@@ -108,21 +109,32 @@ function shower(uniforms) {
           // World-anchored drift and a slower flutter for the larger flakes.
           // Wrap only at the invisible edges of the field, even in orbit.
           float phase = randomDrop(id + 13.) * 6.283;
-          float fall = .55 + .85 * randomDrop(id + 23.) + .4 * rainfall;
-          float base = max(rainGround, cameraPosition.z - 28.);
-          float z = mod(randomDrop(id+41.)*56. - seconds*fall - base, 56.) + base;
+          float blizzard = smoothstep(.6,1.,rainfall);
+          float gust = blizzard * (1. + .42 * sin(seconds*1.17) + .17 * sin(seconds*2.8));
+          float fall = .55 + .85 * randomDrop(id + 23.) + .4 * rainfall + .72*blizzard;
+          // A denser near field keeps the gusts visible at eye level.
+          float reach = blizzard > 0. && id > 61000. ? 9. : 28.;
+          float base = max(rainGround, cameraPosition.z - reach);
+          float z = mod(randomDrop(id+41.)*2.*reach - seconds*fall - base, 2.*reach) + base;
           float swing = phase + seconds * (2.1 - r);
-          vec2 p = vec2(randomDrop(id+1.), randomDrop(id+3.)) * 56.;
+          vec2 p = vec2(randomDrop(id+1.), randomDrop(id+3.)) * 2.*reach;
           p += vec2(.28 + 1.7*rainfall*rainfall, -.12) * seconds;
+          p += blizzard * vec2((2.15+r)*seconds - 1.7*cos(seconds*1.17), .73*sin(seconds*.91 + phase));
           p += vec2(sin(swing), cos(.78*swing)) * (.09 + .18*r);
-          p = mod(p - cameraPosition.xy + 28., 56.) - 28.;
+          p = mod(p - cameraPosition.xy + reach, 2.*reach) - reach;
           vec3 center = vec3(cameraPosition.xy + p, z);
           float d = distance(cameraPosition, center);
-          float radius = .006 + .019*r*r + .0011*min(d,24.);
+          float radius = (.006 + .019*r*r + .0011*min(d,24.)) * (1.+.16*blizzard);
           drop = vec2(position.x, position.y*2.-1.);
-          location = center + vec3(drop*radius, 0.) * mat3(viewMatrix);
+          // Orient the long axis along the projected velocity without
+          // collapsing the flake when viewed across the wind.
+          vec2 wind = (mat3(viewMatrix)*vec3(1.,-.1,-.52)).xy;
+          float speed = length(wind);
+          vec2 axis = speed < .001 ? vec2(0.,1.) : wind/speed;
+          vec2 offset = vec2(axis.y,-axis.x)*drop.x + axis*drop.y*(1.+speed*gust*.78);
+          location = center + vec3(offset*radius, 0.) * mat3(viewMatrix);
           opacity = snowfall * (.58 + .4*r) * smoothstep(.6, 3., d) *
-                    (1.-smoothstep(14.,28.,d));
+                    (1.-smoothstep(reach*.5,reach,d));
           gl_Position = projectionMatrix * viewMatrix * vec4(location,1.);
           return;
         }
@@ -226,11 +238,21 @@ export class Weather {
     // PlanDL's snow depth already accounts for latitude and hemisphere.
     // Clear and fog get flurries. A shower becomes a heavier fall of snow.
     const snow = outdoors ? viewer.season.snow : 0;
+    this.blizzard = storm && snow > 0;
+    if (this.blizzard && model.bounds && !this.banks) {
+      this.banks = snowBanks(viewer);
+      if (this.banks) scene.add(this.banks);
+    }
+    if (this.banks) {
+      this.banks.visible = this.blizzard && !viewer.assembly;
+      this.banks.scale.z = Math.max(0.001, Math.sqrt(snow));
+    }
+    viewer.context?.traverse((o) => o.snowstorm?.(this.blizzard));
     u.snowfall.value =
       snow > 0 ? Math.max(Math.sqrt(snow), u.rainfall.value) : 0;
     if (snow > 0)
       this.drops.geometry.instanceCount = storm
-        ? 34000
+        ? 72000
         : mode === "rain"
           ? 23000
           : 14000;
@@ -271,6 +293,7 @@ export class Weather {
     const active =
       !viewer.assembly && (snow ? !viewer.motion.matches : overcast);
     this.drops.visible = active;
+    if (this.banks) this.banks.visible = this.blizzard && !viewer.assembly;
     if (this.paving)
       this.paving.visible =
         this.wet && viewer.camera.position.z > this.paving.position.z;
@@ -281,8 +304,8 @@ export class Weather {
       );
       const fog = u.mist.value;
       viewer.scene.fog.density = Math.min(
-        fog ? 0.034 : 0.019,
-        (fog ? 0.42 : 0.28) / Math.max(distance, 1),
+        this.blizzard ? 0.042 : fog ? 0.034 : 0.019,
+        (this.blizzard ? 0.52 : fog ? 0.42 : 0.28) / Math.max(distance, 1),
       );
     }
     if (!overcast && !snow) return false;
@@ -303,6 +326,10 @@ export class Weather {
   }
 
   clearModel() {
+    this.banks?.removeFromParent();
+    this.banks?.geometry.dispose();
+    this.banks?.material.dispose();
+    this.banks = undefined;
     this.paving?.removeFromParent();
     this.paving?.dispose();
     this.paving = undefined;

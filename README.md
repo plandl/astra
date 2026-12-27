@@ -47,6 +47,7 @@ The [Demos menu](showcase.js) opens one presentation at a time. Use the close bu
 - **Four seasons** plays the calendar in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
 - **Day to night** plays the clock in **Time & Weather**. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo. The gallery plots with the original driveway orientation include a morning departure through the double gates.
 - **Weather** switches between clear skies, mist, rain and a storm.
+  Pick a snowy winter date and **Storm** for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes.
 - **On the street** gives a closer view of the neighbourhood activity visible during ordinary exterior exploration.
 - **At home** frames the details available in each house, such as a sleeping cat, coffee or a television.
 

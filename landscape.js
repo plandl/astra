@@ -92,6 +92,10 @@ export function landscape(viewer) {
     return finish(group, batches, viewer.masks.snowDepth);
   }
   const box = batch(new BoxGeometry());
+  // Keep the approach separate from the snow-covered foundation beds.
+  const paving = new BoxGeometry();
+  paving.userData.cleared = true;
+  const paver = batch(paving);
   const leaf = batch(new DodecahedronGeometry(0.5, 0));
   const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
   if (garden) {
@@ -132,7 +136,7 @@ export function landscape(viewer) {
           break;
         if (viewer.plan && y < viewer.model.bounds.min.y / 1000 - 7.4) break;
         group.userData.paving.push(
-          box(x, y, 0.022, width, 0.69, 0.05, 0xbab3a1, entry.angle),
+          paver(x, y, 0.022, width, 0.69, 0.05, 0xbab3a1, entry.angle),
         );
       }
     }
@@ -175,7 +179,9 @@ export function landscape(viewer) {
     for (let i = 0; i < 18; i++)
       tree(-4 - rand() * 6, rand() * 18 - 5, 4 + rand() * 5);
     for (let j = 0; j < 24; j++) {
-      box(4.8, -0.36 - j * 0.73, 0.022, 1.52, 0.69, 0.05, 0xbab3a1);
+      group.userData.paving.push(
+        paver(4.8, -0.36 - j * 0.73, 0.022, 1.52, 0.69, 0.05, 0xbab3a1),
+      );
     }
   }
   // Foundation beds with flowering perennials, low shrubs and ornamental grasses.
@@ -276,6 +282,10 @@ function finish(group, batches, snow) {
       (geometry.type === "ConeGeometry" &&
         geometry.parameters.radialSegments === 10);
     mesh.userData.grass = mesh.userData.noAO = items.length > 15000;
+    if (geometry.userData.cleared) {
+      group.add(mesh);
+      continue;
+    }
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.coverSnow = snow;
       shader.fragmentShader =

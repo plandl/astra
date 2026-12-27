@@ -12,6 +12,7 @@ export const LOOKS = {
   fascia: { colour: "#f4f2ee", roughness: 0.6 },
   soffit: { colour: "#e8e2d6", roughness: 0.9 },
   terrace: { colour: "#ffffff", roughness: 0.85 },
+  path: { colour: "#ffffff", roughness: 0.85 },
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
   smoked: {
@@ -101,6 +102,7 @@ export const PLANT_ROLES = {
 };
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
 export const NO_SNOW = new Set([
+  "path",
   "potted",
   "potted-light",
   "pot",

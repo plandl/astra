@@ -86,7 +86,7 @@ export class SkinLibrary {
             ? boards(false)
             : key === "roof-tile"
               ? boards(true)
-              : (textureFor(key) ?? null);
+              : (textureFor(key === "path" ? "terrace" : key) ?? null);
       const transparent = SEE_THROUGH.has(key);
       const mat = new T.MeshStandardMaterial({
         name: key,

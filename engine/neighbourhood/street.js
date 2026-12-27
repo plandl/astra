@@ -88,6 +88,29 @@ function roadDeck(length) {
     new T.PlaneGeometry(length, 6),
     new T.MeshStandardMaterial({ map, roughness: 0.95 }),
   );
+  // Soft tyre tracks are all that stays visible through fresh road snow.
+  // Restore the exact dry markings without allocating another GPU texture.
+  let dry;
+  deck.snowstorm = (active) => {
+    if (active === !!dry) return;
+    if (active) {
+      dry = g.getImageData(0, 0, canvas.width, canvas.height);
+      const snow = g.createLinearGradient(0, 0, 0, 6);
+      snow.addColorStop(0, "#ecf3fa");
+      for (const y of [0.76, 2.24, 3.76, 5.24]) {
+        snow.addColorStop((y - 0.31) / 6, "#e1eaf3f0");
+        snow.addColorStop(y / 6, "#c2cfe0a0");
+        snow.addColorStop((y + 0.31) / 6, "#e1eaf3f0");
+      }
+      snow.addColorStop(1, "#ecf3fa");
+      g.fillStyle = snow;
+      g.fillRect(0, 0, 4, 6);
+    } else {
+      g.putImageData(dry, 0, 0);
+      dry = null;
+    }
+    map.needsUpdate = true;
+  };
   deck.receiveShadow = true;
   return deck;
 }

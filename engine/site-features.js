@@ -120,6 +120,12 @@ export function siteFeatures(model, plan) {
       ]),
     );
   }
+  // PlanDL lays the aprons around sockets before clipping paths against
+  // them. Only the latter and entrance steps are cleared of snow.
+  const aprons = (plan.sockets ?? []).reduce(
+    (n, socket) => n + (socket.surround?.polygons.length ?? 0),
+    0,
+  );
   const trees = treeSpecs(plan, model);
   const treeIds = new Set(trees.flatMap((t) => [t.id, t.id + ":trunk"]));
   const pools = new Set(
@@ -131,6 +137,13 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (
+        s.material === "terrace" &&
+        ((s.id.startsWith("path:") &&
+          Number(s.id.split(":").at(-2)) >= aprons) ||
+          /(^|\/)steps:/.test(s.id))
+      )
+        return { ...s, finish: "path" };
       if (
         voids.size &&
         s.sides === "outer-wall" &&

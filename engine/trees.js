@@ -270,6 +270,24 @@ export function grove(trees, style, context) {
     });
     mesh.castShadow = !context;
     mesh.receiveShadow = true;
+    if (key === "needles") {
+      const frost = new T.Color(0xe4edf3);
+      const tint = new T.Color();
+      const greens = mesh.instanceColor.array.slice();
+      let previous = 0;
+      updates.push(({ snow }) => {
+        if (previous === snow) return;
+        previous = snow;
+        for (let i = 0; i < mesh.count; i++) {
+          const load = 0.14 + 0.66 * Math.max(0, Math.sin(i * 23.7));
+          mesh.setColorAt(
+            i,
+            tint.fromArray(greens, i * 3).lerp(frost, snow * load),
+          );
+        }
+        mesh.instanceColor.needsUpdate = true;
+      });
+    }
     if (key === "leaves") updates.push(canopy(mesh, leafTypes));
     if (key === "blossoms") updates.push(canopy(mesh, flowerTypes));
     group.add(mesh);

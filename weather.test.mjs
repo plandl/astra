@@ -126,3 +126,86 @@ test("only the demo clock advances winter flakes while Four seasons is open", (t
   assert.ok(weather.frame(viewer, 62));
   assert.equal(weather.uniforms.seconds.value, 62);
 });
+
+test("storm drifts stay on exposed lawn, leaving paths and covered floors open", (t) => {
+  const { viewer, weather } = setup(t);
+  const rect = (x, y, w, d) => [
+    { x, y },
+    { x: x + w, y },
+    { x: x + w, y: y + d },
+    { x, y: y + d },
+  ];
+  viewer.plan = {
+    plot: { bounds: { minX: 0, minY: 0, maxX: 12000, maxY: 10000 } },
+  };
+  viewer.model = {
+    ground: -250,
+    bounds: { min: { x: 0, y: 0 }, max: { x: 12000, y: 10000 } },
+    solids: [
+      {
+        id: "plot:Garden:0",
+        kind: "slab",
+        material: "lawn",
+        footprint: rect(0, 0, 12000, 10000),
+      },
+      {
+        id: "path:Garden:0:0",
+        kind: "slab",
+        material: "terrace",
+        footprint: rect(5000, 0, 1200, 10000),
+      },
+      { id: "Porch/roof", kind: "roof", footprint: rect(0, 0, 4000, 4000) },
+    ],
+  };
+  weather.mode = "storm";
+  viewer.motion.matches = true;
+  weather.light(viewer, true);
+  weather.frame(viewer, 0);
+  const bank = weather.banks;
+  assert.ok(bank.visible && !weather.drops.visible);
+  const { position, normal } = bank.geometry.attributes;
+  let high = 0;
+  for (const i of bank.geometry.index.array) {
+    const x = position.getX(i),
+      y = position.getY(i);
+    assert.ok(x < 5 || x > 6.2);
+    assert.ok(x > 4 || y > 4);
+    high = Math.max(high, position.getZ(i));
+  }
+  assert.ok(high > 0.45 && high < 0.8);
+  assert.ok(normal.array.every(Number.isFinite));
+  weather.light(viewer, false);
+  assert.equal(bank.visible, false);
+  weather.light(viewer, true);
+  assert.equal(weather.banks, bank);
+  weather.mode = "clear";
+  weather.light(viewer, true);
+  assert.equal(bank.visible, false);
+  weather.clearModel();
+  assert.equal(bank.parent, null);
+});
+
+test("a rotated standalone entrance keeps its generated approach clear", async () => {
+  const { snowBanks } = await import("./engine/snow.js");
+  const garden = new T.Group();
+  garden.position.set(2, 1, -0.25);
+  garden.rotation.z = Math.PI / 2;
+  garden.userData.paving = [new T.Matrix4().makeScale(1.5, 4, 0.05)];
+  const banks = snowBanks({
+    garden,
+    model: {
+      bounds: { min: { x: 0, y: 0 }, max: { x: 6500, y: 7000 } },
+      ground: -250,
+      solids: [],
+    },
+  });
+  const position = banks.geometry.attributes.position;
+  assert.equal(banks.position.z, -0.25);
+  for (const i of banks.geometry.index.array)
+    assert.ok(
+      Math.abs(position.getX(i) - 2) > 2 ||
+        Math.abs(position.getY(i) - 1) > 0.75,
+    );
+  banks.material.dispose();
+  banks.geometry.dispose();
+});

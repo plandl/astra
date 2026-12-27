@@ -1,7 +1,14 @@
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
-const finishes = new Set(["terrace", "deck", "coping", "concrete", "water"]);
+const finishes = new Set([
+  "terrace",
+  "path",
+  "deck",
+  "coping",
+  "concrete",
+  "water",
+]);
 
 // One slightly rough reflecting film for the whole site. Use the top
 // triangles already compiled by PlanDL, keeping the paving joints, edges,
