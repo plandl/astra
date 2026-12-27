@@ -1,3 +1,4 @@
+import { fireplaceParts } from "./fireplace.js";
 import {
   SLAB_THICKNESS,
   area,
@@ -77,6 +78,7 @@ export function basicFireplaces(model) {
   if (!fires.length) return model;
   const bases = shaftBases(model.solids);
   const solids = model.solids.flatMap((s) => {
+    if (s.fire) return { ...s, parts: fireplaceParts(s, "Basic") };
     if (!isChimneyBreast(s)) return s;
     const shaft = bases.has(s) ? { ...s, bottom: bases.get(s) } : s;
     return chimneySections(shaft, fires).map((part, i) => ({

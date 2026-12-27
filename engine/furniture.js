@@ -1,3 +1,4 @@
+import { fireplaceParts } from "./fireplace.js";
 import { wardrobeParts } from "./wardrobe.js";
 import { benchParts } from "./bench.js";
 import { deskParts } from "./desks.js";
@@ -174,6 +175,7 @@ export function furnitureParts(s, style) {
   if (!parts || s.kind !== "furniture" || !style) return parts;
   if (s.material === "car" && !s.open) return vehicleParts(s, style);
   if (s.material === "potted") return houseplantParts(s, style);
+  if (s.fire) return fireplaceParts(s, style);
   if (s.desk) return deskParts(s, style);
   if (s.washer) return washerParts(s, style);
   if (s.kitchen) return kitchenParts(s, style);

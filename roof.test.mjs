@@ -43,10 +43,10 @@ test("a fitted chimney starts at the mantel without blocking the firebox", () =>
       const posts = basic.solids.filter(
         (s) => isChimneyBreast(s) && s.storey === fire.storey,
       );
-      assert.equal(
-        basic.solids.find((s) => s.fire),
-        fire,
-      );
+      const fitted = basic.solids.find((s) => s.fire);
+      assert.equal(fitted.fire, fire.fire);
+      assert.equal(fitted.footprint, fire.footprint);
+      assert.equal(fitted.id, fire.id);
       assert.ok(posts.length);
       for (const post of posts) {
         assert.equal(

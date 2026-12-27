@@ -44,7 +44,16 @@ export const reviews = {
   chimney: ["fireplaces", [4950, 1150, 9850], [2600, 4125, 7500]],
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
   threshold: ["court-house", [1930, 1900, 1090], [2720, 1175, 85]],
-  hearth: ["court-house", [2580, 8740, 1420], [4430, 8350, 870]],
+  stove: [
+    "barn-loft",
+    [2140, 1100, 990],
+    [580, 1400, 655],
+    "outside",
+    undefined,
+    62,
+  ],
+  cornerHearth: ["fireplaces", [8810, 6690, 1480], [10300, 5070, 785]],
+  hearth: ["court-house", [2500, 8740, 1330], [4430, 8350, 700]],
   cooker: [
     "court-house",
     [6380, 2030, 1510],
