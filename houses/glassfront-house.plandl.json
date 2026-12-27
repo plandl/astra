@@ -1,0 +1,741 @@
+{
+  "version": "1.0",
+  "plot:Garden": {
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        22430,
+        0
+      ],
+      [
+        22430,
+        33730
+      ],
+      [
+        0,
+        33730
+      ]
+    ],
+    "beyond": "neighbour",
+    "north": 190,
+    "fence:1": {
+      "edge": 1,
+      "type": "open",
+      "beyond": "road"
+    },
+    "fence:2": {
+      "edge": 3,
+      "type": "open",
+      "beyond": "field"
+    },
+    "gate:Front": {
+      "edge": 1,
+      "width": 1200
+    },
+    "gate:Drive": {
+      "edge": 1,
+      "width": 3500,
+      "offset": 2050
+    },
+    "building:House": {
+      "plan": "House",
+      "at": [
+        8200,
+        6800
+      ],
+      "surround": 650
+    },
+    "carport:Bay": {
+      "width": 3600,
+      "depth": 6000,
+      "at": [
+        2000,
+        4400
+      ],
+      "entrance": "bottom",
+      "surround": 300,
+      "roof": {
+        "type": "gable"
+      }
+    },
+    "pool:Pool": {
+      "width": 3400,
+      "depth": 2400,
+      "deck": 1400,
+      "at": [
+        9000,
+        23730
+      ],
+      "entrance": "left",
+      "steps": "start"
+    },
+    "building:Pavilion": {
+      "plan": "Pavilion",
+      "at": [
+        2400,
+        23930
+      ],
+      "entrance": "right"
+    },
+    "path:Walk": {
+      "from": "Front",
+      "to": "House",
+      "width": 1200
+    },
+    "path:Driveway": {
+      "from": "Drive",
+      "to": "Bay",
+      "width": 3000
+    },
+    "path:Swim": {
+      "from": "Front",
+      "to": "Pool",
+      "width": 1100
+    },
+    "path:Patio": {
+      "from": "Pool",
+      "to": "Pavilion",
+      "width": 1100
+    },
+    "flowers:1": {
+      "wall": "Walk.left",
+      "offset": 1000,
+      "width": 2800,
+      "depth": 650,
+      "padding": 320
+    },
+    "flowers:2": {
+      "wall": "Walk.right",
+      "offset": 1000,
+      "width": 2800,
+      "depth": 650,
+      "padding": 320
+    },
+    "flowers:3": {
+      "wall": "edge3",
+      "offset": 4300,
+      "width": 6095,
+      "depth": 1000,
+      "padding": 350
+    },
+    "tree:1": {
+      "type": "birch",
+      "at": [
+        20380,
+        4200
+      ],
+      "width": 3400
+    },
+    "tree:2": {
+      "type": "fruit",
+      "at": [
+        20230,
+        30830
+      ],
+      "width": 3600
+    },
+    "tree:3": {
+      "at": [
+        2600,
+        31380
+      ],
+      "width": 3600
+    },
+    "bush:1": {
+      "at": [
+        20980,
+        20430
+      ],
+      "type": "flowering",
+      "width": 1600
+    },
+    "bush:2": {
+      "at": [
+        20980,
+        18330
+      ],
+      "type": "evergreen",
+      "width": 1600
+    },
+    "lounger:1": {
+      "wall": "Pool.top",
+      "width": 700,
+      "offset": 1200,
+      "padding": 400
+    },
+    "lounger:2": {
+      "wall": "Pool.top",
+      "width": 700,
+      "offset": 2300,
+      "padding": 400
+    }
+  },
+  "plan:House": {
+    "note": "Sofa, table and kitchen stand side by side behind a front of glass to the terrace",
+    "group:Outside": {
+      "label": "Outside",
+      "pick": "any",
+      "default": [
+        "Covered_terrace",
+        "Covered_porch"
+      ]
+    },
+    "grid": {
+      "lines_x": [
+        3500,
+        3600,
+        5500,
+        6800,
+        7200,
+        9200
+      ],
+      "lines_y": [
+        3065,
+        7500,
+        8850,
+        9800,
+        12100,
+        13500
+      ]
+    },
+    "default": {
+      "inner_thickness": 120,
+      "bearing_thickness": 250,
+      "outer_thickness": 375
+    },
+    "bearing": {
+      "y": [
+        2
+      ]
+    },
+    "room:Living": {
+      "label": "Living room and kitchen",
+      "type": "living",
+      "merge": [
+        "Dining",
+        "Kitchen"
+      ],
+      "x": [
+        0,
+        1
+      ],
+      "y": [
+        1,
+        2
+      ],
+      "window": {
+        "wall": "bottom",
+        "offset": 340,
+        "width": 2600,
+        "tall": "ceiling"
+      },
+      "table": {
+        "wall": "left",
+        "offset": 1425,
+        "padding": 4650,
+        "width": 1400,
+        "depth": 850,
+        "chairs": [
+          "front",
+          "back"
+        ],
+        "flowers": true
+      },
+      "tv_stand": {
+        "wall": "left",
+        "offset": 1225,
+        "width": 1800,
+        "depth": 400
+      },
+      "armchair": {
+        "wall": "top",
+        "offset": 1125,
+        "padding": 30,
+        "width": 850
+      },
+      "plant:2": {
+        "wall": "bottom",
+        "offset": 100,
+        "padding": 50,
+        "width": 600,
+        "type": "leafy"
+      }
+    },
+    "room:Dining": {
+      "type": "dining",
+      "x": [
+        1,
+        4
+      ],
+      "y": [
+        1,
+        2
+      ],
+      "door": {
+        "wall": "bottom",
+        "offset": 2150,
+        "width": 1000,
+        "glass": true,
+        "hinge": "left",
+        "opening": "outward"
+      },
+      "window": {
+        "wall": "bottom",
+        "offset": 150,
+        "width": 1500,
+        "tall": "ceiling"
+      }
+    },
+    "room:Kitchen": {
+      "type": "kitchen",
+      "x": [
+        4,
+        6
+      ],
+      "y": [
+        1,
+        2
+      ],
+      "window:1": {
+        "wall": "bottom",
+        "offset": 300,
+        "width": 1000
+      },
+      "window:2": {
+        "wall": "right",
+        "offset": 1275,
+        "width": 1200
+      },
+      "fridge": {
+        "wall": "right",
+        "offset": 250,
+        "width": 600
+      },
+      "oven": {
+        "wall": "right",
+        "offset": 3250,
+        "width": 600
+      },
+      "hood": {
+        "wall": "right",
+        "offset": 3250,
+        "width": 600
+      },
+      "cabinet:1": {
+        "wall": "right",
+        "offset": 850,
+        "width": 1475
+      },
+      "dishwasher": {
+        "wall": "right",
+        "offset": 2325,
+        "width": 600
+      },
+      "cabinet:2": {
+        "wall": "right",
+        "offset": 2925,
+        "width": 325
+      },
+      "sink": {
+        "wall": "right",
+        "offset": 1475,
+        "width": 800
+      },
+      "cabinet:3": {
+        "wall": "right",
+        "offset": 3850,
+        "width": 400
+      },
+      "sofa": {
+        "wall": "right",
+        "offset": 925,
+        "padding": 5780,
+        "width": 2400
+      },
+      "table": {
+        "wall": "right",
+        "offset": 1525,
+        "padding": 7080,
+        "width": 1200,
+        "depth": 600,
+        "type": "coffee"
+      }
+    },
+    "room:Hall": {
+      "label": "Entrance hall",
+      "type": "circulation",
+      "merge": [
+        "Corridor"
+      ],
+      "x": [
+        3,
+        5
+      ],
+      "y": [
+        2,
+        5
+      ],
+      "door": {
+        "wall": "top",
+        "offset": 2130,
+        "width": 1000,
+        "glass": true,
+        "hinge": "left",
+        "opening": "outward"
+      },
+      "opening:1": {
+        "wall": "bottom",
+        "offset": 1890,
+        "width": 1200
+      },
+      "wardrobe": {
+        "wall": "left",
+        "offset": 1165,
+        "width": 1500,
+        "depth": 600
+      },
+      "plant:1": {
+        "wall": "left",
+        "offset": 2800,
+        "padding": 50,
+        "width": 400,
+        "type": "upright"
+      }
+    },
+    "room:Corridor": {
+      "type": "circulation",
+      "x": [
+        2,
+        3
+      ],
+      "y": [
+        2,
+        3
+      ]
+    },
+    "room:MainBedroom": {
+      "label": "Bedroom",
+      "type": "bedroom",
+      "x": [
+        0,
+        2
+      ],
+      "y": [
+        2,
+        5
+      ],
+      "door": {
+        "wall": "right",
+        "offset": 160,
+        "width": 850,
+        "hinge": "right"
+      },
+      "window:1": {
+        "wall": "left",
+        "offset": 1310,
+        "width": 1800
+      },
+      "window:2": {
+        "wall": "top",
+        "offset": 1140,
+        "width": 1200
+      },
+      "bed": {
+        "wall": "bottom",
+        "offset": 600,
+        "width": 1600,
+        "nightstands": "both"
+      },
+      "wardrobe": {
+        "wall": "right",
+        "offset": 2015,
+        "width": 2400,
+        "depth": 600
+      },
+      "desk": {
+        "wall": "top",
+        "offset": 0,
+        "width": 1000,
+        "type": "vanity"
+      },
+      "plant:1": {
+        "wall": "top",
+        "offset": 1100,
+        "padding": 50,
+        "width": 700,
+        "type": "leafy"
+      }
+    },
+    "room:Bathroom": {
+      "label": "Bathroom",
+      "type": "bathroom",
+      "x": [
+        2,
+        3
+      ],
+      "y": [
+        3,
+        5
+      ],
+      "door": {
+        "wall": "right",
+        "offset": 2230,
+        "width": 800,
+        "hinge": "left"
+      },
+      "window": {
+        "wall": "top",
+        "offset": 440,
+        "width": 900
+      },
+      "bathtub": {
+        "wall": "left",
+        "offset": 0,
+        "width": 1700,
+        "depth": 750
+      },
+      "toilet": {
+        "wall": "bottom",
+        "offset": 900,
+        "width": 520
+      },
+      "sink": {
+        "wall": "left",
+        "offset": 2330,
+        "width": 800,
+        "depth": 480
+      },
+      "mirror:1": {
+        "wall": "left",
+        "offset": 2330,
+        "width": 800
+      },
+      "plant:1": {
+        "wall": "left",
+        "offset": 1800,
+        "padding": 50,
+        "width": 400,
+        "type": "upright"
+      }
+    },
+    "room:ShowerRoom": {
+      "label": "Shower room",
+      "type": "bathroom",
+      "x": [
+        5,
+        6
+      ],
+      "y": [
+        4,
+        5
+      ],
+      "door": {
+        "wall": "left",
+        "offset": 100,
+        "width": 750,
+        "hinge": "left"
+      },
+      "window": {
+        "wall": "right",
+        "offset": 990,
+        "width": 600
+      },
+      "shower": {
+        "wall": "right",
+        "offset": 0,
+        "width": 1000,
+        "depth": 900
+      },
+      "toilet": {
+        "wall": "right",
+        "offset": 1500,
+        "width": 520
+      },
+      "sink": {
+        "wall": "left",
+        "offset": 1000,
+        "width": 600,
+        "depth": 480
+      },
+      "mirror:1": {
+        "wall": "left",
+        "offset": 1000,
+        "width": 600
+      }
+    },
+    "room:Utility": {
+      "label": "Utility room",
+      "type": "utility",
+      "x": [
+        5,
+        6
+      ],
+      "y": [
+        2,
+        4
+      ],
+      "door": {
+        "wall": "left",
+        "offset": 660,
+        "width": 800,
+        "hinge": "right"
+      },
+      "window": {
+        "wall": "right",
+        "offset": 710,
+        "width": 700
+      },
+      "washer": {
+        "wall": "right",
+        "offset": 0,
+        "width": 600
+      },
+      "sink": {
+        "wall": "right",
+        "offset": 600,
+        "width": 600,
+        "depth": 500
+      },
+      "cabinet": {
+        "wall": "right",
+        "offset": 1200,
+        "width": 900,
+        "depth": 600,
+        "clearance": 700
+      }
+    },
+    "terrace:Terrace:Outside:Covered_terrace": {
+      "x": [
+        0,
+        6
+      ],
+      "y": [
+        0,
+        1
+      ],
+      "table": {
+        "wall": "bottom",
+        "offset": 3550,
+        "padding": 1050,
+        "width": 1800,
+        "depth": 900,
+        "flowers": true
+      },
+      "sofa": {
+        "wall": "top",
+        "offset": 300,
+        "padding": 100,
+        "width": 2000
+      },
+      "table:1": {
+        "wall": "top",
+        "offset": 750,
+        "padding": 1350,
+        "width": 1100,
+        "depth": 600,
+        "type": "coffee"
+      },
+      "planter:1": {
+        "wall": "bottom",
+        "offset": 200,
+        "padding": 50,
+        "width": 1200,
+        "depth": 350
+      },
+      "planter:2": {
+        "wall": "bottom",
+        "offset": 8400,
+        "padding": 50,
+        "width": 1200,
+        "depth": 350
+      },
+      "plant:1": {
+        "wall": "right",
+        "offset": 2115,
+        "padding": 50,
+        "width": 900,
+        "type": "palm"
+      },
+      "steps": {
+        "wall": "bottom",
+        "offset": 5200,
+        "width": 2500
+      }
+    },
+    "terrace:Porch:Outside:Covered_porch": {
+      "x": [
+        3,
+        6
+      ],
+      "y": [
+        5,
+        6
+      ],
+      "bench": {
+        "wall": "bottom",
+        "offset": 2600,
+        "padding": 100,
+        "width": 1200,
+        "depth": 450
+      },
+      "plant:1": {
+        "wall": "left",
+        "offset": 50,
+        "padding": 50,
+        "width": 500,
+        "type": "leafy"
+      },
+      "plant:2": {
+        "wall": "right",
+        "offset": 50,
+        "padding": 50,
+        "width": 400,
+        "type": "upright"
+      },
+      "steps": {
+        "wall": "top"
+      }
+    },
+    "roof:1:Outside:Covered_terrace": {
+      "over": "Terrace"
+    },
+    "roof:2:Outside:Covered_porch": {
+      "over": "Porch"
+    }
+  },
+  "plan:Pavilion": {
+    "note": "A plan with no rooms: a terrace, a table for six and a roof on four posts.",
+    "grid": {
+      "lines_x": [
+        3500
+      ],
+      "lines_y": [
+        3500
+      ]
+    },
+    "terrace:Dining": {
+      "x": [
+        0,
+        1
+      ],
+      "y": [
+        0,
+        1
+      ],
+      "table": {
+        "wall": "bottom",
+        "offset": 1400,
+        "padding": 1400,
+        "width": 1400,
+        "shape": "round"
+      }
+    },
+    "roof": {
+      "over": "Dining",
+      "type": "gable"
+    }
+  }
+}

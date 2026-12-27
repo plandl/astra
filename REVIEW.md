@@ -6,6 +6,12 @@
 4. Fix one observed problem in the smallest applicable renderer module. Preserve the compiler, the examples, the public API and the native 2D placement gesture. Add a regression test or a repeatable camera view.
 5. Restart the local server after source changes. Revisit the same camera and check all styles. Run `npm test` and `git diff --check`. Only retain an improvement if the checks pass and the visual result is better. Document any remaining issues. Avoid changing working geometry to make a test pass.
 
+## House gallery checks
+
+Run `npm test` for the gallery constraints, compiler diagnostics, vehicle and pedestrian entrances, cladding, wall art, close-ups, building layers and animated geometry in each style. Run `npm run test:routes` to plan the complete walk in every house with and without its plot. The latter uses the same reduced solids as the browser worker and samples the camera on each leg.
+
+For an automated WebGL pass, run `PORT=4451 npm run gallery` and open [the gallery check](http://127.0.0.1:4451/astra/?house=fern-cottage&plot=0&check=1). Keep the tab active. It advances through ten homes, both plot settings, nine demos and three styles. It checks representative frames, room counts, cameras, shader compilation and WebGL errors. It runs at a reduced pixel ratio with ambient occlusion off. An uninterrupted pass ends at 540 cases. [The plot tour check](http://127.0.0.1:4451/astra/?house=fern-cottage&plot=1&check=tours) runs just the 30 plotted tour cases. Review screenshots separately at full quality. The development checks are excluded from the static build.
+
 ## Review queue
 
 - Pool and loungers. Inspect the inner rim, steps, water scale, cushion seams, headrest supports and ground contact.

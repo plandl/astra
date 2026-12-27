@@ -89,6 +89,12 @@ export function assemble(v, layout, overlay, backwards) {
   for (const mesh of trim) group(mesh.userData.storey, "shell", mesh);
   const decor = [...(v.dining?.children ?? [])];
   for (const item of decor) group(item.userData.storey, "furnish", item);
+  const life = [...(v.life?.root.children ?? [])];
+  for (const item of life) group(item.userData.storey, "furnish", item);
+  for (const fire of v.fires) {
+    group(fire.solid.storey, "furnish", fire.flames);
+    group(fire.solid.storey, "furnish", fire.light);
+  }
   for (const b of v.buckets) group(b.storey, b.phase, b.mesh);
   for (const door of v.doors) {
     group(door.solid.storey, "shell", door.leaf);
@@ -135,6 +141,7 @@ export function assemble(v, layout, overlay, backwards) {
       }
       for (const mesh of trim) v.trim.add(mesh);
       for (const item of decor) v.dining.add(item);
+      for (const item of life) v.life.root.add(item);
       grow(1);
       for (const [object, visible] of hidden) object.visible = visible;
       if (v.garden) v.garden.scale.z = 1;

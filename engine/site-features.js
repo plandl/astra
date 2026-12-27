@@ -33,6 +33,12 @@ export function floorRegions(s, kitchens) {
 }
 
 export function siteFeatures(model, plan) {
+  // PlanDL 0.15.3 translates the wall footprint on a plot but leaves its
+  // finish selectors in the building's coordinates. Keep the compiler model
+  // untouched and translate only selectors that still use local coordinates.
+  const placements = new Map(
+    plan.plans?.map(({ name, offset }) => [name, offset]),
+  );
   const kitchens = plan.rooms
     .filter(
       (r) =>
@@ -108,6 +114,25 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (placements.size && (s.outdoors || s.lined)) {
+        const delta = placements.get(s.id.split("/")[0]);
+        if (delta) {
+          const place = ({ x, y }) => ({ x: x + delta.x, y: y + delta.y });
+          const onEdge = (p) =>
+            s.footprint.some((a, i) => {
+              const b = s.footprint[(i + 1) % s.footprint.length];
+              return (
+                Math.hypot(p.x - (a.x + b.x) / 2, p.y - (a.y + b.y) / 2) < 1
+              );
+            });
+          const located = (p) => (onEdge(p) ? p : place(p));
+          return {
+            ...s,
+            outdoors: s.outdoors?.map(located),
+            lined: s.lined?.map(located),
+          };
+        }
+      }
       if (dishwashers.has(s.id) && s.parts) {
         // Match the continuous 40 mm stone cap on PlanDL base units.
         const top = s.bottom + FURNITURE_HEIGHTS.CABINET;

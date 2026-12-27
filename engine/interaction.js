@@ -40,27 +40,19 @@ import {
   STEP_UP,
   WalkWorld,
 } from "../node_modules/@plandl/3d/dist/walk.js";
-import { arc, threshold } from "./course.js";
+import { arc, threshold, walkingEntrances } from "./course.js";
 import { flyoverAt } from "../node_modules/@plandl/3d/dist/flyover.js";
 import {
   HANDOVER,
   handover,
   walkFlight,
 } from "../node_modules/@plandl/3d/dist/flight.js";
-import { LOOKS, SEE_THROUGH } from "./catalog.js";
+import { fireSurface } from "./inhabited/effects.js";
+import { SEE_THROUGH } from "./catalog.js";
 /** How far past an upright face clicked while walking to look for the tread it is the riser of, mm: half a going. */
 const STEP_PROBE = 130;
-/**
- * A lit fire: its light's colour, strength (candela) and reach (m); and how its light
- * and flames flicker, a share either way, a new flicker every FIRE_FLICKER.step ms.
- */
-const FIRE = {
-  colour: "#ff7426",
-  candela: 6.5,
-  reach: 6.5,
-  flicker: 0.25,
-  step: 70,
-};
+// Fireplace colour, intensity in candela and reach in metres.
+const FIRE = { colour: "#ff8539", candela: 0.9, reach: 4.2 };
 /** How strong a headlight's light on the floor ahead is at night, at its brightest by the nose. */
 const BEAM_STRENGTH = 0.6;
 /** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
@@ -168,18 +160,10 @@ export class Interaction {
   doors = [];
   doorStates = new DoorStates();
   swinging = 0;
-  /**
-   * A fire's flames glow by day and by night alike, by themselves: no light falls on them. Their own fire's light,
-   * standing in them, made even a matt flame shine almost white.
-   */
-  flameMaterial = new MeshBasicMaterial({
-    color: new Color(LOOKS.flame.colour),
-  });
   /** A grip is never drawn: it only catches clicks. */
   gripMaterial = new MeshBasicMaterial({ visible: false });
-  /** The fireplaces' fires, lit and put out by a click; and the frame that makes the lit ones flicker. */
+  /** The fireplaces’ fires, lit and put out by a click. */
   fires = [];
-  flickering = 0;
   /** Where a press began, to tell a click from a drag; and the pointer to look under for a door on the next frame. */
   press;
   hover;
@@ -318,7 +302,10 @@ export class Interaction {
   startWalk(storey = this.model?.groundStorey ?? 0, plan, at) {
     if (!this.model) return false;
     if (!this.walking && !at) {
-      const spot = new WalkWorld(this.model).entrance();
+      const spot = new WalkWorld({
+        ...this.model,
+        entrances: walkingEntrances(this.model),
+      }).entrance();
       if (spot)
         return this.walkTo(
           this.walkWorld(this.model),
@@ -358,7 +345,10 @@ export class Interaction {
     if (!this.model) return false;
     const world = this.walkWorld(this.model);
     // The way in is found with every door open, as they are once walking.
-    const spot = new WalkWorld(this.model).entrance(plan);
+    const spot = new WalkWorld({
+      ...this.model,
+      entrances: walkingEntrances(this.model),
+    }).entrance(plan);
     if (!spot) return false;
     const { house, ...walker } = spot;
     return this.walkTo(world, walker, plan ?? house);
@@ -421,7 +411,8 @@ export class Interaction {
     const eye = this.eye(walker);
     this.fly(
       { position: eye.position, target: eye.target, fov: WALK_FOV },
-      WALK_FLIGHT,
+      // The tour already tracked down to this exact eye position.
+      this.touring ? 0 : WALK_FLIGHT,
       land,
     );
     this.onWalkChange?.(true);
@@ -704,6 +695,14 @@ export class Interaction {
     );
     this.raycaster.setFromCamera(pointer, this.camera);
   }
+  // Raycaster also hits invisible geometry. Exclude anything the diagram
+  // left out of its last frame, including the parent of a door or lamp grip.
+  pickHits(meshes) {
+    const hidden = this.exploded?.hidden;
+    if (hidden)
+      meshes = meshes.filter((m) => !hidden.has(m) && !hidden.has(m.parent));
+    return this.raycaster.intersectObjects(meshes, false);
+  }
   /** The meshes drawn as they are: the merged buckets and the doors, not what is cut away or the other state of a door. */
   drawnMeshes() {
     const meshes = this.buckets.map((bucket) => bucket.mesh);
@@ -733,16 +732,16 @@ export class Interaction {
     }
     if (grips.size === 0) return undefined;
     this.aim(event);
-    const hit = this.raycaster.intersectObjects([...grips.keys()], false)[0];
+    const hit = this.pickHits([...grips.keys()])[0];
     if (!hit) return undefined;
     const blockers = this.drawnMeshes().filter(
       (mesh) => !SEE_THROUGH.has(this.materialOf(mesh)) && !grips.has(mesh),
     );
     this.raycaster.far = hit.distance;
     // Only a real hit stands in front: a part drawn with a broken corner gives no distance, and must not block the click.
-    const nearer = this.raycaster
-      .intersectObjects([...blockers, this.ground], false)
-      .find((hit) => Number.isFinite(hit.distance));
+    const nearer = this.pickHits([...blockers, this.ground]).find((hit) =>
+      Number.isFinite(hit.distance),
+    );
     this.raycaster.far = Infinity;
     return nearer ? undefined : grips.get(hit.object);
   }
@@ -755,16 +754,16 @@ export class Interaction {
     );
     if (grips.size === 0) return undefined;
     this.aim(event);
-    const hit = this.raycaster.intersectObjects([...grips.keys()], false)[0];
+    const hit = this.pickHits([...grips.keys()])[0];
     if (!hit) return undefined;
     const blockers = this.drawnMeshes().filter(
       (mesh) => !SEE_THROUGH.has(this.materialOf(mesh)),
     );
     this.raycaster.far = hit.distance;
     // Only a real hit stands in front: a part drawn with a broken corner gives no distance, and must not block the click.
-    const nearer = this.raycaster
-      .intersectObjects([...blockers, this.ground], false)
-      .find((hit) => Number.isFinite(hit.distance));
+    const nearer = this.pickHits([...blockers, this.ground]).find((hit) =>
+      Number.isFinite(hit.distance),
+    );
     this.raycaster.far = Infinity;
     return nearer ? undefined : grips.get(hit.object);
   }
@@ -774,67 +773,23 @@ export class Interaction {
     this.showFires();
     this.render();
   }
-  /** Shows the lit fires on the storeys shown, their flames and their light, and keeps them flickering. */
+  /** Keep the light and the visible fire together when changing floors. */
   showFires() {
     for (const fire of this.fires) {
       const on = fire.lit && fire.shown;
       fire.flames.visible = on;
       fire.light.visible = on;
       fire.light.intensity = on ? FIRE.candela : 0;
-      fire.flames.scale.set(1, 1, 1);
     }
-    if (
-      !this.fires.some((fire) => fire.lit && fire.shown) ||
-      reducedMotion() ||
-      this.flickering
-    )
-      return;
-    let last = 0;
-    const tick = (now) => {
-      this.flickering = 0;
-      const burning = this.fires.filter((fire) => fire.lit && fire.shown);
-      if (burning.length === 0) return;
-      if (now - last >= FIRE.step) {
-        last = now;
-        for (const fire of burning) {
-          const flicker = (Math.random() * 2 - 1) * FIRE.flicker;
-          fire.light.intensity = FIRE.candela * (1 + flicker);
-          fire.flames.scale.set(
-            1 + flicker * 0.15,
-            1 + flicker * 0.15,
-            1 + flicker * 0.6,
-          );
-        }
-        this.render();
-      }
-      this.flickering = requestAnimationFrame(tick);
-    };
-    this.flickering = requestAnimationFrame(tick);
   }
-  /** Draws each fireplace's fire, unlit, and the box round the fireplace a click takes hold of. */
+  /** Keep the switch state when the plan is redrawn. */
   buildFires(model) {
-    const lit = new Set(
-      this.fires.filter((fire) => fire.lit).map((fire) => fire.solid.id),
-    );
+    const lit = new Map(this.fires.map((fire) => [fire.solid.id, fire.lit]));
     this.dropFires();
-    model.solids.forEach((solid, index) => {
-      if (!solid.fire || solid.fire.flames.length === 0) return;
+    model.solids.forEach((solid) => {
+      if (!solid.fire?.flames.length) return;
       const { flames: parts, light: at } = solid.fire;
-      // The flames stand on their base, which they flicker up from.
-      const xs = parts.flatMap((part) =>
-        part.footprint.map((point) => point.x),
-      );
-      const ys = parts.flatMap((part) =>
-        part.footprint.map((point) => point.y),
-      );
-      const base = {
-        x: (Math.min(...xs) + Math.max(...xs)) / 2,
-        y: (Math.min(...ys) + Math.max(...ys)) / 2,
-        z: Math.min(...parts.map((part) => part.bottom)),
-      };
-      const flames = this.partsGroup(parts, index, -base.x, -base.y, -base.z);
-      flames.position.set(base.x / 1000, base.y / 1000, base.z / 1000);
-      for (const mesh of flames.children) mesh.material = this.flameMaterial;
+      const flames = fireSurface(solid);
       flames.visible = false;
       this.scene.add(flames);
       const light = new PointLight(FIRE.colour, 0, FIRE.reach, 1.6);
@@ -873,18 +828,20 @@ export class Interaction {
         flames,
         light,
         grip,
-        lit: lit.has(solid.id),
+        lit: lit.get(solid.id) ?? !!this.demoGarden,
+        power: FIRE.candela,
         shown: true,
       });
     });
   }
   /** Takes the fires away, their meshes and lights. */
   dropFires() {
-    cancelAnimationFrame(this.flickering);
-    this.flickering = 0;
     for (const fire of this.fires) {
       this.scene.remove(fire.flames, fire.light, fire.grip);
-      for (const mesh of fire.flames.children) mesh.geometry.dispose();
+      fire.flames.traverse((mesh) => {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      });
       fire.grip.geometry.dispose();
       fire.light.dispose();
     }
@@ -1275,18 +1232,15 @@ export class Interaction {
       return;
     const lamps = this.lamps.filter((l) => l.group.visible);
     this.aim(event);
-    const hit = this.raycaster.intersectObjects(
-      lamps.map((l) => l.grip),
-      false,
-    )[0];
+    const hit = this.pickHits(lamps.map((l) => l.grip))[0];
     if (!hit) return;
     const blockers = this.drawnMeshes().filter(
       (m) => !SEE_THROUGH.has(this.materialOf(m)),
     );
     this.raycaster.far = hit.distance;
-    const blocked = this.raycaster
-      .intersectObjects(blockers, false)
-      .some((h) => Number.isFinite(h.distance));
+    const blocked = this.pickHits(blockers).some((h) =>
+      Number.isFinite(h.distance),
+    );
     this.raycaster.far = Infinity;
     if (!blocked) return lamps.find((l) => l.grip === hit.object);
   }
@@ -1531,7 +1485,9 @@ export class Interaction {
     this.cancelFlight();
     this.stopSpin();
     const { min, max } = this.model.bounds;
-    const size = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 1000;
+    const size =
+      Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 1000 +
+      (this.exploded?.height ?? 0);
     const away = this.camera.position.clone().sub(this.controls.target);
     away.setLength(Math.min(size * 12, Math.max(1, away.length() / factor)));
     this.camera.position.copy(this.controls.target).add(away);

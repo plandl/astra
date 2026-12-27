@@ -1,0 +1,171 @@
+// Development-only, opt-in browser smoke test. Each layout gets a fresh page
+// to catch startup and disposal issues. Reuse the real controls and WebGL loop.
+import { designs } from "./engine/styles.js";
+const $ = (s) => document.querySelector(s);
+const tours = new URLSearchParams(location.search).get("check") === "tours";
+const key = tours ? "astra-plot-tours" : "astra-gallery-check";
+const modes = [
+  "tour",
+  "home",
+  "street",
+  "seasons",
+  "weather",
+  "day",
+  "miniature",
+  "exploded",
+  "unfold",
+];
+export async function check({
+  catalog,
+  demos,
+  choose,
+  view,
+  handle,
+  afterPaint,
+  selected,
+  onPlot,
+}) {
+  const report = document.createElement("output");
+  report.style.cssText =
+    "position:fixed;bottom:2px;left:5px;background:white;color:black;z-index:99;max-width:95%;white-space:pre-wrap";
+  document.body.append(report);
+  const index = tours
+    ? catalog.indexOf(selected)
+    : catalog.indexOf(selected) * 2 + Number(onPlot);
+  const cases = tours ? ["tour"] : modes;
+  const total = tours ? catalog.length : catalog.length * 2;
+  const batch = cases.length * Object.keys(designs).length;
+  const results = JSON.parse(sessionStorage.getItem(key) || "{}");
+  if (!index) {
+    results.errors = [];
+    results.visited = 0;
+  }
+  const errors = (results.errors ??= []);
+  let mode = "setup",
+    style = "Modern",
+    count = results.visited ?? 0;
+  const label = () =>
+    selected.name + (onPlot ? " plot" : " solo") + " / " + mode + " / " + style;
+  function display() {
+    report.textContent =
+      count +
+      " / " +
+      total * batch +
+      " · " +
+      label() +
+      " · " +
+      errors.length +
+      " failures\n" +
+      errors.slice(-2).join("\n");
+  }
+  function fail(message) {
+    const error = label() + " – " + message;
+    if (!errors.includes(error)) errors.push(error);
+    display();
+  }
+  window.addEventListener("error", (e) => fail(e.message));
+  window.addEventListener("unhandledrejection", (e) => fail(String(e.reason)));
+  const nextFrame = () => new Promise(requestAnimationFrame);
+  async function until(fn, ms = 30000) {
+    const start = performance.now();
+    while (!fn()) {
+      if (performance.now() - start > ms) throw Error("timeout");
+      await nextFrame();
+    }
+  }
+  display();
+  try {
+    await handle.apply({ mode: "3d", look: "outside" });
+    const v = view();
+    v.renderer.setPixelRatio(0.55);
+    v.setShading("off");
+    v.renderer.debug.onShaderError = () => fail("Shader compilation");
+    const gl = v.renderer.getContext();
+    for (mode of cases) {
+      display();
+      let opening;
+      try {
+        opening = demos.open(mode);
+        if (mode === "unfold") {
+          await until(
+            () => !$("#assembly").hidden || $("#message").textContent,
+          );
+          $("#assembly .play").click();
+        } else await opening;
+        if ($("#message").textContent) throw Error($("#message").textContent);
+        if (mode === "tour") {
+          await until(() => !$("#tour select").disabled || $("#tour").hidden);
+          if ($("#tour").hidden)
+            throw Error(
+              $("#message").textContent || "tour stopped during load",
+            );
+          $("#tour .pause").click();
+          const list = $("#tour select");
+          if (
+            list.options.length - 1 !==
+            v.plan.rooms.filter((r) => r.type === "ROOM").length
+          )
+            fail("missing room");
+          list.selectedIndex = 1;
+          list.onchange();
+        }
+        if (mode === "exploded") v.exploded.scrub(1);
+        if (mode === "seasons") $("#seasons [data-time='28']").click();
+        if (mode === "day") {
+          if (onPlot) {
+            $("#day .depart").click();
+            await afterPaint();
+            if (!v.departure?.onRoad) fail("missing departure");
+          }
+          $("#day [data-time='32']").click();
+        }
+        if (mode === "weather") $("#player div button:last-child").click();
+        if (mode === "home" && !$("#player div button")) fail("no close-up");
+        for (style of Object.keys(designs)) {
+          choose(style);
+          if (mode === "unfold") {
+            const input = $("#assembly input");
+            input.value = [205, 526, 887][Object.keys(designs).indexOf(style)];
+            input.dispatchEvent(new Event("input"));
+          }
+          v.render();
+          await nextFrame();
+          if (!v.camera.matrixWorld.elements.every(Number.isFinite))
+            fail("invalid camera");
+          if (v.closed || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
+            fail("WebGL error");
+          if (!v.renderer.info.render.calls) fail("empty frame");
+          if (demos.current !== mode || $("#message").textContent)
+            fail($("#message").textContent || "demo closed");
+          count++;
+          display();
+        }
+      } catch (error) {
+        fail(error.message);
+      } finally {
+        if (mode === "unfold" && !$("#assembly").hidden) {
+          $("#assembly .skip").click();
+          await opening;
+        }
+        demos.close();
+      }
+    }
+  } catch (error) {
+    fail(error.message);
+  }
+  results.visited = count;
+  sessionStorage.setItem(key, JSON.stringify(results));
+  if (index + 1 < total) {
+    const url = new URL(location.href);
+    url.searchParams.set(
+      "house",
+      catalog[tours ? index + 1 : Math.floor((index + 1) / 2)].id,
+    );
+    url.searchParams.set("plot", tours ? "1" : String((index + 1) % 2));
+    location.replace(url);
+  } else {
+    mode = "Complete";
+    display();
+    report.textContent += "\n" + errors.join("\n");
+  }
+}

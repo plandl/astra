@@ -1,3 +1,10 @@
+import { inhabited, isDrape } from "./inhabited/index.js";
+import { neighbourhood } from "./neighbourhood/index.js";
+import { frontage } from "./neighbourhood/street.js";
+import { weather as seasonalEffects } from "./phenology.js";
+import { Weather, weatherLight, weatherSun } from "./weather.js";
+import { prepareLens } from "./miniature-lens.js";
+import { miniatureCamera, stageMiniature } from "./miniature.js";
 import { grove } from "./trees.js";
 import { surroundings, disposeScenery } from "./surroundings.js";
 import { siteFeatures } from "./site-features.js";
@@ -39,7 +46,7 @@ import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
 import { Interaction, glowTexture } from "./interaction.js";
 import { SkinLibrary } from "./skins.js";
 import { LOOKS, PLANT_ROLES, NO_SHADOW } from "./catalog.js";
-import { meshFor, batches } from "./geometry.js";
+import { meshFor, batches, houseNames, isSiteObject } from "./geometry.js";
 import { film } from "./film.js";
 import { siteFrame } from "./site.js";
 import { ornaments } from "./ornaments.js";
@@ -122,6 +129,7 @@ export class Studio extends Interaction {
       gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);`,
       );
     this.porches = [];
+    this.weather = new Weather(this);
     this.glowMaterial = new T.MeshBasicMaterial({
       color: 0xffbf79,
       transparent: true,
@@ -152,7 +160,11 @@ export class Studio extends Interaction {
     return meshFor(this.materials, key, sink);
   }
   addBatches(model) {
-    for (const batch of batches(model, this.styleName)) {
+    const solids = this.plan
+      ? model.solids.filter((s) => !isDrape(s))
+      : model.solids;
+    const buildings = houseNames(this.plan);
+    for (const batch of batches({ solids }, this.styleName, true, buildings)) {
       const { storey, ceiling, material, plants } = batch;
       const mesh = this.meshOf(material, batch);
       if (material === "water")
@@ -174,6 +186,9 @@ export class Studio extends Interaction {
       this.buckets.push({
         mesh,
         phase: batch.phase,
+        site: batch.site,
+        pieces: batch.pieces,
+        vehicle: batch.vehicle,
         plant,
         material,
         storey,
@@ -206,9 +221,9 @@ export class Studio extends Interaction {
       });
       this.season = null;
       bakeShadows(this);
-      this.set(this.options);
     }
     this.library.style(name);
+    this.life?.style(name);
     for (const l of this.lamps)
       l.trim.color.set(
         name === "Art Deco"
@@ -228,7 +243,12 @@ export class Studio extends Interaction {
         this.scene.add(this.near);
       }
       this.scene.add(this.trees, this.context);
-      this.changeSeason(this.options?.season ?? SUMMER);
+      this.changeSeason(
+        this.showcase?.season ??
+          this.previewSeason ??
+          this.options?.season ??
+          SUMMER,
+      );
       this.dining = diningDecor(
         name,
         this.lighting,
@@ -256,7 +276,8 @@ export class Studio extends Interaction {
       for (const m of this.ornaments.children)
         m.castShadow = !this.options?.sun;
     }
-    this.render();
+    if (changed && this.model) this.set(this.options);
+    else this.render();
   }
   showDecor() {
     if (!this.dining) return;
@@ -296,7 +317,21 @@ export class Studio extends Interaction {
     }
     this.ornaments = null;
   }
+  get inMiniature() {
+    return this.miniature && this.options?.roof && !this.isWalking;
+  }
+  homeCamera() {
+    return this.miniature ? miniatureCamera(this) : super.homeCamera();
+  }
   clearModel() {
+    this.departure?.dispose();
+    this.exploded?.close();
+    this.life?.dispose();
+    this.life = null;
+    for (const item of [this.board, this.neighbourhood, this.falling])
+      disposeScenery(item);
+    this.board = this.neighbourhood = this.falling = null;
+    this.weather.clearModel();
     for (const l of this.lamps) {
       l.group.removeFromParent();
       l.group.traverse((o) => o.geometry?.dispose());
@@ -347,16 +382,28 @@ export class Studio extends Interaction {
       );
     this.model = model;
     this.masks.setCovers(
-      coverGrid(
+      (this.covers = coverGrid(
         model.solids.filter((s) =>
           ["slab", "roof", "carport-roof"].includes(s.kind),
         ),
         model.bounds,
-      ),
+      )),
     );
     this.addBatches(model);
     this.buildDoors(model);
+    const buildings = houseNames(this.plan);
+    for (const door of this.doors)
+      door.site = isSiteObject(door.solid, buildings);
     this.buildFires(model);
+    if (this.plan) {
+      this.life = inhabited(this.plan, model, this.lighting, this.fires);
+      this.neighbourhood = neighbourhood(
+        frontage(this.plan, model),
+        model,
+        this.fires,
+      );
+      this.scene.add(this.life.root, this.neighbourhood);
+    }
     this.beams = this.patches(model.beams, this.beamMaterial);
     this.buildMirrors(model);
     this.festive.build(model.festive);
@@ -410,6 +457,7 @@ export class Studio extends Interaction {
     this.options = options;
     const model = this.model;
     if (!model) return;
+    if (this.isWalking || !options.roof) this.exploded?.close();
     const walking = this.isWalking && !this.walking.arriving;
     const roof = walking || !!options.roof,
       cut = cutStorey(model.storeys.length, options.storey, walking);
@@ -426,7 +474,27 @@ export class Studio extends Interaction {
       );
     }
     this.ground.receiveShadow = cut >= (model.groundStorey ?? 0);
-    const season = options.season ?? SUMMER;
+    const season =
+      this.showcase?.season ?? this.previewSeason ?? options.season ?? SUMMER;
+    if (this.showcase?.season) {
+      if (!this.falling) {
+        this.falling = seasonalEffects(
+          model,
+          this.garden,
+          this.site.matrix,
+          this.covers,
+        );
+        this.scene.add(this.falling);
+      }
+      this.falling.update(
+        this.showcase,
+        this.motion.matches,
+        this.camera.position,
+      );
+    } else if (this.falling) {
+      disposeScenery(this.falling);
+      this.falling = null;
+    }
     this.masks.setSeason(season);
     for (const b of this.buckets) {
       const visible = solidShown(b, cut, roof);
@@ -448,6 +516,7 @@ export class Studio extends Interaction {
     this.aimDoors(walking, false);
     for (const fire of this.fires) fire.shown = fire.solid.storey <= cut;
     this.showFires();
+    this.life?.show(cut);
     const whole = roof && cut >= model.storeys.length - 1;
     if (this.detail) {
       this.detail.visible = whole;
@@ -462,22 +531,26 @@ export class Studio extends Interaction {
       this.near.visible = whole;
       for (const m of this.garden.children) {
         m.castShadow = !this.plan.plot && !options.sun;
-        m.visible = !m.userData.grass || season.snow < 0.45;
+        if (m.userData.grass) m.scale.z = Math.max(0.01, 1 - season.snow);
+        if (m.userData.flower) m.scale.z = Math.max(0.01, season.bloom);
+        m.visible = m.scale.z > 0.01;
         m.material.color
           .setRGB(1, 1, 1)
           .lerp(new T.Color(0xffbb72), season.turn * 0.5);
       }
     }
-    const sun = options.sun ?? {
-      azimuth: 230,
-      altitude: this.night ? -15 : 23,
-      north: 0,
-    };
-    const dusk = lampsOn(sun.altitude);
-    this.dusk = dusk;
+    const weather =
+      whole && !this.inMiniature && !this.exploded
+        ? this.weather.mode
+        : "clear";
+    const sun =
+      this.showcase?.sun ?? options.sun ?? weatherSun(weather, this.night);
+    this.dusk = lampsOn(sun.altitude);
+    const dusk = weatherLight(weather, this.dusk);
     for (const light of this.porches) light.intensity = roof ? dusk * 7 : 0;
     this.festive.show(season.festive, dusk, cut, roof);
     this.carLights(dusk);
+    this.context?.traverse((o) => o.evening?.(dusk));
     updateLights(this, dusk, cut, walking);
     this.materials.get("pane").emissiveIntensity = 0;
     for (const name of ["pane", "glass"]) {
@@ -487,6 +560,9 @@ export class Studio extends Interaction {
       mat.roughness = 0.14;
     }
     this.light(sun, walking, roof);
+    this.weather.light(this, weather !== "clear");
+    stageMiniature(this);
+    this.departure?.show(this.dayMinutes);
     this.render();
   }
   light(sun, walking, roof) {
@@ -572,11 +648,12 @@ export class Studio extends Interaction {
     this.render();
   }
   setShading(mode) {
-    this.shaded = occlusionFor(
+    const shaded = occlusionFor(
       mode,
       matchMedia("(min-width: 680px) and (pointer: fine)").matches,
     );
-    if (!this.shaded) this.releaseFilm();
+    if (shaded !== this.shaded) this.releaseFilm();
+    this.shaded = shaded;
     this.render();
   }
   releaseFilm() {
@@ -584,38 +661,73 @@ export class Studio extends Interaction {
     this.composer?.dispose();
     this.composer = null;
   }
+  drawScene() {
+    this.context?.update(
+      this.camera.position,
+      this.garden?.visible,
+      !this.options?.sun,
+    );
+    this.sky.follow(this.camera.position);
+    this.aimMirrors();
+    const miniature = this.inMiniature && !this.assembly;
+    const span = prepareLens(this, miniature);
+    if (this.exploded) this.exploded.draw();
+    else if ((this.shaded || miniature) && !this.assembly) {
+      const fx = (this.composer ??= film(
+        this.renderer,
+        this.scene,
+        this.camera,
+        this.shaded,
+      ));
+      if (fx.glow)
+        fx.glow.enabled = this.dusk > 0.02 || this.weather.drops.visible;
+      fx.lens.enabled = !!miniature;
+      if (miniature) fx.lens.aim(this.camera, this.controls.target, span);
+      fx.render();
+    } else this.renderer.render(this.scene, this.camera);
+  }
   render() {
     if (this.frame || this.closed) return;
-    this.frame = requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
       this.poolVisible = false;
       const time = this.materials.get("water").userData.waveTime;
-      if (!this.motion.matches) time.value = performance.now() / 1000;
+      if (!this.motion.matches) time.value = now / 1000;
       this.assembly?.();
-      this.context?.update(
-        this.camera.position,
-        this.garden?.visible,
-        !this.options?.sun,
-      );
-      this.sky.follow(this.camera.position);
-      this.aimMirrors();
-      if (this.shaded && !this.assembly) {
-        this.composer ??= film(this.renderer, this.scene, this.camera);
-        this.composer.glow.enabled = this.dusk > 0.02;
-        this.composer.render();
-      } else this.renderer.render(this.scene, this.camera);
+      this.camera.updateMatrixWorld();
+      const animate =
+        !this.motion.matches &&
+        !document.hidden &&
+        !this.assembly &&
+        !this.exploded;
+      const active = this.life?.frame(this.camera, animate, now);
+      const street = this.neighbourhood?.update(this.camera, now, {
+        outside:
+          !this.departure?.onRoad &&
+          !this.assembly &&
+          !this.exploded &&
+          !this.inMiniature &&
+          (this.isWalking || !!this.options?.roof),
+        playing: animate,
+        dusk: this.dusk,
+        sun: !!this.options?.sun,
+      });
+      const rain = this.model && this.weather.frame(this, time.value);
+      this.drawScene();
       this.onRender?.();
       this.afterFrame?.();
       if (
-        this.poolVisible &&
-        !this.motion.matches &&
-        !document.hidden &&
+        animate &&
+        (rain || this.poolVisible || active || street) &&
         !this.waveTimer
       ) {
-        this.waveTimer = setTimeout(() => {
-          this.waveTimer = undefined;
-          if (this.canvas.getClientRects().length) this.render();
-        }, 35);
+        this.waveTimer = setTimeout(
+          () => {
+            this.waveTimer = undefined;
+            if (this.canvas.getClientRects().length) this.render();
+          },
+          rain ? 16 : 35,
+        );
       }
     });
   }
@@ -629,7 +741,6 @@ export class Studio extends Interaction {
       this.walking?.loop,
       this.hoverFrame,
       this.swinging,
-      this.flickering,
     ])
       cancelAnimationFrame(id);
     this.cancelFlight();
@@ -637,6 +748,7 @@ export class Studio extends Interaction {
     this.resize.disconnect();
     this.controls.dispose();
     this.clearModel();
+    this.weather.dispose();
     this.dropFires();
     this.dropMirrors();
     this.releaseFilm();
@@ -650,7 +762,7 @@ export class Studio extends Interaction {
       this.library,
       this.gripMaterial,
       this.festive,
-      this.flameMaterial,
+
       this.ghost,
       this.ground.material,
       this.beamMaterial,

@@ -1,3 +1,4 @@
+import { blossomSpray, canopy } from "./foliage.js";
 import * as T from "three";
 import { treeType } from "@plandl/core/geometry";
 
@@ -72,6 +73,10 @@ export function grove(trees, style, context) {
   const group = new T.Group(),
     batches = new Map(),
     dummy = new T.Object3D();
+  const leafTypes = [],
+    flowerTypes = [],
+    updates = [];
+  let root;
   function add(key, p, q, w, h, color, roll = 0) {
     const dir = q.clone().sub(p);
     dummy.position.lerpVectors(p, q, 0.5);
@@ -80,9 +85,13 @@ export function grove(trees, style, context) {
     dummy.scale.set(w, h, dir.length());
     dummy.updateMatrix();
     if (!batches.has(key)) batches.set(key, []);
-    batches.get(key).push([dummy.matrix.clone(), new T.Color(color)]);
+    const items = batches.get(key);
+    if (context && items.roots?.at(-1)?.tree !== root)
+      (items.roots ??= []).push({ tree: root, start: items.length });
+    items.push([dummy.matrix.clone(), new T.Color(color)]);
   }
-  for (const { x, y, z, h, r, base, type } of trees) {
+  for (root of trees) {
+    const { x, y, z, h, r, base, type } = root;
     let seed = Math.round(x * 99991 + y * 3347 + h * 359);
     const rand = () =>
       (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
@@ -166,6 +175,7 @@ export function grove(trees, style, context) {
         const tint = new T.Color(green).multiplyScalar(
           (0.65 + rand() * 0.63) * (0.75 + t * 0.5),
         );
+        const roll = rand() * Math.PI;
         add(
           pine ? "needles" : palm ? "fronds" : "leaves",
           start,
@@ -173,8 +183,22 @@ export function grove(trees, style, context) {
           size * (context ? 1.2 : 0.83),
           1,
           tint,
-          rand() * Math.PI,
+          roll,
         );
+        if (!pine && !palm) leafTypes.push(type);
+        // Compiled fruit trees already carry PlanDL's blossom geometry.
+        if (context && type === "FRUIT" && j % 2 === 0) {
+          add(
+            "blossoms",
+            start,
+            end,
+            size * 0.88,
+            1,
+            j % 3 ? 0xffbfd6 : 0xffeced,
+            roll,
+          );
+          flowerTypes.push(type);
+        }
       }
     }
   }
@@ -189,7 +213,7 @@ export function grove(trees, style, context) {
       wood
         ? { roughness: 1 }
         : {
-            map: spray(key !== "leaves"),
+            map: key === "blossoms" ? blossomSpray() : spray(key !== "leaves"),
             side: T.DoubleSide,
             alphaTest: 0.34,
             roughness: 1,
@@ -198,24 +222,19 @@ export function grove(trees, style, context) {
     );
     const mesh = new T.InstancedMesh(geo, mat, items.length);
     mesh.name = key;
+    if (context) mesh.userData.roots = items.roots;
     items.forEach(([matrix, color], i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, color);
     });
     mesh.castShadow = !context;
     mesh.receiveShadow = true;
+    if (key === "leaves") updates.push(canopy(mesh, leafTypes));
+    if (key === "blossoms") updates.push(canopy(mesh, flowerTypes));
     group.add(mesh);
   }
   group.season = (s) => {
-    for (const m of group.children) {
-      if (m.name === "leaves") {
-        m.visible = s.leaves > 0.03;
-        m.material.alphaTest = 0.34 + 0.56 * (1 - s.leaves);
-        m.material.color
-          .set(0xffffff)
-          .lerp(new T.Color(0xff9137).multiplyScalar(1.8), s.turn);
-      }
-    }
+    for (const update of updates) update(s);
   };
   return group;
 }

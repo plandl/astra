@@ -22,6 +22,7 @@ export function landscape(viewer) {
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   // Collect transforms by geometry, then upload one instanced draw per shape.
+  group.userData.paving = [];
   const batches = new Map(),
     dummy = new Object3D();
   function batch(geometry) {
@@ -36,6 +37,7 @@ export function landscape(viewer) {
         dummy.matrix.clone(),
         new Color(color).multiplyScalar(0.75 + rand() * 0.45),
       ]);
+      return items.at(-1)[0];
     };
   }
   const pine = batch(new ConeGeometry(0.5, 1, 10).rotateX(Math.PI / 2));
@@ -128,7 +130,10 @@ export function landscape(viewer) {
           )
         )
           break;
-        box(x, y, 0.022, width, 0.69, 0.05, 0xbab3a1, entry.angle);
+        if (viewer.plan && y < viewer.model.bounds.min.y / 1000 - 7.4) break;
+        group.userData.paving.push(
+          box(x, y, 0.022, width, 0.69, 0.05, 0xbab3a1, entry.angle),
+        );
       }
     }
     const radius = Math.hypot(w, d) / 2;
@@ -147,6 +152,8 @@ export function landscape(viewer) {
       const x = cx + (w * 0.66 + 5 + rand() * 9) * Math.cos(angle);
       const y = cy + (d * 0.66 + 5 + rand() * 9) * Math.sin(angle);
       const h = 3 + rand() * 5;
+      if (viewer.plan && y < viewer.model.bounds.min.y / 1000 - 7.4 + h * 0.29)
+        continue;
       if (!clear(x, y, h * 0.29) || garden.inside(x, y)) continue;
       const gap = Math.hypot(
         Math.max(0, Math.abs(x - cx) - w / 2),
@@ -234,6 +241,8 @@ export function landscape(viewer) {
           (Math.abs(x - 4.8) < 0.78 && y < 0)
     )
       continue;
+    if (garden && viewer.plan && y < viewer.model.bounds.min.y / 1000 - 7.4)
+      continue;
     const h = 0.04 + rand() ** 3 * 0.19;
     blade(
       x,
@@ -262,6 +271,10 @@ function finish(group, batches, snow) {
       mesh.setColorAt(i, color);
     });
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.forest =
+      geometry.type === "CylinderGeometry" ||
+      (geometry.type === "ConeGeometry" &&
+        geometry.parameters.radialSegments === 10);
     mesh.userData.grass = mesh.userData.noAO = items.length > 15000;
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.coverSnow = snow;

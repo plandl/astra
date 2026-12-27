@@ -1,4 +1,5 @@
 import * as T from "three";
+import { roomLight } from "./day.js";
 
 // Colour, luminous strength, drop below ceiling and diffuser radius in metres.
 const profiles = {
@@ -241,7 +242,12 @@ export function updateLights(v, dusk, cut, walking) {
   const tint = new T.Color();
   for (const [i, l] of v.lamps.entries()) {
     const manual = v.switches.get(l.key);
-    const level = manual === undefined ? dusk : Number(manual);
+    const level =
+      manual === undefined
+        ? v.dayMinutes == null
+          ? dusk
+          : roomLight(l, v.dayMinutes)
+        : Number(manual);
     l.group.visible = l.storey <= cut;
     l.level = level;
     l.shade.emissiveIntensity = level * 1.65;

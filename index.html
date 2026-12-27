@@ -530,14 +530,24 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="./css/exploded.css" />
+  <link rel="stylesheet" href="./css/showcase.css" />
   <div id="scene"></div>
   <header>
     <div class="brand panel">
       <img src="./plandl.svg" alt="PlanDL" width="24" height="24" />
-      <select id="plans" aria-label="PlanDL examples"></select>
+      <select id="plans" aria-label="House"></select>
+      <label class="plot"><input type="checkbox" id="plot" /> Plot</label>
       <input type="file" id="file" accept=".json" hidden />
     </div>
     <div class="panel" id="lighting" hidden>
+      <select id="season" aria-label="Season">
+        <option value="">Season</option>
+        <option value="2">Spring</option>
+        <option value="11">Summer</option>
+        <option value="18">Autumn</option>
+        <option value="28">Winter</option>
+      </select>
       <button id="gate" hidden title="Open or close the plot gates">
         Gates</button
       ><button id="night" aria-pressed="false">☾ Night</button>
@@ -563,7 +573,10 @@
           Astra
         </button>
       </div>
-      <button id="replay">↻ Replay</button>
+      <details id="demo-menu">
+        <summary>Demos <span>⌄</span></summary>
+        <section id="demos" class="panel" aria-label="Astra demos"></section>
+      </details>
     </div>
   </header>
   <div id="message" role="status"></div>
@@ -575,10 +588,87 @@
       aria-label="Architectural style"
     ></div>
     <section id="tour" hidden class="panel" aria-label="House tour">
-      <output aria-live="polite"></output>
+      <div class="chapter">
+        <small></small><output aria-live="polite"></output>
+      </div>
+      <select aria-label="Choose a room"></select>
       <button class="pause">Pause</button>
       <button class="next">Next room</button>
       <button class="stop">Stop</button>
+    </section>
+    <div id="layer-actions">
+      <div id="layer-tools" class="panel" hidden>
+        <select aria-label="Inspect a layer"></select>
+        <button hidden>All layers</button>
+        <label for="layer-spacing">
+          <span
+            >Separation
+            <output for="layer-spacing" aria-live="off">100%</output></span
+          >
+          <input
+            type="range"
+            id="layer-spacing"
+            min="0"
+            max="100"
+            value="100"
+          />
+        </label>
+      </div>
+      <button id="explode" title="Separate the layers">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+        </svg>
+        <span>Explode</span>
+      </button>
+    </div>
+    <section id="assembly" class="player panel" hidden aria-label="Assembly">
+      <span class="index"></span><output></output>
+      <button class="play">Pause</button>
+      <input
+        type="range"
+        min="0"
+        max="1000"
+        value="0"
+        aria-label="Construction stage"
+      />
+      <button class="skip">Skip</button>
+    </section>
+    <section class="player panel" id="player" hidden>
+      <strong></strong>
+      <div></div>
+      <button class="close" aria-label="Close demo">×</button>
+    </section>
+    <section class="player panel" id="seasons" aria-label="Four seasons" hidden>
+      <output class="date"></output><span class="elapsed"></span>
+      <button class="play">Play</button>
+      <input
+        type="range"
+        min="0"
+        max="30"
+        step=".01"
+        aria-label="Time of year"
+      />
+      <button data-time="2">Spring</button
+      ><button data-time="11">Summer</button>
+      <button data-time="18">Autumn</button
+      ><button data-time="28">Winter</button>
+      <button class="close" aria-label="Close demo">×</button>
+    </section>
+    <section class="player panel" id="day" aria-label="Day to night" hidden>
+      <output></output><button class="play">Play</button>
+      <input
+        type="range"
+        min="0"
+        max="40"
+        step=".01"
+        aria-label="Time of day"
+      />
+      <button data-time="1">Dawn</button
+      ><button class="depart" data-time="10">Departure</button
+      ><button class="noon" data-time="14">Noon</button
+      ><button data-time="26">Sunset</button
+      ><button data-time="32">Night</button>
+      <button class="close" aria-label="Close demo">×</button>
     </section>
     <button id="build">3D Build <span>↗</span></button>
   </footer>

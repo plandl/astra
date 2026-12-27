@@ -38,3 +38,14 @@ export function arc(from, to, focus, roof) {
     );
   };
 }
+
+// The compiler typically lists the widest gate first. Keep the pedestrian
+// entrance first for both Walk and the tour without changing the source.
+export function walkingEntrances(model) {
+  const entrances = [...model.entrances].sort(
+    (a, b) =>
+      Number(a.id.startsWith("gate@") && a.width >= 3000) -
+      Number(b.id.startsWith("gate@") && b.width >= 3000),
+  );
+  return entrances;
+}

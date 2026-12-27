@@ -4,7 +4,9 @@
   "scripts": {
     "build": "node server.mjs --build",
     "start": "node server.mjs",
-    "test": "node --test test.mjs survey.mjs",
+    "test": "node --test test.mjs survey.mjs gallery.test.mjs",
+    "test:routes": "node --test gallery.routes.mjs",
+    "gallery": "node server.mjs --gallery",
     "review": "node review.mjs"
   },
   "dependencies": {

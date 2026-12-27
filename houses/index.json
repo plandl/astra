@@ -1,0 +1,92 @@
+[
+  {
+    "id": "fern-cottage",
+    "name": "Fern Cottage",
+    "area": 55.82,
+    "bedrooms": 1,
+    "storeys": 1,
+    "source": "one-bedroom-small-living-room-and-terrace-at-the-far-end",
+    "feature": "Compact plan with a covered end terrace"
+  },
+  {
+    "id": "glassfront-house",
+    "name": "Glassfront House",
+    "area": 76.79,
+    "bedrooms": 1,
+    "storeys": 1,
+    "source": "one-bedroom-living-room-along-the-glazed-garden-front",
+    "feature": "Glazed living room facing the garden"
+  },
+  {
+    "id": "barn-loft",
+    "name": "Barn Loft",
+    "area": 104.86,
+    "bedrooms": 2,
+    "storeys": 2,
+    "source": "barn-house-loft-bedroom-study-gallery-sauna-below",
+    "feature": "Loft bedroom, study gallery and sauna"
+  },
+  {
+    "id": "t-house",
+    "name": "T House",
+    "area": 126.3,
+    "bedrooms": 3,
+    "storeys": 1,
+    "source": "t-shaped-kitchen-wing-children-hall-main-suite-east",
+    "feature": "T-shaped plan with a separate kitchen wing"
+  },
+  {
+    "id": "sky-terrace",
+    "name": "Sky Terrace",
+    "area": 127.24,
+    "bedrooms": 3,
+    "storeys": 2,
+    "source": "roof-terrace-round-the-corner-two-bedrooms-upstairs",
+    "feature": "Roof terrace wrapping around the corner"
+  },
+  {
+    "id": "atrium-house",
+    "name": "Atrium House",
+    "area": 134.49,
+    "bedrooms": 4,
+    "storeys": 2,
+    "source": "two-storey-double-height-living-room-sauna-below",
+    "feature": "Double-height living room with an open upper landing"
+  },
+  {
+    "id": "court-house",
+    "name": "Court House",
+    "area": 143.16,
+    "bedrooms": 3,
+    "storeys": 1,
+    "source": "three-bedroom-entrance-court-living-room-far-corner",
+    "feature": "Recessed entrance court and corner living room"
+  },
+  {
+    "id": "library-lodge",
+    "name": "Library Lodge",
+    "area": 168.97,
+    "bedrooms": 2,
+    "storeys": 2,
+    "source": "log-house-suite-below-library-gallery-and-studio-above",
+    "feature": "Library gallery with an upstairs studio"
+  },
+  {
+    "id": "timber-hearth",
+    "name": "Timber Hearth",
+    "area": 221.74,
+    "bedrooms": 5,
+    "storeys": 2,
+    "source": "timber-house-sauna-side-porch-double-height-hearth",
+    "feature": "Side porch and double-height hearth"
+  },
+  {
+    "id": "three-wings",
+    "name": "Three Wings",
+    "area": 242.53,
+    "bedrooms": 5,
+    "storeys": 1,
+    "source": "three-wing-four-bedroom-office-guest-flat-stove",
+    "feature": "Three wings with an office and a self-contained guest flat"
+  }
+]

@@ -1,4 +1,5 @@
-import { WebGLRenderTarget, HalfFloatType, Vector2 } from "three";
+import { MiniatureLens } from "./miniature-lens.js";
+import { DepthTexture, WebGLRenderTarget, HalfFloatType, Vector2 } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
@@ -28,27 +29,39 @@ class Contact extends GTAOPass {
     }
   }
 }
-export function film(renderer, scene, camera) {
+export function film(renderer, scene, camera, shaded = true) {
   const size = renderer.getSize(new Vector2());
   const target = new WebGLRenderTarget(size.x, size.y, {
     type: HalfFloatType,
-    samples: 2,
+    samples: shaded ? 2 : 0,
+    depthTexture: shaded ? null : new DepthTexture(size.x, size.y),
   });
   const fx = new EffectComposer(renderer, target);
   fx.setPixelRatio(renderer.getPixelRatio());
   fx.addPass(new RenderPass(scene, camera));
-  const ambient = new Contact(scene, camera, size.x, size.y);
-  ambient.updateGtaoMaterial({
-    radius: 0.48,
-    thickness: 0.18,
-    samples: 12,
-    distanceExponent: 1,
-    scale: 1.5,
-  });
-  ambient.updatePdMaterial({ radius: 10, rings: 3, samples: 16, normalPhi: 1 });
-  fx.addPass(ambient);
-  fx.glow = new UnrealBloomPass(size, 0.28, 0.34, 0.58);
-  fx.addPass(fx.glow);
+  let depth;
+  if (shaded) {
+    const ambient = new Contact(scene, camera, size.x, size.y);
+    ambient.updateGtaoMaterial({
+      radius: 0.48,
+      thickness: 0.18,
+      samples: 12,
+      distanceExponent: 1,
+      scale: 1.5,
+    });
+    ambient.updatePdMaterial({
+      radius: 10,
+      rings: 3,
+      samples: 16,
+      normalPhi: 1,
+    });
+    fx.addPass(ambient);
+    fx.glow = new UnrealBloomPass(size, 0.28, 0.34, 0.58);
+    fx.addPass(fx.glow);
+    depth = ambient.depthTexture;
+  }
+  fx.lens = new MiniatureLens(camera, depth);
+  fx.addPass(fx.lens);
   fx.addPass(
     new ShaderPass({
       uniforms: { tDiffuse: { value: null } },

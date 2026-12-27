@@ -282,7 +282,7 @@ export function interior(plan, model, matrix, style, lighting) {
           lamp.ceiling - 0.004 - i * 0.008,
         );
         mesh.applyMatrix4(matrix);
-        mesh.userData = { storey: lamp.storey, ceiling: true };
+        mesh.userData = { storey: lamp.storey, ceiling: true, fixture: true };
         mesh.receiveShadow = true;
         root.add(mesh);
       }

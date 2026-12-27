@@ -1,4 +1,7 @@
-import { startTour } from "./engine/tour.js";
+import { catalog, houseSource } from "./houses.js";
+import { assemble as unfold } from "./engine/unfold.js";
+import { showcase } from "./showcase.js";
+
 import { reviewState, reviews } from "./review.js";
 import { resolveSource } from "@plandl/core";
 import examples from "./examples/index.json";
@@ -21,73 +24,55 @@ const example = Object.hasOwn(examples, requested) ? requested : "";
 const custom = query.has("local")
   ? sessionStorage.getItem("plandl-viewer-file")
   : null;
-const demo = !example && !custom;
+const demo = !!review && !example && !custom;
+const selected = catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
+const site = require("./houses/" + selected.id + ".plandl.json");
+const onPlot = query.has("plot") && query.get("plot") !== "0";
 const source =
   custom ??
-  JSON.stringify(
-    example ? require("./examples/" + example + ".plandl.json") : house,
+  (example
+    ? JSON.stringify(require("./examples/" + example + ".plandl.json"))
+    : demo
+      ? JSON.stringify(house)
+      : houseSource(site, onPlot));
+const picker = $("#plans"),
+  plot = $("#plot");
+for (const h of catalog) {
+  const option = new Option(h.name + " · " + Math.round(h.area) + " m²", h.id);
+  option.title =
+    h.feature + " · " + h.storeys + (h.storeys === 1 ? " floor" : " floors");
+  picker.add(option);
+}
+const key = custom ? "local" : demo ? "fixture" : example || selected.id;
+if (custom || example || demo) {
+  picker.add(
+    new Option(custom ? "Local plan" : demo ? "PlanDL" : example, key),
   );
-const picker = $("#plans");
-function addOption(parent, id, label) {
-  const o = new Option(label, id);
-  parent.append(o);
+  plot.parentElement.hidden = true;
 }
-addOption(picker, "", "PlanDL");
-if (custom) addOption(picker, "local", "Local plan");
-addOption(picker, "open", "Open plan file…");
-const plotKeys = [
-  "garden-plants",
-  "plot-and-garden",
-  "outdoor-furniture",
-  "house-and-studio",
-  "site-three-houses",
-  "site-roofs",
-  "carport",
-  "garages",
-  "basement-garage",
-  "sauna-pool-garage",
-  "veranda",
-];
-for (const [title, keys] of [
-  ["Plots and gardens", plotKeys],
-  [
-    "Houses and details",
-    Object.keys(examples).filter(
-      (k) => !plotKeys.includes(k) && !k.startsWith("step-by-step"),
-    ),
-  ],
-  [
-    "Step by step",
-    Object.keys(examples).filter((k) => k.startsWith("step-by-step")),
-  ],
-]) {
-  const group = document.createElement("optgroup");
-  group.label = title;
-  picker.append(group);
-  for (const key of keys)
-    addOption(
-      group,
-      key,
-      key
-        .replace(/^step-by-step-/, "")
-        .replaceAll("-", " ")
-        .replace(/^./, (a) => a.toUpperCase()),
-    );
-}
-picker.value = custom ? "local" : example;
-picker.title = picker.selectedOptions[0].text;
-function navigate(key) {
+picker.add(new Option("Open plan file…", "open"));
+picker.value = key;
+picker.title = [picker.selectedOptions[0].text, picker.selectedOptions[0].title]
+  .filter(Boolean)
+  .join(" · ");
+plot.checked = onPlot;
+plot.onchange = () => navigate(picker.value);
+function navigate(id) {
   const params = new URLSearchParams();
   if (original) params.set("original", "1");
-  if (key === "local") params.set("local", "1");
-  else if (key) params.set("example", key);
+  if (id === "local") params.set("local", "1");
+  else {
+    params.set("house", id);
+    if (plot.checked) params.set("plot", "1");
+  }
   params.set("style", style);
   if (handle.state().mode === "3d") params.set("view", "outside");
+  if (!original && demos?.current) params.set("demo", demos.current);
   location.search = params.toString();
 }
 picker.onchange = () => {
   if (picker.value === "open") {
-    picker.value = custom ? "local" : example;
+    picker.value = key;
     $("#file").click();
   } else navigate(picker.value);
 };
@@ -154,6 +139,7 @@ class Demo extends Studio {
   constructor(host) {
     super(host);
     viewer = this;
+    this.gallery = !demo && !custom && !example;
     this.demoGarden = demo;
     this.night = night;
     this.switches = switches;
@@ -247,7 +233,7 @@ function shot(look) {
     fov: 38,
   };
 }
-let stopTour;
+let demos;
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
   $(".styles").hidden = plan;
@@ -270,7 +256,7 @@ function afterPaint() {
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
 }
-async function switchView(look) {
+async function switchView(look, fold = false) {
   if (moving) return;
   const backwards = look === "plan",
     state = handle.state();
@@ -311,7 +297,12 @@ async function switchView(look) {
       await afterPaint();
     }
     if (anim && viewer)
-      await assemble(viewer, previousSheet.layout, overlay, backwards);
+      await (fold ? unfold : assemble)(
+        viewer,
+        previousSheet.layout,
+        overlay,
+        backwards,
+      );
     else if (animated && previousSheet) {
       overlay ??= previousSheet.copy.cloneNode(true);
       stage.append(overlay);
@@ -373,7 +364,7 @@ if (restore) handle.apply(restore.view);
 else if (reviewState(review)) handle.apply(reviewState(review));
 if (original) {
   $("footer").remove();
-  $("#replay").remove();
+  $("#demo-menu").remove();
   $("#lighting").remove();
   if (!restore && !review && query.get("view") === "outside")
     handle.apply({ mode: "3d", look: "outside" });
@@ -389,6 +380,7 @@ if (original) {
     if (!e.target.closest("#lighting")) closeLights();
   });
   $("#night").onclick = async () => {
+    if (["day", "seasons"].includes(demos?.current)) demos.close(false);
     night = viewer.dusk < 0.5;
     viewer.night = night;
     if (handle.state().sun) await handle.apply({ sun: undefined });
@@ -403,51 +395,32 @@ if (original) {
       viewer.set(viewer.options);
     };
   }
+  demos = showcase({
+    handle,
+    stage,
+    view: () => viewer,
+    shot,
+    switchView,
+    afterPaint,
+    busy: () => moving,
+    sync,
+  });
   $("#build").onclick = async () => {
     if (moving) return;
-    if (handle.state().mode !== "2d") return switchView("plan");
-    await switchView("outside");
-    if (
-      !viewer?.model ||
-      handle.state().mode !== "3d" ||
-      $("#message").textContent
-    )
-      return;
-    document.body.classList.add("touring");
-    stopTour = startTour(viewer, $("#tour"), (message) => {
-      stopTour = undefined;
-      document.body.classList.remove("touring");
-      $("#message").textContent = message;
-      sync();
-    });
-    sync();
-  };
-  function takeControl(e) {
-    if (!stopTour || e.target.closest("#tour,.styles")) return;
-    if (
-      e.type === "keydown" &&
-      !/^(Escape|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|[wasdWASD])$/.test(
-        e.key,
-      )
-    )
-      return;
-    stopTour();
-  }
-  for (const event of ["pointerdown", "wheel", "keydown", "click"])
-    document.addEventListener(event, takeControl, true);
-  $("#replay").onclick = async () => {
-    if (moving) return;
-    if (handle.state().mode === "3d") {
-      await handle.apply({ mode: "2d", storey: "" });
-      await afterPaint();
-    }
-    await switchView("outside");
+    if (handle.state().mode === "2d") return demos.open("build");
+    demos.close(false);
+    return switchView("plan");
   };
   root.addEventListener(
     "click",
     (e) => {
       const b = e.target.closest(".plandl-mode button");
       if (!b) return;
+      if (moving) {
+        e.stopPropagation();
+        return;
+      }
+      demos.close(false);
       const plan = handle.state().mode === "2d";
       // In 2D the native Walk control arms press-and-drag placement.
       // Only an unplaced 3D walk uses the entrance flight.
@@ -468,6 +441,33 @@ if (original) {
     attributeFilter: ["data-stage-mode"],
   });
   sync();
-  if (!restore && !review && query.get("view") === "outside")
-    switchView("outside");
+  // Plot north schedules one final 2D redraw on the next animation frame.
+  // Let it finish before a deep link gives the tour ownership of the scene.
+  async function launch() {
+    await afterPaint();
+    if (moving || demos.current) return;
+    if (__GALLERY__ && query.has("check")) {
+      import("./gallery-check.js").then(({ check }) =>
+        check({
+          catalog,
+          demos,
+          choose,
+          view: () => viewer,
+          handle,
+          afterPaint,
+          selected,
+          onPlot,
+        }),
+      );
+    } else {
+      if (query.get("demo")) demos.open(query.get("demo"));
+      else if (query.get("view") === "outside") switchView("outside");
+    }
+  }
+  if (
+    !restore &&
+    !review &&
+    (__GALLERY__ || query.has("demo") || query.has("view"))
+  )
+    launch();
 }

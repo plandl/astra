@@ -1,0 +1,259 @@
+header {
+  z-index: 7;
+}
+#plans {
+  max-width: 185px;
+}
+.plot:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 12px var(--font-body);
+  letter-spacing: normal;
+  border-left: 1px solid var(--color-rule);
+  padding-left: 6px;
+  cursor: pointer;
+}
+input {
+  accent-color: var(--color-accent);
+}
+#season,
+#tour select {
+  font: 600 12px var(--font-body);
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  max-width: 145px;
+}
+#demo-menu {
+  position: relative;
+}
+#demo-menu summary {
+  padding: 6px 10px;
+  list-style: none;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: var(--radius-input);
+  cursor: pointer;
+}
+#demo-menu summary::-webkit-details-marker {
+  display: none;
+}
+#demo-menu[open] summary,
+#demo-menu summary:hover,
+.player button:hover {
+  background: var(--color-accent-wash);
+}
+#demo-menu[open] summary span {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+#demos {
+  background: var(--color-plate);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 14px);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: min(430px, 94vw);
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  gap: 3px;
+  padding: 9px;
+}
+#demos button {
+  text-align: left;
+  padding: 12px;
+}
+#demos button:hover {
+  background: var(--color-accent-wash);
+}
+#demos strong {
+  font-weight: 650;
+  font-size: 13px;
+}
+#demos small,
+.chapter small {
+  display: block;
+  font-size: 11px;
+  font-weight: 450;
+  opacity: 0.72;
+  margin-top: 3px;
+}
+#demos button:last-child {
+  grid-column: 1/-1;
+}
+body:not(.exploded) #layer-actions,
+body[data-demo] #build,
+body[data-demo] .plandl-hint,
+body[data-demo="seasons"] #season,
+.player[hidden],
+.player button[hidden] {
+  display: none !important;
+}
+.player,
+.player div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.player {
+  padding: 7px 9px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.player button {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.player button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: white;
+}
+.player strong,
+.player output,
+.player .index {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.player .index,
+.chapter small {
+  color: var(--color-accent);
+}
+.player input {
+  width: clamp(86px, 10vw, 180px);
+}
+.player .close {
+  font: 400 19px/1 var(--font-body);
+  padding: 5px 9px;
+}
+.elapsed {
+  display: none;
+}
+#tour .chapter {
+  padding: 0 8px;
+}
+#tour output {
+  display: block;
+  padding: 0;
+  max-width: 175px;
+}
+#tour small {
+  margin: 0 0 1px;
+}
+body[data-demo] footer {
+  flex-wrap: wrap;
+  max-width: 94vw;
+}
+body[data-demo]:not(.exploded) footer .styles small {
+  display: none;
+}
+body[data-demo] .styles button {
+  padding: 6px 9px;
+  gap: 6px;
+}
+body[data-demo] .styles i {
+  width: 24px;
+  height: 25px;
+}
+body[data-demo] #lighting:has(#rooms[hidden]) {
+  z-index: 1;
+}
+header:has(details[open]) .tools {
+  z-index: 2;
+}
+body.moving #assembly {
+  pointer-events: auto;
+}
+@media (min-width: 1150px) {
+  .plandl-view-caption {
+    left: calc(50% + 46px);
+    width: min(870px, 100% - 560px);
+  }
+}
+@media (max-width: 1300px) {
+  #plans {
+    max-width: 162px;
+  }
+}
+@media (max-width: 1149px) {
+  #plans {
+    max-width: 200px;
+  }
+}
+@media (max-width: 960px) {
+  body[data-demo]:not(.exploded) footer {
+    flex-direction: column-reverse;
+  }
+}
+@media (max-width: 700px) {
+  #plans {
+    max-width: calc(100vw - 354px);
+  }
+  #tour {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #tour .chapter {
+    max-width: 46vw;
+  }
+  #tour output,
+  #tour select {
+    max-width: 39vw;
+  }
+  .player button {
+    padding: 6px;
+  }
+  .player strong {
+    display: none;
+  }
+  #season {
+    max-width: 75px;
+    font-size: 11px;
+  }
+  #demo-menu summary {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 500px) {
+  #plans {
+    max-width: max(65px, calc(100vw - 289px));
+  }
+  .brand img {
+    display: none;
+  }
+  .plot:not([hidden]) {
+    font-size: 11px;
+    gap: 0;
+    padding-left: 2px;
+  }
+  #original button {
+    padding: 6px 5px;
+  }
+  header {
+    left: 7px;
+    right: 7px;
+  }
+  #demos {
+    width: calc(100vw - 24px);
+  }
+  #demos button {
+    padding: 9px;
+  }
+  .player {
+    max-width: 96vw;
+    gap: 1px;
+  }
+  .player div {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 80vw;
+  }
+  .player output {
+    font-size: 12px;
+  }
+}

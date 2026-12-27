@@ -11,28 +11,48 @@ import {
 } from "../node_modules/@plandl/3d/dist/mesh.js";
 import { PLANT_ROLES, NO_SHADOW, SEE_THROUGH } from "./catalog.js";
 
+// A carport, pool or open pavilion can also have a compiled plan. Only
+// buildings with enclosed rooms belong in the exploded house diagram.
+export function houseNames(plan) {
+  return new Set(
+    plan?.plans
+      ?.filter((p) => p.plan.rooms.some((r) => r.type === "ROOM"))
+      .map((p) => p.name),
+  );
+}
+
+export function isSiteObject(s, buildings) {
+  return !!buildings?.size && !buildings.has(s.id.split("/")[0]);
+}
+
 // Batch by cut plane and finish. All dimensions enter in millimetres.
 // The PlanDL shape tessellators output metres in a right-handed Z-up world.
-export function batches(model, style) {
+export function batches(model, style, trackPieces = false, buildings) {
   const groups = new Map();
   for (const [index, s] of model.solids.entries()) {
     if (s.open && s.parts && s.grip) continue;
     const fence = s.id.startsWith("fence:");
-    function layer(material) {
-      const phase = fence
-        ? "fence"
-        : s.ceiling
-          ? "roof"
-          : ["furniture", "curtain", "mat"].includes(s.kind)
-            ? "furnish"
-            : s.kind === "slab"
-              ? "base"
-              : "shell";
-      const key = [s.storey, phase, material].join("/");
+    const site = isSiteObject(s, buildings);
+    function layer(material, part) {
+      const phase = s.visualFootprint
+        ? "backdrop"
+        : fence
+          ? "fence"
+          : s.ceiling
+            ? "roof"
+            : ["furniture", "curtain", "mat"].includes(s.kind)
+              ? "furnish"
+              : s.kind === "slab"
+                ? "base"
+                : "shell";
+      const vehicle = s.material === "car" ? s.id : undefined;
+      const key = [s.storey, phase, material, site, vehicle].join("/");
       if (!groups.has(key))
         groups.set(key, {
           material,
           phase,
+          site,
+          vehicle,
           storey: s.storey,
           ceiling: !!s.ceiling,
           positions: [],
@@ -40,7 +60,16 @@ export function batches(model, style) {
           charts: [],
           plants: [],
         });
-      return groups.get(key);
+      const batch = groups.get(key);
+      // Retain the start of each part in the demo's non-indexed buffers.
+      // No extra draw calls or duplicate geometry in the completed house.
+      if (trackPieces) {
+        const pieces = (batch.pieces ??= []);
+        const last = pieces.at(-1);
+        if (last?.solid !== s || last.part !== part)
+          pieces.push({ solid: s, part, start: batch.positions.length });
+      }
+      return batch;
     }
     if (fence && s.kind === "railing" && style && s.footprint.length === 4) {
       for (const p of fenceParts(s, style)) {
@@ -49,7 +78,7 @@ export function batches(model, style) {
       }
     } else if (s.parts) {
       for (const [j, p] of furnitureParts(s, style).entries()) {
-        const group = layer(p.material),
+        const group = layer(p.material, p),
           start = group.positions.length;
         shaped(
           p.footprint,

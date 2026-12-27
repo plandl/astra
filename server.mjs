@@ -5,6 +5,11 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
 const bundle = await build({
   entryPoints: ["app.js"],
+  define: {
+    __GALLERY__: String(
+      process.argv.includes("--gallery") && !process.argv.includes("--build"),
+    ),
+  },
   bundle: true,
   write: false,
   platform: "browser",

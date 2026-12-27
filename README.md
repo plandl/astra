@@ -1,14 +1,14 @@
 # Astra · PlanDL
 
-Watch a two-storey floor plan assemble into a furnished house. Switch architectural styles while exploring the same layout.
+Explore ten PlanDL houses, from a 56 m² cottage to a 243 m² home with three wings. Start with the floor plan, watch the house take shape and walk through it in Modern, Art Deco or Country style.
 
 ## Run locally
 
 Use Node.js 26 and a browser with WebGL 2.
 
 ```sh
-git clone https://github.com/plandl/skin-lab.git
-cd skin-lab
+git clone https://github.com/plandl/astra.git
+cd astra
 npm ci
 npm start
 ```
@@ -19,19 +19,52 @@ Run `npm run build` for a static `dist/astra/` directory. Serve it at `/astra/` 
 
 The server listens on loopback. Voice input and live code generation are inactive. The viewer needs no Codex login, API key or model credits.
 
+## House gallery
+
+Choose a house in the upper left. **Plot** adds a landscaped site with a pool, loungers, a pavilion, a carport, a driveway and a pedestrian entrance. Clear the checkbox to see the same building with illustrative planting. The gallery starts at Barn Loft. The [catalogue](houses/index.json) records the original IDs from the PlanDL 100 Houses collection. Each [site file](houses/) contains its house and pavilion plans.
+
+| House | Area | Floors | Architectural feature |
+| --- | ---: | ---: | --- |
+| Fern Cottage | 55.82 m² | 1 | Compact plan with a covered end terrace |
+| Glassfront House | 76.79 m² | 1 | Glazed living room facing the garden |
+| Barn Loft | 104.86 m² | 2 | Loft bedroom, study gallery and sauna |
+| T House | 126.3 m² | 1 | T-shaped plan with a separate kitchen wing |
+| Sky Terrace | 127.24 m² | 2 | Roof terrace wrapping around the corner |
+| Atrium House | 134.49 m² | 2 | Double-height living room with an open upper landing |
+| Court House | 143.16 m² | 1 | Recessed entrance court and corner living room |
+| Library Lodge | 168.97 m² | 2 | Library gallery with an upstairs studio |
+| Timber Hearth | 221.74 m² | 2 | Side porch and double-height hearth |
+| Three Wings | 242.53 m² | 1 | Three wings with an office and a self-contained guest flat |
+
+## Demos
+
+The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
+
+- **Paper to house** folds the walls up, furnishes the rooms, stacks storeys and grows the garden. Scrub the assembly to inspect a stage.
+- **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering.
+- **Exploded view** separates the foundation, walls, furnishings and roof. Select a layer to inspect it.
+- **Scale model** puts the house on a tabletop with selective focus and optional orbit.
+- **Four seasons** shows changes in daylight, blossoms, leaves and snow. The normal 3D toolbar also has a season selector.
+- **Day to night** animates sunlight and room lighting. The gallery plots with the original driveway orientation include a morning departure through the double gates.
+- **Weather** switches between clear skies, mist, rain and a storm.
+- **On the street** gives a closer view of the neighbourhood activity visible during ordinary exterior exploration.
+- **At home** frames the details available in each house, such as a sleeping cat, coffee or a television.
+
+Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&demo=street) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
+
 ## Explore the house
 
-Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. **Floor plan** returns to the drawing. **Replay** runs the assembly again. The viewer respects reduced motion preferences.
+Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. **Floor plan** returns to the drawing. Choose **Paper to house** to replay the assembly. The viewer respects reduced motion preferences.
 
 - **Modern** pairs vertical timber with a dark metal roof and slim awnings.
 - **Art Deco** uses limestone, slate, stepped trim and brass accents.
 - **Country** combines brick, terracotta roof tiles, divided windows and green shutters.
 
-Use the plan selector for the published examples or a self-contained local JSON file. The file stays in session storage in this tab. The bundled three-house site includes its hash references. Custom files must include their building plans.
+Choose **Open plan file…** in the house selector for a self-contained local JSON file. The file stays in session storage in this tab. The bundled three-house site includes its hash references. Custom files must include their building plans.
 
 **Basic** and **Astra** reload the same tab with the current viewer state. Compare the camera, floor, options and sun settings. Astra remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate individually or use **Gates** for all of them.
 
-The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. Spaces too tight to stand in are reported at the end. With reduced motion enabled, advance through the stops manually.
+The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. For a niche without standing space, the camera looks in from a nearby position. Any rooms with no usable viewpoint are reported at the end. With reduced motion enabled, advance through the stops manually.
 
 Astra assembles each plan from its drawing when motion is enabled. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
@@ -41,7 +74,7 @@ Select **Night** in 3D to preview the house under moonlight. Open **Sun** for a 
 
 Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. **Lights** lists every indoor switch by storey, including fixtures hidden by the roof. **All on** and **All off** affect the interior. **Auto** clears overrides and lets the lamps follow the sun again. Choices persist through style changes and replay until the page reloads.
 
-[Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The example has 24 fixtures. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
+[Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
 
 [Furniture](engine/furniture.js) reshapes the sofa, beds and dining set using the compiled parts. PlanDL determines the dining table shape and supports. The viewer changes their finishes and styles the bouquet when the table has `"flowers": true`. The original walk collision shapes stay in place.
 
@@ -49,4 +82,4 @@ Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. 
 
 [Studio](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. Window treatments, entrance canopies, dining rugs and prints adapt to the resolved geometry. Plans without plots get a planted garden and approach paving.
 
-The compiler, 2D drawing, toolbar, geometry primitives, sky and seasonal helpers come from [PlanDL](https://github.com/plandl/plandl). [Interaction](engine/interaction.js) and the base [material catalogue](engine/catalog.js) adapt MIT-licensed PlanDL 0.15.3 code for camera movement, picking, collisions, doors, mirrors, lamps and fireplaces. The two-storey example is adapted from PlanDL. Use the locked dependencies because the engine imports some internal helpers. The stock 3D viewer is used for the comparison page.
+The compiler, 2D drawing, toolbar, geometry primitives, sky and seasonal helpers come from [PlanDL](https://github.com/plandl/plandl). [Interaction](engine/interaction.js) and the base [material catalogue](engine/catalog.js) adapt MIT-licensed PlanDL 0.15.3 code for camera movement, picking, collisions, doors, mirrors, lamps and fireplaces. Use the locked dependencies because the engine imports some internal helpers. The stock 3D viewer is used for the comparison page.

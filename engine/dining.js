@@ -407,7 +407,8 @@ function galleryLayout(plan, model, rooms) {
       for (const s of model.solids) {
         if (
           s.storey !== storey ||
-          s.top < floor + 970 ||
+          (s.top < floor + 970 &&
+            !s.parts?.some((p) => p.top >= floor + 970)) ||
           s.bottom > floor + 2150 ||
           !s.id.includes("furniture@")
         )

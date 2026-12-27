@@ -1,3 +1,4 @@
+import { streets, surface, frontage } from "./neighbourhood/street.js";
 import * as T from "three";
 import { grove } from "./trees.js";
 import { plotTrees } from "./plot-trees.js";
@@ -6,6 +7,7 @@ import { plotTrees } from "./plot-trees.js";
 export function surroundings(plan, style, model) {
   const group = new T.Group(),
     screens = [];
+  for (const road of streets(frontage(plan, model))) group.add(surface(road));
   const modern = style === "Modern",
     country = style === "Country";
   for (const { edge, l, dx, dy, at, houses, trees, garden } of plotTrees(
@@ -14,6 +16,8 @@ export function surroundings(plan, style, model) {
   )) {
     const { start, inward, beyond } = edge;
     const angle = Math.atan2(dy, dx);
+    const roofs = [],
+      panes = [];
     const entries = [],
       obj = new T.Object3D();
     function box(u, d, z, w, b, h, color, pitch = 0) {
@@ -30,27 +34,7 @@ export function surroundings(plan, style, model) {
     tall.add(outside, inside);
     group.add(tall);
     screens.push({ tall, outside, inside, start, inward });
-    if (beyond === "ROAD") {
-      box(l / 2, 3, -0.139, l, 6, 0.25, 0x51565a);
-      for (let i = 1.5; i < l - 1; i += 4)
-        box(i, 3, -0.011, 2, 0.09, 0.005, 0xeae6cc);
-      for (const d of [0.29, 5.71])
-        box(l / 2, d, -0.01, l, 0.068, 0.006, 0xeee9dc);
-      box(l / 2, 6.1, -0.109, l, 0.2, 0.33, 0xc9c4b9);
-    } else if (beyond === "FOOTPATH") {
-      const n = Math.ceil(l / 0.76);
-      for (let j = 0; j < 4; j++)
-        for (let i = 0; i < n; i++)
-          box(
-            (l * (i + 0.5)) / n,
-            0.375 + 0.75 * j,
-            -0.013,
-            l / n - 0.013,
-            0.74,
-            0.025,
-            (i + j) % 3 ? 0xc9c5ba : 0xbebcb2,
-          );
-    } else if (beyond === "FIELD") {
+    if (beyond === "FIELD") {
       for (let i = 0; i < 18; i++)
         box(
           l / 2,
@@ -67,6 +51,7 @@ export function surroundings(plan, style, model) {
       for (const a of houses) {
         const d = 8;
         box(a, d, 1.43, 7, 5.4, 3.34, country ? 0xb48263 : 0xe2d9be);
+        const roofStart = entries.length;
         if (modern) box(a, d, 3.2, 7.45, 5.9, 0.24, 0x455050);
         else {
           // Fill the gable up to the pitched roof, including the two ends.
@@ -106,8 +91,10 @@ export function surroundings(plan, style, model) {
               side * Math.sign(dx * inward.y - dy * inward.x) * 0.46,
             );
         }
+        for (let i = roofStart; i < entries.length; i++) roofs.push(i);
         for (const u of [-2.25, 0, 2.25]) {
           box(a + u, d - 2.72, 1.54, 1.48, 0.1, 1.66, 0xfff6de);
+          panes.push(entries.length);
           box(a + u, d - 2.79, 1.54, 1.29, 0.06, 1.46, 0x466068);
           box(a + u, d - 2.84, 1.54, 0.05, 0.04, 1.46, 0xe6d5be);
         }
@@ -123,6 +110,21 @@ export function surroundings(plan, style, model) {
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, color);
       });
+      if (roofs.length) {
+        const snow = new T.Color(0xe8eced),
+          warm = new T.Color(0xffd590);
+        mesh.season = (season) => {
+          for (const i of roofs)
+            mesh.setColorAt(i, entries[i][1].clone().lerp(snow, season.snow));
+          mesh.instanceColor.needsUpdate = true;
+        };
+        mesh.evening = (dusk) => {
+          for (const i of panes)
+            if (i % 4)
+              mesh.setColorAt(i, entries[i][1].clone().lerp(warm, dusk));
+          mesh.instanceColor.needsUpdate = true;
+        };
+      }
       mesh.receiveShadow = true;
       (beyond === "NEIGHBOUR" ? tall : group).add(mesh);
     }
