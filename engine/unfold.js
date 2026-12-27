@@ -218,7 +218,7 @@ export function assemble(v, layout, overlay, backwards, frame) {
       const level = v.model.storeys[i];
       const h = level.elevation / 1000;
       const p =
-        positions.get(level.name) ?? (!positions.size ? { x: 0, y: 0 } : null);
+        positions.get(v.plan.plot ? String(i) : level.name) ?? (!positions.size ? { x: 0, y: 0 } : null);
       // After registration, centre even a panned drawing and allow enough
       // space between the two levels for both sets of hinges to swing out.
       const open = ease(t, 0.077, 0.163);

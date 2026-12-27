@@ -1,6 +1,27 @@
 import { Vector3 } from "three";
 import { Exploded } from "./exploded.js";
 
+// Copy synchronously while WebGL's drawing buffer is still valid. Keep
+// rendering during the change so the incoming view can paint behind it.
+export async function fadeFrame(stage, canvas, change) {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  copy.getContext("2d").drawImage(canvas, 0, 0);
+  copy.className = "layer-dissolve";
+  copy.setAttribute("aria-hidden", "true");
+  stage.append(copy);
+  try {
+    if (change) await change();
+    await copy.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 460,
+      easing: "ease-in-out",
+    }).finished;
+  } finally {
+    copy.remove();
+  }
+}
+
 const number = (index) => String(index + 1).padStart(2, "0");
 
 export function layerControls(stage, launch, finish) {
@@ -15,7 +36,7 @@ export function layerControls(stage, launch, finish) {
   annotations.className = "exploded-notes";
   stage.append(annotations);
   let active;
-  button.onclick = () => (active ? active.toggle() : launch());
+  button.onclick = () => (active ? active.toggle(true) : launch());
   choice.onchange = () =>
     active.inspect(choice.value === "" ? null : Number(choice.value));
   back.onclick = () => {
@@ -97,10 +118,9 @@ export function layerControls(stage, launch, finish) {
       choice.value = focus ?? "";
       back.hidden = focus == null;
       range.parentElement.hidden = focus != null;
-      label.textContent = closing ? "Explode" : "Reassemble";
-      button.title = closing
-        ? "Separate the layers"
-        : "Reassemble the house (Esc)";
+      label.textContent = closing ? "Closing…" : "Back";
+      button.disabled = closing;
+      button.title = "Reassemble and return to the previous view (Esc)";
     },
     padding(canvas) {
       if (stage.classList.contains("plandl-stage-full"))
@@ -168,19 +188,7 @@ export function layerControls(stage, launch, finish) {
       }
     },
     dissolve(canvas) {
-      // Copy synchronously while WebGL's drawing buffer is still valid.
-      const copy = document.createElement("canvas");
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      copy.getContext("2d").drawImage(canvas, 0, 0);
-      copy.className = "layer-dissolve";
-      stage.append(copy);
-      copy
-        .animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 460,
-          easing: "ease-out",
-        })
-        .finished.then(() => copy.remove());
+      void fadeFrame(stage, canvas);
     },
     close() {
       active = null;
@@ -189,6 +197,7 @@ export function layerControls(stage, launch, finish) {
       annotations.replaceChildren();
       document.body.classList.remove("exploded");
       panel.hidden = true;
+      button.disabled = false;
       label.textContent = "Explode";
       button.title = "Separate the layers";
     },

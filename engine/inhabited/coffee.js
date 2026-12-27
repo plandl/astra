@@ -3,9 +3,8 @@ import { steam, surface } from "./effects.js";
 
 // Glazed stoneware. The lip rolls back into the cup and the coffee sits
 // inside that profile. Lengths here are millimetres.
-export function coffee(glaze, porcelain) {
+export function coffee(name) {
   const group = new T.Group();
-  group.scale.setScalar(0.001);
   function add(geometry, material) {
     const mesh = new T.Mesh(geometry, material);
     mesh.receiveShadow = mesh.castShadow = true;
@@ -17,54 +16,186 @@ export function coffee(glaze, porcelain) {
     const shape = new T.LatheGeometry(points, 64).rotateX(Math.PI / 2);
     add(shape, material);
   }
-  turn(porcelain, [
-    [0, 0],
-    [37, 0],
-    [55, 3],
-    [77, 13],
-    [82, 14],
-    [82, 16],
-    [81, 17],
-    [75, 16],
-    [54, 8],
-    [39, 6],
-    [0, 6],
-  ]);
-  turn(glaze, [
-    [0, 6],
-    [29, 6],
-    [29, 9],
-    [34, 11],
-    [42, 22],
-    [47, 36],
-    [50, 59],
-    [51, 80],
-    [50, 83],
-    [48, 83],
-    [47, 80],
-    [46, 56],
-    [38, 30],
-    [0, 28],
-  ]);
-  turn(porcelain, [
-    [51, 78],
-    [51.2, 81],
-    [50, 83.5],
-    [48, 83.5],
-    [46.8, 82],
-    [46.7, 72],
-  ]);
-  const handle = new T.CatmullRomCurve3(
-    [
-      [48, 0, 70],
-      [67, 0, 71],
-      [76, 0, 59],
-      [72, 0, 43],
-      [59, 0, 32],
-      [44, 0, 29],
-    ].map((p) => new T.Vector3(...p)),
-  );
-  add(new T.TubeGeometry(handle, 32, 5, 12, false), glaze);
+  const ceramic = (color, roughness = 0.26, metalness = 0) =>
+    new T.MeshStandardMaterial({ color, roughness, metalness });
+  function handle(material, points, radius) {
+    const path = new T.CatmullRomCurve3(
+      points.map(([x, z]) => new T.Vector3(x, 0, z)),
+    );
+    add(new T.TubeGeometry(path, 40, radius, 12, false), material);
+  }
+  if (name === "Art Deco") {
+    // A flared porcelain bowl, stepped foot and gilt angular loop.
+    const jade = ceramic("#09504b", 0.19);
+    const brass = ceramic("#efbc63", 0.23, 0.56);
+    turn(jade, [
+      [0, 0],
+      [45, 0],
+      [77, 8],
+      [86, 14],
+      [86, 17],
+      [82, 17],
+      [74, 13],
+      [40, 6],
+      [0, 6],
+    ]);
+    turn(brass, [
+      [86, 15],
+      [86.3, 17],
+      [85, 18],
+      [82, 18],
+      [81, 16.6],
+    ]);
+    turn(brass, [
+      [75, 13.3],
+      [75, 14],
+      [73, 13.2],
+      [73, 12.7],
+    ]);
+    turn(jade, [
+      [0, 6],
+      [34, 6],
+      [34, 10],
+      [27, 10],
+      [27, 15],
+      [36, 23],
+      [43, 41],
+      [49, 71],
+      [53, 81],
+      [50, 82],
+      [47, 76],
+      [45, 62],
+      [0, 24],
+    ]);
+    turn(brass, [
+      [34, 9],
+      [34.3, 12],
+      [27, 12],
+      [27, 10],
+    ]);
+    turn(brass, [
+      [51.8, 78],
+      [54, 82],
+      [53, 83],
+      [50, 83],
+      [48, 78],
+    ]);
+    handle(
+      brass,
+      [
+        [47, 68],
+        [61, 68],
+        [76, 68],
+        [77, 65],
+        [77, 52],
+        [76, 49],
+        [59, 33],
+        [55, 31],
+        [38, 31],
+      ],
+      3.6,
+    );
+  } else if (name === "Country") {
+    // Rounded, slip-banded earthenware on a cream saucer.
+    const cream = ceramic("#ffefd2");
+    const clay = ceramic("#ac4931", 0.38);
+    turn(cream, [
+      [0, 0],
+      [37, 0],
+      [55, 3],
+      [77, 13],
+      [82, 14],
+      [82, 16],
+      [81, 17],
+      [75, 16],
+      [54, 8],
+      [39, 6],
+      [0, 6],
+    ]);
+    turn(clay, [
+      [0, 6],
+      [29, 6],
+      [29, 9],
+      [36, 11],
+      [47, 22],
+      [53, 36],
+      [54, 51],
+      [51, 74],
+      [51, 80],
+      [50, 83],
+      [48, 83],
+      [47, 80],
+      [46, 56],
+      [38, 30],
+      [0, 28],
+    ]);
+    turn(cream, [
+      [51, 75],
+      [51.4, 81],
+      [50, 83.5],
+      [48, 83.5],
+      [46.8, 82],
+      [46.7, 72],
+    ]);
+    turn(cream, [
+      [52.2, 64],
+      [52.5, 64.5],
+      [52, 68],
+      [51.5, 68.5],
+    ]);
+    handle(
+      clay,
+      [
+        [49, 68],
+        [69, 72],
+        [80, 60],
+        [78, 44],
+        [65, 31],
+        [48, 29],
+      ],
+      5.8,
+    );
+  } else {
+    // Matte cylindrical stoneware and a low, flat saucer.
+    const slate = ceramic("#34444d", 0.54);
+    const sand = ceramic("#eae5d9", 0.5);
+    turn(sand, [
+      [0, 0],
+      [73, 0],
+      [80, 4],
+      [80, 9],
+      [78, 10],
+      [75, 10],
+      [73, 6],
+      [0, 6],
+    ]);
+    turn(slate, [
+      [0, 6],
+      [43, 6],
+      [49, 9],
+      [51, 14],
+      [51, 81],
+      [50, 83],
+      [48, 83],
+      [47, 81],
+      [47, 22],
+      [0, 21],
+    ]);
+    handle(
+      slate,
+      [
+        [49, 68],
+        [69, 68],
+        [76, 65],
+        [77, 59],
+        [77, 34],
+        [74, 28],
+        [68, 27],
+        [49, 27],
+      ],
+      4.8,
+    );
+  }
   const brew = new T.MeshStandardMaterial({
     color: "#814321",
     roughness: 0.48,

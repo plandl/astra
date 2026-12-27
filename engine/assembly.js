@@ -165,7 +165,7 @@ export function assemble(v, layout, overlay, backwards) {
             height: 3000,
           },
           p =
-            layout.positions.get(storey.name) ??
+            layout.positions.get(v.plan.plot ? String(i) : storey.name) ??
             (!layout.positions.size ? { x: 0, y: 0 } : undefined);
         const h = storey.elevation / 1000;
         const f = phaseAt(t, phase, i);

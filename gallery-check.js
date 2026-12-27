@@ -110,14 +110,23 @@ export async function check({
           list.onchange();
         }
         if (mode === "exploded") v.exploded.scrub(1);
-        if (mode === "seasons") $("#seasons [data-time='28']").click();
-        if (mode === "day") {
-          if (onPlot) {
-            $("#day .depart").click();
+        if (mode === "seasons" || mode === "day") {
+          const year = mode === "seasons";
+          const slider = $(year ? ".plandl-sun-date" : ".plandl-sun-time");
+          if ($(".plandl-sun-panel").hidden || slider.hidden)
+            fail("missing native Sun controls");
+          function seek(value) {
+            slider.value = value;
+            slider.dispatchEvent(new Event("input"));
+          }
+          if (!year && onPlot) {
+            seek(465);
             await afterPaint();
             if (!v.departure?.onRoad) fail("missing departure");
           }
-          $("#day [data-time='32']").click();
+          seek(year ? 350 : 1260);
+          if (year ? !v.showcase?.season : v.dayMinutes !== 1260)
+            fail("Sun slider did not update the demo");
         }
         if (mode === "weather") $("#player div button:last-child").click();
         if (mode === "home" && !$("#player div button")) fail("no close-up");

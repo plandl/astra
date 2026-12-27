@@ -6,6 +6,7 @@ import {
   clipConvex,
   subtractConvex,
   rectangle,
+  spaceContains,
 } from "@plandl/core/geometry";
 
 // Split the top finish only. A single structural slab often spans the kitchen,
@@ -39,6 +40,26 @@ export function siteFeatures(model, plan) {
   const placements = new Map(
     plan.plans?.map(({ name, offset }) => [name, offset]),
   );
+  // Slab edge strips under and over walls have an exterior default.
+  // Exposed faces looking into an atrium or a loft need plaster instead.
+  const voids = new Map();
+  for (const v of [...(plan.voids ?? []), ...(plan.stairs ?? [])]) {
+    const level =
+      v.levelIndex ?? model.storeys.findIndex((l) => l.name === v.storey);
+    if (level <= (model.groundStorey ?? 0)) continue;
+    if (!voids.has(level)) voids.set(level, []);
+    voids.get(level).push(v);
+  }
+  // A stairwell can share the other face of a beam with a void.
+  // Use the enclosing floor below for the inside/outside test there.
+  for (const [level, spaces] of voids) {
+    for (const room of plan.rooms) {
+      const below =
+        room.levelIndex ??
+        model.storeys.findIndex((l) => l.name === room.storey);
+      if (below === level - 1) spaces.push(room);
+    }
+  }
   const kitchens = plan.rooms
     .filter(
       (r) =>
@@ -68,15 +89,11 @@ export function siteFeatures(model, plan) {
         polygon: anticlockwise(polygon),
       };
     });
-  const dishwashers = new Set(
-    plan.furniture
-      .filter((f) => f.type === "DISHWASHER")
-      .map((f) => (f.prefix ?? "") + "furniture@" + f.location.line),
-  );
-  const loungers = new Set(
-    plan.furniture
-      .filter((f) => f.type === "LOUNGER")
-      .map((f) => (f.prefix ?? "") + "furniture@" + f.location.line),
+  const furniture = new Map(
+    plan.furniture.map((f) => [
+      (f.prefix ?? "") + "furniture@" + f.location.line,
+      f,
+    ]),
   );
   // Extend the visible grass to the illustrative buildings without
   // extending the walkable area or changing the camera bounds.
@@ -114,7 +131,34 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
-      if (placements.size && (s.outdoors || s.lined)) {
+      if (
+        voids.size &&
+        s.sides === "outer-wall" &&
+        (s.kind === "slab" || s.kind === "roof")
+      ) {
+        const spaces = voids.get(s.storey + (s.ceiling ? 1 : 0));
+        if (spaces) {
+          const lined = [];
+          for (const [i, a] of s.footprint.entries()) {
+            const b = s.footprint[(i + 1) % s.footprint.length];
+            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+            if (spaces.some((v) => spaceContains(v, mid))) lined.push(mid);
+          }
+          if (lined.length)
+            s = {
+              ...s,
+              lined,
+              lining: "inner-wall",
+              ...(s.material === "roof" ? { finish: "inner-wall" } : {}),
+            };
+        }
+      }
+      if (
+        placements.size &&
+        (s.outdoors || s.lined) &&
+        s.kind !== "roof" &&
+        s.kind !== "slab"
+      ) {
         const delta = placements.get(s.id.split("/")[0]);
         if (delta) {
           const place = ({ x, y }) => ({ x: x + delta.x, y: y + delta.y });
@@ -133,7 +177,13 @@ export function siteFeatures(model, plan) {
           };
         }
       }
-      if (dishwashers.has(s.id) && s.parts) {
+      // Wardrobe doors are independent solids, keyed to their parent.
+      const item = furniture.get(s.id.split(":door:")[0]);
+      if (item?.type === "WARDROBE") return { ...s, wardrobe: true };
+      if (item?.type === "BENCH" && !item.tiers && s.footprint.length === 4)
+        return { ...s, bench: true };
+      if (item?.type === "DESK") return { ...s, desk: true };
+      if (item?.type === "DISHWASHER" && s.parts) {
         // Match the continuous 40 mm stone cap on PlanDL base units.
         const top = s.bottom + FURNITURE_HEIGHTS.CABINET;
         if (s.top <= top - 40)
@@ -152,7 +202,7 @@ export function siteFeatures(model, plan) {
       }
       if (backdrops.has(s.id))
         return { ...s, visualFootprint: backdrops.get(s.id) };
-      if (loungers.has(s.id) && s.parts?.length === 7)
+      if (item?.type === "LOUNGER" && s.parts?.length === 7)
         return { ...s, lounger: true };
       if (treeIds.has(s.id))
         return {

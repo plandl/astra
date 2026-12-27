@@ -1,8 +1,8 @@
 # PlanDL rendering guide
 
-The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/addons.txt) define the geometry. The [examples](https://plandl.org/examples/) exercise it. Studio takes its solids from the same PlanDL 0.15.3 scene as Standard. Rotation, floor heights, table shapes, clearances, stairs, window openings, garden placements and routes belong to the plan. A finish may change the shape of visible upholstery or trim without moving an object.
+The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/addons.txt) define the geometry. The [examples](https://plandl.org/examples/) exercise it. Astra and Basic share a PlanDL 0.15.3 scene. Rotation, floor heights, table shapes, clearances, stairs, window openings, garden placements and routes belong to the plan. A finish may change the shape of visible upholstery or trim without moving an object.
 
-| Element | Standard scene | Modern | Art Deco | Country |
+| Element | Basic scene | Modern | Art Deco | Country |
 | --- | --- | --- | --- | --- |
 | Exterior wall and roof | Wall faces, pitches and tiled slopes | Vertical cedar and standing seam | Limestone and slate | Brick and clay tile |
 | Doors and windows | Openings, frames, leaves and glazing | Slim dark frames | Deep green and gold trim | Cream trim and green doors |
@@ -19,7 +19,13 @@ The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/add
 | Trees | Trunk and seasonal crown parts | Cool greens | Deep greens | Warm greens |
 | Bushes, flowers and paths | Native forms and routes | Cool paving, pale blooms | Warm stone, pink blooms | Clay paving, purple blooms |
 | Plot edges | Material strips | Flat-roof neighbours | Deep green pitched roofs | Red pitched roofs |
-| Garage, car and carport | Vehicle and roof parts | Blue-grey paint | Deep green paint | Red paint |
+| Garage, car and carport | Vehicle and roof parts | Blue-grey X7-inspired SUV | Green Range Rover-inspired SUV | Red pickup with an open bed |
+| Porch bench | Plan seat and supports | Cedar slats on steel sleds | Channel upholstery and brass | Plank seat on turned legs |
+| Wardrobes | Cases and hinged doors | Flush front and edge pull | Stepped inlay and brass discs | Framed panel and vertical boards |
+| Desks and vanities | Worktop and knee space | Slim top and metal supports | Walnut and brass trim | Timber top and turned legs |
+| Indoor plants | Pots and foliage | Stoneware and lance leaves | Fluted pot and pleated blades | Terracotta and twisted leaves |
+| Entry mat | Mat footprint | Striped coir | Clipped corners and sunburst | Braided oval |
+| At home | Sofa and coffee table | Blue-grey cat and stoneware cup | Tuxedo cat and gilt cup | Ginger tabby and clay cup |
 | Other furniture, options and sites | Compiler forms and chosen variants | Modern material palette | Deco material palette | Country material palette |
 
 Both viewers use 1.20 m fences and gates along ROAD edges and 1.80 m elsewhere. Posts project 100 mm above the fence and gates clear the ground by 50 mm. These visual defaults do not certify local code compliance. Gates at least 3 m wide have paired inward-opening leaves. Narrower gates have a single leaf. Stair and terrace railings keep their original heights.

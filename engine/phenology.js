@@ -83,59 +83,11 @@ export function weather(model, garden, matrix, covers) {
     if (count) leaves.instanceColor.needsUpdate = true;
   }
 
-  const { min, max } = model.bounds;
-  const ground = model.ground / 1000;
-  const height = Math.max(14, max.z / 1000 - ground + 6);
-  const snow = particles(
-    new T.IcosahedronGeometry(1),
-    new T.MeshBasicMaterial({
-      color: 0xf4faff,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.85,
-    }),
-    5200,
-  );
-  const flakes = Array.from({ length: snow.count }, () => ({
-    x: min.x / 1000 - 17 + random() * ((max.x - min.x) / 1000 + 34),
-    y: min.y / 1000 - 17 + random() * ((max.y - min.y) / 1000 + 34),
-    z: random() * height,
-    velocity: 0.78 + random() * 1.1,
-    radius: 0.012 + random() ** 2 * 0.04,
-  }));
-  function snowfall(seconds, amount, camera) {
-    const positions = snow.instanceMatrix.array;
-    let count = 0;
-    for (const p of flakes) {
-      const x =
-        p.x + Math.sin(p.z + seconds * 1.7) * 0.29 + (seconds - 25) * 0.43;
-      const y = p.y + Math.cos(p.x + seconds) * 0.36;
-      const z =
-        ground +
-        T.MathUtils.euclideanModulo(p.z - seconds * p.velocity, height);
-      if (underCover(covers, x, y, z)) continue;
-      const distance = point.set(x, y, z).distanceTo(camera);
-      const size = p.radius * amount * smoothstep(2, 7, distance);
-      const j = count++ * 16;
-      positions[j] = positions[j + 5] = positions[j + 10] = size;
-      positions[j + 12] = x;
-      positions[j + 13] = y;
-      positions[j + 14] = z;
-    }
-    snow.count = count;
-    snow.instanceMatrix.needsUpdate = true;
-  }
-
-  group.update = (preview, reduced, camera) => {
+  // Weather owns the single outdoor precipitation field, including winter.
+  group.update = (preview, reduced) => {
     const { seconds, season } = preview;
     leaves.visible = seconds > 16.6 && season.snow < 1;
     if (leaves.visible) drift(preview, reduced);
-    snow.visible = !reduced && seconds > 21.5;
-    if (snow.visible) {
-      snow.material.opacity =
-        0.32 + 0.53 * smoothstep(-5, 4, preview.sun.altitude);
-      snowfall(seconds, smoothstep(21.5, 23.5, seconds), camera);
-    }
   };
   return group;
 }

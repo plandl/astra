@@ -76,9 +76,9 @@ function groundMist(material, uniforms) {
   material.needsUpdate = true;
 }
 
-// An instanced field of wind-swept streaks, wrapped around the eye in world
-// metres. Looking through glass still shows the shower outside. A fragment
-// test against PlanDL's snow cover map keeps the streaks out of the rooms.
+// One instanced field for both flakes and rain, wrapped around the eye in
+// world metres. Test each fragment against the same roofs and slabs that
+// mask settled snow so the weather stays outside, even seen through glass.
 function shower(uniforms) {
   const geometry = new T.InstancedBufferGeometry();
   geometry.setIndex([0, 1, 2, 2, 1, 3]);
@@ -92,7 +92,7 @@ function shower(uniforms) {
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      uniform float seconds, rainfall, rainGround;
+      uniform float seconds, rainfall, rainGround, snowfall;
       varying vec3 location;
       varying vec2 drop;
       varying float opacity;
@@ -104,6 +104,28 @@ function shower(uniforms) {
       void main() {
         float id = float(gl_InstanceID);
         float r = randomDrop(id + 9.);
+        if (snowfall > 0.) {
+          // World-anchored drift and a slower flutter for the larger flakes.
+          // Wrap only at the invisible edges of the field, even in orbit.
+          float phase = randomDrop(id + 13.) * 6.283;
+          float fall = .55 + .85 * randomDrop(id + 23.) + .4 * rainfall;
+          float base = max(rainGround, cameraPosition.z - 28.);
+          float z = mod(randomDrop(id+41.)*56. - seconds*fall - base, 56.) + base;
+          float swing = phase + seconds * (2.1 - r);
+          vec2 p = vec2(randomDrop(id+1.), randomDrop(id+3.)) * 56.;
+          p += vec2(.28 + 1.7*rainfall*rainfall, -.12) * seconds;
+          p += vec2(sin(swing), cos(.78*swing)) * (.09 + .18*r);
+          p = mod(p - cameraPosition.xy + 28., 56.) - 28.;
+          vec3 center = vec3(cameraPosition.xy + p, z);
+          float d = distance(cameraPosition, center);
+          float radius = .006 + .019*r*r + .0011*min(d,24.);
+          drop = vec2(position.x, position.y*2.-1.);
+          location = center + vec3(drop*radius, 0.) * mat3(viewMatrix);
+          opacity = snowfall * (.58 + .4*r) * smoothstep(.6, 3., d) *
+                    (1.-smoothstep(14.,28.,d));
+          gl_Position = projectionMatrix * viewMatrix * vec4(location,1.);
+          return;
+        }
         float speed = 6.5 + 4.8 * r;
         float h = 20.;
         float base = max(rainGround,cameraPosition.z-12.);
@@ -126,7 +148,7 @@ function shower(uniforms) {
     fragmentShader: `
       uniform sampler2D shelter;
       uniform vec4 extent;
-      uniform float darkness;
+      uniform float darkness, snowfall;
       varying vec3 location;
       varying vec2 drop;
       varying float opacity;
@@ -134,9 +156,15 @@ function shower(uniforms) {
         vec2 uv = (location.xy-extent.xy)*extent.zw;
         if (all(equal(clamp(uv,0.,1.),uv)) && texture2D(shelter,uv).r > location.z)
           discard;
-        float fade = (1.-abs(drop.x)) * (1.-drop.y) * smoothstep(0.,.09,drop.y);
-        gl_FragColor = vec4(mix(vec3(.76,.89,1.),vec3(.27,.42,.62),darkness),
-                           fade * opacity);
+        if (snowfall > 0.) {
+          float flake = 1. - smoothstep(.16, 1., length(drop));
+          gl_FragColor = vec4(mix(vec3(1.4,1.5,1.6),vec3(.43,.59,.84),darkness),
+                             flake * opacity);
+        } else {
+          float fade = (1.-abs(drop.x)) * (1.-drop.y) * smoothstep(0.,.09,drop.y);
+          gl_FragColor = vec4(mix(vec3(.76,.89,1.),vec3(.27,.42,.62),darkness),
+                             fade * opacity);
+        }
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -160,6 +188,7 @@ export class Weather {
       seconds: { value: 0 },
       sheetLight: { value: 0 },
       rainfall: { value: 0 },
+      snowfall: { value: 0 },
       darkness: { value: 0 },
       mist: { value: 0 },
       horizon: { value: new T.Color() },
@@ -167,6 +196,12 @@ export class Weather {
     cloudCover(viewer.sky.mesh.material, this.uniforms);
     this.drops = shower(this.uniforms);
     viewer.scene.add(this.drops);
+  }
+
+  // Wet paving benefits from bloom. Sunlit snow reflects enough light on
+  // its own, and full-screen bloom on a white lawn washes out the house.
+  get wet() {
+    return this.drops.visible && this.uniforms.snowfall.value === 0;
   }
 
   // Style changes rebuild trees and scenery with new materials.
@@ -180,14 +215,25 @@ export class Weather {
     });
   }
 
-  light(viewer, roof) {
+  light(viewer, outdoors) {
     const { scene, key, fill, ground, model, dusk } = viewer;
     const u = this.uniforms;
-    const mode = roof ? this.mode : "clear";
+    const mode = outdoors ? this.mode : "clear";
     const fog = mode === "fog",
       storm = mode === "storm";
     u.mist.value = Number(fog);
     u.rainfall.value = storm ? 1 : mode === "rain" ? 0.55 : 0;
+    // PlanDL's snow depth already accounts for latitude and hemisphere.
+    // Clear and fog get flurries. A shower becomes a heavier fall of snow.
+    const snow = outdoors ? viewer.season.snow : 0;
+    u.snowfall.value =
+      snow > 0 ? Math.max(Math.sqrt(snow), u.rainfall.value) : 0;
+    if (snow > 0)
+      this.drops.geometry.instanceCount = storm
+        ? 34000
+        : mode === "rain"
+          ? 23000
+          : 14000;
     u.darkness.value = dusk;
     u.rainGround.value = model.ground / 1000;
     if (mode === "clear") return;
@@ -209,43 +255,51 @@ export class Weather {
       fill.groundColor.set(0x81939b);
       fill.intensity *= storm ? 1.12 : 1.54;
       scene.environmentIntensity *= storm ? 0.44 : 0.78;
-      this.drops.geometry.instanceCount = storm ? 48000 : 31000;
-      if (this.paving === undefined) this.paving = wetPaving(viewer, u);
-      if (this.paving) this.paving.forceUpdate = true;
+      if (!snow) {
+        this.drops.geometry.instanceCount = storm ? 48000 : 31000;
+        if (this.paving === undefined) this.paving = wetPaving(viewer, u);
+        if (this.paving) this.paving.forceUpdate = true;
+      }
     }
     this.keyLevel = key.intensity;
   }
 
   frame(viewer, time) {
     const u = this.uniforms;
-    const raining = u.rainfall.value > 0;
-    const active = raining && !viewer.assembly;
+    const overcast = u.rainfall.value > 0;
+    const snow = u.snowfall.value > 0;
+    const active =
+      !viewer.assembly && (snow ? !viewer.motion.matches : overcast);
     this.drops.visible = active;
     if (this.paving)
       this.paving.visible =
-        active &&
-        viewer.camera.position.z > this.paving.position.z &&
-        viewer.season.snow < 0.15;
-    if (!raining && !u.mist.value) return false;
-    // Keep the subject legible in wide shots and on very large sites.
-    const distance = viewer.camera.position.distanceTo(
-      viewer.key.target.position,
-    );
-    const fog = u.mist.value;
-    viewer.scene.fog.density = Math.min(
-      fog ? 0.034 : 0.019,
-      (fog ? 0.42 : 0.28) / Math.max(distance, 1),
-    );
-    if (!raining) return false;
-    u.seconds.value = viewer.motion.matches ? 0 : time;
+        this.wet && viewer.camera.position.z > this.paving.position.z;
+    if (overcast || u.mist.value) {
+      // Keep the subject legible in wide shots and on very large sites.
+      const distance = viewer.camera.position.distanceTo(
+        viewer.key.target.position,
+      );
+      const fog = u.mist.value;
+      viewer.scene.fog.density = Math.min(
+        fog ? 0.034 : 0.019,
+        (fog ? 0.42 : 0.28) / Math.max(distance, 1),
+      );
+    }
+    if (!overcast && !snow) return false;
+    // The demo owns its clock, so seeking and pausing freeze the very same
+    // flakes that fall continuously for a date picked in the Sun controls.
+    const preview = viewer.showcase?.season ? viewer.showcase : null;
+    u.seconds.value = viewer.motion.matches ? 0 : (preview?.seconds ?? time);
+    const animate = active && !preview && !viewer.motion.matches;
+    if (!overcast) return animate;
     // Distant sheet lighting builds and decays over several seconds.
     const glow =
       this.mode === "storm" && !viewer.motion.matches
-        ? Math.pow(0.5 + 0.5 * Math.sin(time * 0.46), 5)
+        ? Math.pow(0.5 + 0.5 * Math.sin(u.seconds.value * 0.46), 5)
         : 0;
     u.sheetLight.value = glow;
     viewer.key.intensity = this.keyLevel * (1 + 0.62 * glow);
-    return active;
+    return animate;
   }
 
   clearModel() {

@@ -1,0 +1,154 @@
+// Keep a single PlanDL stage, including its drawing, options, sun clock and
+// controls. Build the second renderer only when it is requested. Both receive
+// the same compiled scene, before Astra decorates its own copy.
+export class Comparison {
+  constructor(host, Renderer) {
+    this.host = host;
+    this.renderers = new Map();
+    this.active = this.create(Renderer);
+  }
+
+  create(Renderer) {
+    const layer = document.createElement("div");
+    layer.className = "renderer-layer";
+    const view = new Renderer(layer);
+    view.onRender = () => {
+      if (view === this.active) this.onRender?.();
+    };
+    view.onWalkChange = (walking) => {
+      if (view === this.active) this.onWalkChange?.(walking);
+    };
+    this.renderers.set(Renderer, { layer, view });
+    this.host.append(layer);
+    return view;
+  }
+
+  show(scene, options) {
+    this.scene = scene;
+    this.active.show(scene, options);
+    this.renderers.get(this.active.constructor).scene = scene;
+  }
+
+  async switchTo(Renderer, animate) {
+    const from = this.active;
+    if (from.constructor === Renderer) return;
+    from.stopSpin();
+    from.cancelFlight();
+    const pose = from.modelView;
+    const cached = this.renderers.get(Renderer);
+    const to = cached?.view ?? this.create(Renderer);
+    const slot = this.renderers.get(Renderer);
+    const { layer } = slot;
+    layer.style.opacity = "0";
+    if (cached) this.host.append(layer);
+    try {
+      to.setShading(this.shading);
+      to.setWalking(this.walkMode);
+      to.wheelZooms = from.wheelZooms;
+      if (slot.scene !== this.scene) {
+        to.show(this.scene, from.options);
+        slot.scene = this.scene;
+      } else to.set(from.options);
+      to.setModelView({ doors: {}, ...pose });
+      // A storey and XY alone cannot recover an intermediate stair tread.
+      if (from.walking && to.walking) {
+        to.walking.walker = { ...from.walking.walker };
+        to.walking.plan = from.walking.plan;
+        to.camera.fov = from.camera.fov;
+        to.camera.updateProjectionMatrix();
+        to.place();
+      }
+      if (!this.host.hidden) {
+        // Size and paint before fading in the new canvas. Leaving the outgoing
+        // frame underneath avoids a flash of the page during shader compilation.
+        to.fit();
+        await new Promise(requestAnimationFrame);
+        if (animate)
+          await layer.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 300,
+            easing: "ease-in-out",
+          }).finished;
+      }
+    } catch (error) {
+      layer.remove();
+      throw error;
+    }
+    layer.style.opacity = "";
+    // The Basic fireplace owns a separate animation loop. Reapplying the
+    // options when it is shown again starts it up if the fire is still lit.
+    if (from.flickering) {
+      cancelAnimationFrame(from.flickering);
+      from.flickering = 0;
+    }
+    this.renderers.get(from.constructor).layer.remove();
+    this.active = to;
+    if (from.isWalking !== to.isWalking) this.onWalkChange?.(to.isWalking);
+    this.onRender?.();
+  }
+
+  // The interface used by @plandl/viewer. Keep callbacks on this adapter so
+  // an animation finishing on a parked canvas cannot change the toolbar.
+  setShading(value) {
+    this.shading = value;
+    this.active.setShading(value);
+  }
+  setWalking(value) {
+    this.walkMode = value;
+    this.active.setWalking(value);
+  }
+  set wheelZooms(value) {
+    this.active.wheelZooms = value;
+  }
+  get modelView() {
+    return this.active.modelView;
+  }
+  get atRest() {
+    return this.active.atRest;
+  }
+  get isWalking() {
+    return this.active.isWalking;
+  }
+  get walkingHouse() {
+    return this.active.walkingHouse;
+  }
+  get hasFires() {
+    return this.active.hasFires;
+  }
+  get isOutdoors() {
+    return this.active.isOutdoors;
+  }
+  set(options) {
+    this.active.set(options);
+  }
+  setModelView(view) {
+    this.active.setModelView(view);
+  }
+  northOnScreen(north) {
+    return this.active.northOnScreen(north);
+  }
+  walkOutside(house) {
+    return this.active.walkOutside(house);
+  }
+  startWalk(...args) {
+    return this.active.startWalk(...args);
+  }
+  stopWalk(...args) {
+    this.active.stopWalk(...args);
+  }
+  resetView(spin) {
+    this.active.resetView(spin);
+  }
+  topView(instant) {
+    this.active.topView(instant);
+  }
+  zoomBy(factor) {
+    this.active.zoomBy(factor);
+  }
+  dispose() {
+    for (const { view, layer } of this.renderers.values()) {
+      view.dispose();
+      layer.remove();
+    }
+    this.renderers.clear();
+  }
+}

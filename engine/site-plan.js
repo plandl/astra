@@ -2,7 +2,11 @@
 // Use the same namespace for surfaces and room switches on multi-house sites.
 export function sitePlan(plan, model) {
   if (!plan.plans?.length) return plan;
-  const out = { ...plan };
+  const out = {
+    ...plan,
+    voids: [...(plan.voids ?? [])],
+    stairs: [...(plan.stairs ?? [])],
+  };
   for (const key of ["rooms", "walls", "openings", "furniture"])
     out[key] = [...plan[key]];
   for (const { name, offset, plan: p } of plan.plans) {
@@ -23,7 +27,7 @@ export function sitePlan(plan, model) {
         levelIndex: storey,
       };
     }
-    for (const r of p.rooms) {
+    for (const r of [...p.rooms, ...(p.voids ?? []), ...(p.stairs ?? [])]) {
       const { minX, minY, maxX, maxY } = r.bounds;
       const room = located(r);
 
@@ -35,7 +39,13 @@ export function sitePlan(plan, model) {
           s.storey === room.levelIndex &&
           s.material === "floor",
       );
-      out.rooms.push({
+      const spaces =
+        r.type === "VOID"
+          ? out.voids
+          : r.type === "STAIR"
+            ? out.stairs
+            : out.rooms;
+      spaces.push({
         ...room,
         name: prefix + r.name,
         label: name + " · " + (r.label || r.name),

@@ -18,6 +18,14 @@ const bundle = await build({
     {
       name: "resolved-plan",
       setup(b) {
+        // Extend only the viewer's 2D site integration, not the compiler.
+        b.onResolve(
+          { filter: /^(?:@plandl\/svg|\.\/(?:storey-picker|walk-press)\.js)$/ },
+          (args) =>
+            /\/@plandl\/viewer\/dist\/(?:mount|stage)\.js$/.test(args.importer)
+              ? { path: resolve("engine/plot-storeys.js") }
+              : undefined,
+        );
         b.onResolve({ filter: /^@plandl\/3d$/ }, (args) =>
           args.importer.endsWith("/@plandl/viewer/dist/stage.js")
             ? { path: resolve("engine/scene.js") }

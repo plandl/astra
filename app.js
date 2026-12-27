@@ -7,6 +7,8 @@ import { resolveSource } from "@plandl/core";
 import examples from "./examples/index.json";
 import placed from "./examples/site-three-houses.placed.json";
 import { mountViewer } from "@plandl/viewer";
+import { PlanViewer3D as Basic } from "@plandl/3d/viewer";
+import { Comparison } from "./engine/comparison.js";
 import { Studio } from "./engine/renderer.js";
 import { designs } from "./engine/styles.js";
 import { assemble, sheetLayout } from "./engine/assembly.js";
@@ -15,7 +17,7 @@ import house from "./house.json";
 const $ = (selector) => document.querySelector(selector);
 const root = $("#scene");
 const query = new URLSearchParams(location.search);
-const original = query.has("original");
+let original = query.has("original");
 const review = query.get("review");
 const requested = Object.hasOwn(reviews, review)
   ? reviews[review][0]
@@ -27,7 +29,7 @@ const custom = query.has("local")
 const demo = !!review && !example && !custom;
 const selected = catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
 const site = require("./houses/" + selected.id + ".plandl.json");
-const onPlot = query.has("plot") && query.get("plot") !== "0";
+let onPlot = query.has("plot") && query.get("plot") !== "0";
 const source =
   custom ??
   (example
@@ -56,7 +58,32 @@ picker.title = [picker.selectedOptions[0].text, picker.selectedOptions[0].title]
   .filter(Boolean)
   .join(" · ");
 plot.checked = onPlot;
-plot.onchange = () => navigate(picker.value);
+plot.onchange = async () => {
+  const include = plot.checked;
+  plot.disabled = true;
+  plot.setAttribute("aria-busy", "true");
+  try {
+    previousSheet = undefined;
+    await demos.swapPlot(houseSource(site, include));
+    onPlot = include;
+    const url = new URL(location.href);
+    if (include) url.searchParams.set("plot", "1");
+    else url.searchParams.delete("plot");
+    url.searchParams.set("house", selected.id);
+    url.searchParams.set("style", style);
+    if (demos.current) url.searchParams.set("demo", demos.current);
+    else url.searchParams.delete("demo");
+    if (handle.state().mode === "3d") url.searchParams.set("view", "outside");
+    else url.searchParams.delete("view");
+    history.replaceState(history.state, "", url);
+  } catch (error) {
+    $("#message").textContent = error.message;
+    plot.checked = onPlot;
+  } finally {
+    plot.disabled = false;
+    plot.removeAttribute("aria-busy");
+  }
+};
 function navigate(id) {
   const params = new URLSearchParams();
   if (original) params.set("original", "1");
@@ -98,10 +125,8 @@ let style = Object.hasOwn(designs, query.get("style"))
   moving = false,
   previousSheet;
 
-const restore = JSON.parse(sessionStorage.getItem("plandl-switch") || "null");
-sessionStorage.removeItem("plandl-switch");
-const switches = new Map(restore?.lights);
-let night = restore?.night ?? false;
+const switches = new Map();
+let night = false;
 let previousLights;
 function syncLights() {
   const lamps = viewer.lamps;
@@ -123,12 +148,6 @@ function syncLights() {
     }
   }
   for (const l of lamps) l.button.setAttribute("aria-pressed", l.level >= 0.5);
-  const gates = viewer.doors.filter((d) => d.solid.id.startsWith("gate@"));
-  $("#gate").hidden = !gates.length;
-  $("#gate").onclick = () => {
-    const open = gates.some((d) => d.target === 0);
-    for (const d of gates) if (Boolean(d.target) !== open) viewer.toggleDoor(d);
-  };
   $("#night").setAttribute("aria-pressed", viewer.dusk >= 0.5);
   $("#rooms [data-mode=auto]").setAttribute(
     "aria-pressed",
@@ -147,10 +166,17 @@ class Demo extends Studio {
     this.setStyle(style);
   }
 }
+let comparison;
+class Preview extends Comparison {
+  constructor(host) {
+    super(host, original ? Basic : Demo);
+    comparison = this;
+  }
+}
 const handle = mountViewer(root, {
   source,
   placed: example === "site-three-houses" ? placed : undefined,
-  ...(original ? {} : { three: async () => ({ PlanViewer3D: Demo }) }),
+  three: async () => ({ PlanViewer3D: Preview }),
 });
 const stage = $(".plandl-stage");
 const swatches = [
@@ -237,7 +263,7 @@ let demos;
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
   $(".styles").hidden = plan;
-  $("#lighting").hidden = plan;
+  $("#lighting").hidden = plan || original;
   if (plan) closeLights();
   $("#build").innerHTML = plan
     ? "3D Build <span>↗</span>"
@@ -346,29 +372,58 @@ function closeLights() {
   $("#lights").setAttribute("aria-expanded", "false");
 }
 const compare = $("#original");
-for (const [i, button] of [...compare.children].entries())
-  button.setAttribute("aria-pressed", original === (i === 0));
-compare.onclick = (event) => {
-  if (!event.target.matches('button[aria-pressed="false"]')) return;
-  const url = new URL(location.href);
-  if (original) url.searchParams.delete("original");
-  else url.searchParams.set("original", "1");
-  url.searchParams.set("style", style);
-  sessionStorage.setItem(
-    "plandl-switch",
-    JSON.stringify({ view: handle.state(), lights: [...switches], night }),
-  );
-  location.replace(url);
+function selectRenderer(basic) {
+  for (const [i, button] of [...compare.children].entries())
+    button.setAttribute("aria-pressed", basic === (i === 0));
+}
+function syncRenderer() {
+  document.body.classList.toggle("basic", original);
+  $("#demo-menu").hidden = original;
+  selectRenderer(original);
+  sync();
+}
+syncRenderer();
+compare.onclick = async (event) => {
+  if (moving || !event.target.matches('button[aria-pressed="false"]')) return;
+  moving = true;
+  selectRenderer(!original);
+  compare.setAttribute("aria-busy", "true");
+  const locked = [root, $("header"), $("footer")];
+  for (const node of locked) node.inert = true;
+  try {
+    $("#message").textContent = "";
+    demos.close(false);
+    closeLights();
+    await comparison?.switchTo(original ? Demo : Basic, !reduced.matches);
+    original = !original;
+    const url = new URL(location.href);
+    if (original) url.searchParams.set("original", "1");
+    else url.searchParams.delete("original");
+    url.searchParams.set("style", style);
+    url.searchParams.delete("demo");
+    if (handle.state().mode === "3d") url.searchParams.set("view", "outside");
+    else url.searchParams.delete("view");
+    history.replaceState(history.state, "", url);
+  } catch (error) {
+    console.error(error);
+    $("#message").textContent = error.message;
+  } finally {
+    for (const node of locked) node.inert = false;
+    moving = false;
+    compare.removeAttribute("aria-busy");
+    syncRenderer();
+    // Unlock the stage before returning keyboard control to a walking viewer.
+    const focus = comparison?.isWalking
+      ? comparison.active.canvas
+      : event.target;
+    focus.focus({ preventScroll: true });
+  }
 };
-if (restore) handle.apply(restore.view);
-else if (reviewState(review)) handle.apply(reviewState(review));
-if (original) {
-  $("footer").remove();
-  $("#demo-menu").remove();
-  $("#lighting").remove();
-  if (!restore && !review && query.get("view") === "outside")
-    handle.apply({ mode: "3d", look: "outside" });
-} else {
+if (reviewState(review)) handle.apply(reviewState(review));
+else if (original && query.get("view") === "outside")
+  handle.apply({ mode: "3d", look: "outside" });
+wireAstra();
+function wireAstra() {
   $("#lights").onclick = () => {
     $("#rooms").hidden = !$("#rooms").hidden;
     $("#lights").setAttribute("aria-expanded", !$("#rooms").hidden);
@@ -398,7 +453,7 @@ if (original) {
   demos = showcase({
     handle,
     stage,
-    view: () => viewer,
+    view: () => original ? undefined : viewer,
     shot,
     switchView,
     afterPaint,
@@ -414,6 +469,7 @@ if (original) {
   root.addEventListener(
     "click",
     (e) => {
+      if (original) return;
       const b = e.target.closest(".plandl-mode button");
       if (!b) return;
       if (moving) {
@@ -465,7 +521,7 @@ if (original) {
     }
   }
   if (
-    !restore &&
+    !original &&
     !review &&
     (__GALLERY__ || query.has("demo") || query.has("view"))
   )

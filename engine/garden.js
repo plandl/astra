@@ -61,7 +61,11 @@ export function gardenColors(style) {
     flower: colors.bloom,
     "flower-eye": colors.petal,
     potted: colors.evergreen,
-    "potted-light": colors.leaf,
+    "potted-light": {
+      Modern: "#769c7c",
+      "Art Deco": "#538876",
+      Country: "#95af5e",
+    }[style],
     brick:
       style === "Country"
         ? "#d49c83"

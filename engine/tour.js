@@ -1,10 +1,11 @@
 import { entranceShot, flyover, stroll } from "./cinematic.js";
 import { tourRooms } from "./compositions.js";
+import { moveItinerary } from "./tour-state.js";
 export { stroll };
 
-export function startTour(viewer, ui, finish) {
+export function startTour(viewer, ui, finish, resume) {
   const { model, controls, camera } = viewer;
-  const worker = new Worker("./route-worker.js");
+  let worker;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const label = ui.querySelector("output"),
     scene = ui.querySelector("small"),
@@ -20,7 +21,9 @@ export function startTour(viewer, ui, finish) {
     index = -1,
     paused = false,
     closed = false;
-  let holding = false;
+  let holding = false,
+    startPose,
+    startLens;
 
   viewer.stopSpin();
   viewer.cancelFlight();
@@ -35,7 +38,7 @@ export function startTour(viewer, ui, finish) {
     if (walk && viewer.walking === walk && !viewer.closed)
       viewer.aimDoors(true, false);
     cancelAnimationFrame(frame);
-    worker.terminate();
+    worker?.terminate();
     reduced.removeEventListener("change", motion);
     if (!viewer.isWalking && !viewer.closed) {
       controls.enabled = true;
@@ -97,7 +100,9 @@ export function startTour(viewer, ui, finish) {
     );
     jump.value = String(i);
     next.textContent = i === route.legs.length - 1 ? "Finish" : "Next room";
-    shot = stroll(item, walk.walker, fov);
+    startPose = walk.walker;
+    startLens = fov;
+    shot = stroll(item, startPose, startLens);
     // Leave time for the front door to swing open. A chapter selection
     // cuts to a resting shot, including when paused or in reduced motion.
     cut ||= !!item.cut;
@@ -170,23 +175,70 @@ export function startTour(viewer, ui, finish) {
     else room(index + 1, true);
   };
   ui.querySelector(".stop").onclick = () => stop();
-  worker.onmessage = (e) => {
-    worker.terminate();
+  function ready(data) {
+    worker?.terminate();
     if (closed || !valid()) return stop();
-    route = e.data;
+    route = data;
     if (!route.legs.length)
       return stop("No walkable rooms found for this plan.");
     for (const [i, leg] of route.legs.entries())
       jump.add(new Option(i + 1 + " · " + chapterName(leg.label), String(i)));
     jump.disabled = next.disabled = false;
     if (!route.outside) next.textContent = "First room";
-    if (reduced.matches) room(0, true);
-  };
-  worker.onerror = () => stop("Unable to plan the walk.");
-  worker.postMessage({
-    model: { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
-    rooms: tourRooms(viewer.plan),
+    if (resume && !resume.opening) {
+      if (resume.index < 0) advance();
+      else {
+        room(resume.index, resume.holding);
+        if (!resume.approach) {
+          startPose = resume.startPose;
+          startLens = resume.startLens;
+          shot = stroll(route.legs[index], startPose, startLens);
+        }
+        // During a tour all doors are open. Avoid replaying their swing
+        // when the current camera is already in a doorway.
+        viewer.aimDoors(true, true);
+      }
+      elapsed = resume.progress * shot.duration;
+      draw();
+    } else if (reduced.matches) room(0, true);
+    resume = null;
+  }
+  stop.checkpoint = () => ({
+    model,
+    route,
+    index,
+    paused,
+    holding,
+    startPose,
+    startLens,
+    opening: shot === opening,
+    approaching:
+      shot !== opening &&
+      (index < 0 || (index === 0 && !holding && viewer.isOutdoors)),
+    progress: Math.min(1, Math.max(0, elapsed / shot.duration)),
   });
+  if (resume) {
+    paused = resume.paused;
+    pause.textContent = paused ? "Resume" : "Pause";
+    if (resume.opening) {
+      elapsed = resume.progress * opening.duration;
+      draw();
+    }
+  }
+  const restored =
+    resume &&
+    !resume.opening &&
+    (resume.approach ?? moveItinerary(resume.route, resume.model, model));
+  if (restored) ready(restored);
+  else {
+    worker = new Worker("./route-worker.js");
+    worker.onmessage = ({ data }) => ready(data);
+    worker.onerror = () => stop("Unable to plan the walk.");
+    worker.postMessage({
+      model: { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
+      rooms: tourRooms(viewer.plan),
+    });
+  }
   frame = requestAnimationFrame(tick);
   return stop;
 }

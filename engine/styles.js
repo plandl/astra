@@ -7,6 +7,7 @@ export const designs = {
     accent: "#4a3624",
     colors: {
       frame: "#20292b",
+      car: "#849da9",
       door: "#834222",
       fascia: "#262c30",
       soffit: "#b98151",
@@ -24,6 +25,7 @@ export const designs = {
     accent: "#124241",
     colors: {
       frame: "#133838",
+      car: "#174840",
       door: "#125351",
       fascia: "#0c3030",
       soffit: "#d7b374",
@@ -43,6 +45,7 @@ export const designs = {
     accent: "#325142",
     colors: {
       frame: "#fff3d6",
+      car: "#a84130",
       door: "#284738",
       fascia: "#f5ebd2",
       soffit: "#ffedd6",

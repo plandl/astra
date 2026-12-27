@@ -459,11 +459,38 @@
         max-width: 86px;
       }
     }
+    .renderer-layer {
+      position: absolute;
+      inset: 0;
+    }
+    body.basic footer {
+      display: none;
+    }
     #original {
-      display: flex;
+      order: 1;
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       background: var(--color-paper-2);
       border-radius: var(--radius-input);
       padding: 2px;
+    }
+    #original::before {
+      content: "";
+      position: absolute;
+      inset: 2px 50% 2px 2px;
+      z-index: -1;
+      border-radius: var(--radius-input);
+      background: var(--color-accent);
+    }
+    #original:has(button:last-child[aria-pressed="true"])::before {
+      transform: translateX(100%);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #original::before {
+        transition: transform 200ms ease-in-out;
+      }
     }
     #original button {
       padding: 6px 8px;
@@ -471,7 +498,7 @@
       border-radius: var(--radius-input);
     }
     #original button[aria-pressed="true"] {
-      background: var(--color-accent);
+      background: transparent;
       color: white;
       cursor: default;
     }
@@ -541,21 +568,12 @@
       <input type="file" id="file" accept=".json" hidden />
     </div>
     <div class="panel" id="lighting" hidden>
-      <select id="season" aria-label="Season">
-        <option value="">Season</option>
-        <option value="2">Spring</option>
-        <option value="11">Summer</option>
-        <option value="18">Autumn</option>
-        <option value="28">Winter</option>
-      </select>
-      <button id="gate" hidden title="Open or close the plot gates">
-        Gates</button
-      ><button id="night" aria-pressed="false">☾ Night</button>
+      <button id="night" aria-pressed="false">☾ Night</button>
       <button id="lights" aria-expanded="false" aria-controls="rooms">
         Lights
       </button>
       <section id="rooms" aria-label="Interior lights" class="panel" hidden>
-        <p>Click a fixture in 3D or switch it here. Auto follows the sun.</p>
+        <p>Use these switches or click a lamp in Walk. Auto follows the sun.</p>
         <div>
           <button data-mode="auto">Auto</button
           ><button data-mode="on">All on</button
@@ -574,7 +592,19 @@
         </button>
       </div>
       <details id="demo-menu">
-        <summary>Demos <span>⌄</span></summary>
+        <summary>
+          Demos
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+            <path
+              d="M2 4l4 4 4-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </summary>
         <section id="demos" class="panel" aria-label="Astra demos"></section>
       </details>
     </div>
@@ -616,7 +646,7 @@
       </div>
       <button id="explode" title="Separate the layers">
         <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+          <path d="M20 12H4m7-7-7 7 7 7" />
         </svg>
         <span>Explode</span>
       </button>
@@ -636,38 +666,6 @@
     <section class="player panel" id="player" hidden>
       <strong></strong>
       <div></div>
-      <button class="close" aria-label="Close demo">×</button>
-    </section>
-    <section class="player panel" id="seasons" aria-label="Four seasons" hidden>
-      <output class="date"></output><span class="elapsed"></span>
-      <button class="play">Play</button>
-      <input
-        type="range"
-        min="0"
-        max="30"
-        step=".01"
-        aria-label="Time of year"
-      />
-      <button data-time="2">Spring</button
-      ><button data-time="11">Summer</button>
-      <button data-time="18">Autumn</button
-      ><button data-time="28">Winter</button>
-      <button class="close" aria-label="Close demo">×</button>
-    </section>
-    <section class="player panel" id="day" aria-label="Day to night" hidden>
-      <output></output><button class="play">Play</button>
-      <input
-        type="range"
-        min="0"
-        max="40"
-        step=".01"
-        aria-label="Time of day"
-      />
-      <button data-time="1">Dawn</button
-      ><button class="depart" data-time="10">Departure</button
-      ><button class="noon" data-time="14">Noon</button
-      ><button data-time="26">Sunset</button
-      ><button data-time="32">Night</button>
       <button class="close" aria-label="Close demo">×</button>
     </section>
     <button id="build">3D Build <span>↗</span></button>

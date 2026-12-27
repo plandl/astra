@@ -1,20 +1,27 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const ginger = new T.Color("#d57833");
-const amber = new T.Color("#ef9b50");
-const rust = new T.Color("#8c391d");
-const milk = new T.Color("#fff0ce");
-const ink = new T.Color("#401f20");
+// Base, highlights, markings and bib.
+const coats = {
+  Modern: ["#687789", "#a1afbc", "#475569", "#edf0ef"],
+  "Art Deco": ["#1b1d28", "#414251", "#181823", "#fff6e3"],
+  Country: ["#d57833", "#ef9b50", "#8c391d", "#fff0ce"],
+};
+const ink = new T.Color("#160f14");
 const pink = new T.Color("#cc6860");
 const { sin, cos, PI } = Math;
 const smooth = T.MathUtils.smoothstep;
 
 // Work in millimetres around the seat. Bake the coat markings and small
 // details into each moving part, so the entire cat takes four draw calls.
-export function sleepingCat(material) {
+export function sleepingCat(material, name) {
+  const [base, light, mark, milk] = coats[name].map(
+    (color) => new T.Color(color),
+  );
+  const tuxedo = name === "Art Deco",
+    plush = name === "Modern";
+  const stripe = tuxedo ? 0 : plush ? 0.18 : 1;
   const cat = new T.Group();
-  cat.scale.setScalar(0.001);
   const pieces = [];
   function paint(geometry, color) {
     const { position } = geometry.attributes;
@@ -72,28 +79,31 @@ export function sleepingCat(material) {
   // The spine curls from the rump around the far side to the tucked chin.
   const flank = (x, y, z) => {
     const band = cos(22 * (x + 0.28 * y * y + 0.11 * sin(4 * y)));
-    return amber
+    return light
       .clone()
-      .lerp(ginger, smooth(z, -0.5, 0.8))
+      .lerp(base, smooth(z, -0.5, 0.8))
       .lerp(
-        rust,
-        smooth(band, 0.24, 0.95) * smooth(z + y * 0.35, -0.3, 0.8) * 0.83,
+        mark,
+        smooth(band, 0.24, 0.95) *
+          smooth(z + y * 0.35, -0.3, 0.8) *
+          stripe *
+          0.83,
       )
       .lerp(milk, smooth(-z - y, 0.47, 1.1));
   };
-  oval(flank, 12, 43, 82, 182, 115, 94, 128);
-  oval(flank, 92, 1, 79, 111, 129, 91, 128);
+  oval(flank, 12, 43, 82, 182, 115, plush ? 103 : 94, 88);
+  oval(flank, 92, 1, 79, 111, 129, plush ? 99 : 91, 88);
   oval(milk, -16, -49, 48, 96, 68, 56, 36);
-  oval(ginger, -111, 23, 76, 80, 97, 78, 48);
+  oval(base, -111, 23, 76, 80, 97, 78, 48);
   const body = part(cat);
 
   // Tail sweeps across the near paw. The pale tip tapers into the cushion.
   curve(
     (x, y, z, i) => {
       const t = Math.floor(i / 25) / 100;
-      return ginger
+      return base
         .clone()
-        .lerp(rust, smooth(cos(t * 40), -0.3, 0.7) * 0.85)
+        .lerp(mark, smooth(cos(t * 40), -0.3, 0.7) * stripe * 0.85)
         .lerp(milk, smooth(t, 0.79, 0.84));
     },
     [
@@ -106,14 +116,16 @@ export function sleepingCat(material) {
       [-57, -111, 20],
       [-59, -93, 19],
     ],
-    (t) => 31 - t * 9 - 21 * smooth(t, 0.93, 1),
+    (t) =>
+      (31 - t * 9 - 21 * smooth(t, 0.93, 1)) *
+      (plush ? 1.16 : tuxedo ? 0.87 : 1),
     100,
   );
   for (const x of [-143, -96]) {
     oval(milk, x, -103, 24, 28, 39, 25);
     for (const dx of [-9, 9])
       curve(
-        new T.Color("#d5aa81"),
+        milk.clone().lerp(mark, 0.48),
         [
           [x + dx, -140, 20],
           [x + dx, -139, 29],
@@ -125,7 +137,17 @@ export function sleepingCat(material) {
   part(cat);
 
   const coat = (x, y, z) => {
-    const c = ginger.clone().lerp(amber, smooth(-y, 0, 0.85));
+    const c = base.clone().lerp(light, smooth(-y, 0, 0.85));
+    // The tuxedo's white bib narrows to a blaze between the eyes.
+    if (tuxedo)
+      return c.lerp(
+        milk,
+        smooth(
+          0.16 - 0.46 * z - Math.abs(x) * (0.5 + smooth(z, -0.35, 0)),
+          -0.03,
+          0.05,
+        ),
+      );
     const brow = cos(24 * x + 1.8 * x * sin(8 * z));
     const cheeks = cos(25 * (z - 0.27 * y));
     const stripes =
@@ -134,10 +156,10 @@ export function sleepingCat(material) {
         smooth(Math.abs(x), 0.55, 0.95) *
         (1 - smooth(z, 0.08, 0.32));
     return c
-      .lerp(rust, stripes * 0.87)
+      .lerp(mark, stripes * stripe * 0.87)
       .lerp(milk, smooth(-z - 0.2 * Math.abs(x), 0.03, 0.32));
   };
-  oval(coat, 0, 0, 0, 79, 65, 66, 144);
+  oval(coat, 0, 0, 0, 79, 65, 66, 112);
   for (const s of [-1, 1]) {
     // Slightly upturned eyelid ends, following the cheek's curvature.
     curve(
@@ -163,7 +185,7 @@ export function sleepingCat(material) {
         ],
         (t) => 0.92 - 0.8 * t,
       );
-      oval(rust, s * (22 + j * 2), -74 + j, z - 2, 1.12, 1.12, 1.12, 10);
+      oval(mark, s * (22 + j * 2), -74 + j, z - 2, 1.12, 1.12, 1.12, 10);
     }
     curve(
       ink,
@@ -178,6 +200,8 @@ export function sleepingCat(material) {
   }
   oval(pink, 0, -74, -9, 9, 5, 6);
   const head = part(cat);
+  if (plush) head.scale.set(1.11, 1.04, 1.07);
+  if (tuxedo) head.scale.x = 0.94;
   head.position.set(-101, -54, 93);
   head.rotation.set(0.05, -0.14, 0.22, "ZYX");
 
@@ -185,7 +209,7 @@ export function sleepingCat(material) {
     // Round the outer edge and scoop a pink inner ear out of a tapered shell.
     const ear = new T.SphereGeometry(1, 40, 28).rotateX(PI / 2);
     paint(ear, (x, y, z) =>
-      ginger
+      base
         .clone()
         .lerp(pink, smooth(-y, 0.43, 0.6))
         .lerp(milk, smooth(-y, 0.33, 0.44) * (1 - smooth(-y, 0.44, 0.57))),
@@ -197,7 +221,7 @@ export function sleepingCat(material) {
         i,
         s * (44 + 21 * t) + v.getX(i) * (43 - 37 * t),
         6 * t + v.getY(i) * (30 - 23 * t) + 15 * smooth(-v.getY(i), 0.45, 1),
-        t * 81,
+        t * (plush ? 67 : tuxedo ? 91 : 81),
       );
     }
     ear.computeVertexNormals();

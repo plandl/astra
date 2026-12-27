@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveSource } from "@plandl/core";
+import { openingHeights, windowGlass } from "@plandl/core/geometry";
+import { wallRuns } from "./engine/interior.js";
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { buildScene } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
@@ -28,9 +30,11 @@ import {
 } from "./engine/neighbourhood/street.js";
 import { miniatureCamera } from "./engine/miniature.js";
 import { flyover } from "./engine/cinematic.js";
-import { sunAt, minutesAt, roomLight } from "./engine/day.js";
+import { seasonAt } from "@plandl/3d";
+import { departureTime, roomLight } from "./engine/day.js";
 import { seasonFrame } from "./engine/seasons.js";
 import { weatherLight } from "./engine/weather.js";
+import { moveItinerary } from "./engine/tour-state.js";
 import { closeups } from "./showcase.js";
 import { catalog, houseSource } from "./houses.js";
 
@@ -45,14 +49,17 @@ test("ten distinct homes from small to large, at most 250 m² and two storeys", 
   }
 });
 test("season and daylight players support independent time and lamp schedules", () => {
-  const frames = [2, 11, 18, 28].map((t) => seasonFrame(t, 155));
+  const frames = [100, 180, 290, 350].map((dayOfYear) =>
+    seasonFrame({ dayOfYear, latitude: 51 }, seasonAt(dayOfYear, 51)),
+  );
   assert.deepEqual(
     frames.map((f) => f.season.name),
     ["Spring", "Summer", "Autumn", "Winter"],
   );
   assert.ok(frames[3].season.snow > 0);
-  assert.ok(sunAt(minutesAt(14)).altitude > 0);
-  assert.ok(sunAt(minutesAt(32)).altitude < 0);
+  assert.ok(frames[2].seconds > 16.6 && frames[2].seconds < 20.4);
+  assert.equal(departureTime(300), 300);
+  assert.equal(departureTime(1260), 1260);
   assert.equal(roomLight({ type: "LIVING" }, 1210), 1);
   assert.equal(roomLight({ type: "BEDSIDE" }, 1380), 1);
   assert.equal(roomLight({ type: "KITCHEN" }, 1380), 0);
@@ -61,6 +68,36 @@ test("season and daylight players support independent time and lamp schedules", 
 function finite(...values) {
   for (const value of values)
     if (!Number.isFinite(value)) assert.fail("Invalid coordinate");
+}
+// On a plot the room floor can sit above the site's storey elevation.
+// The clear opening in the trim must still have PlanDL's room-relative height.
+function checkWindowTrim(plan, model) {
+  const runs = wallRuns(plan, model);
+  let checked = 0;
+  for (const o of plan.openings) {
+    if (o.type !== "WINDOW") continue;
+    const axis = o.start.x === o.end.x ? "y" : "x";
+    const a = Math.min(o.start[axis], o.end[axis]);
+    const b = Math.max(o.start[axis], o.end[axis]);
+    for (const { room, storey, vertical, holes } of runs) {
+      if (o.room !== room.name || vertical !== (axis === "y")) continue;
+      const hole = holes.find((h) => h.a === a && h.b === b);
+      if (!hole) continue;
+      const level = model.storeys[storey];
+      const heights = openingHeights(
+        room.roomHeight ?? level.height,
+        level.basement,
+      );
+      assert.deepEqual(hole, { a, b, ...windowGlass(o, heights) }, room.name);
+      assert.equal(
+        holes.filter((h) => h.a < b && h.b > a).length,
+        1,
+        "one casing per opening",
+      );
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
 }
 for (const h of catalog)
   for (const plot of [false, true]) {
@@ -85,6 +122,7 @@ for (const h of catalog)
           diningModel(bathroomModel(scene, plan), plan),
           plan,
         );
+        checkWindowTrim(plan, model);
         const buildings = houseNames(plan);
         if (plot) {
           assert.deepEqual([...buildings], ["House"]);
@@ -111,7 +149,7 @@ for (const h of catalog)
             }
           }
           assert.ok(driveAt(28, axle).x > 40);
-          assert.ok(minutesAt(10, true) > 445 && minutesAt(10, true) < 462);
+          assert.ok(departureTime(465) > 445 && departureTime(465) < 462);
           const outer = model.solids.find((s) => s.outdoors?.length);
           assert.ok(
             outer.footprint.some((a, i) => {
@@ -170,11 +208,39 @@ for (const h of catalog)
         }
         const life = inhabited(plan, model);
         const lamps = layoutLights(plan, model, new Matrix4());
+        if (h.id === "barn-loft") {
+          const pendants = lamps.filter((l) => l.type === "LIVING");
+          assert.ok(pendants.length);
+          for (const l of pendants) {
+            assert.equal(l.ceiling, plot ? 5.74 : 5.49);
+            assert.ok(Math.abs(l.ceiling - l.drop - l.point.z) < 0.001);
+          }
+          if (plot) {
+            for (const strip of ["under:33", "over:34"]) {
+              const edge = model.solids.find(
+                (s) => s.id === "House/slab:1:" + strip,
+              );
+              assert.equal(edge.lining, "inner-wall");
+              assert.equal(edge.lined.length, 4);
+            }
+          }
+        }
         const solids = model.solids.filter((s) => !isDrape(s));
         for (const name of Object.keys(designs)) {
           life.style(name);
           const details = closeups({ plan, life });
-          assert.ok(details.length);
+          for (const subject of ["Sleeping cat", "Coffee"]) {
+            assert.ok(details.some((d) => d.name === subject));
+            const anchor = life.root.getObjectByName(subject);
+            const selected = anchor.children.filter(
+              (c) => c.visible && Object.hasOwn(designs, c.name),
+            );
+            assert.deepEqual(
+              selected.map((c) => c.name),
+              [name],
+              subject,
+            );
+          }
           for (const d of details)
             finite(...d.position.toArray(), ...d.target.toArray());
           const buckets = batches({ solids }, name, true, buildings).map(
@@ -207,3 +273,66 @@ for (const h of catalog)
       },
     );
   }
+
+test("Plot keeps the tour aligned to the same door and preserves light switches", () => {
+  for (const h of catalog) {
+    const site = JSON.parse(readFileSync("houses/" + h.id + ".plandl.json"));
+    const [home, garden] = [false, true].map((plot) => {
+      const { plan: raw } = resolveSource(houseSource(site, plot));
+      const model = buildScene(raw);
+      const plan = sitePlan(raw, model);
+      const keys = layoutLights(plan, model, new Matrix4()).map((l) => l.key);
+      return { model, keys };
+    });
+    for (const key of home.keys)
+      assert.ok(garden.keys.includes(key), h.name + " " + key);
+    const door = home.model.entrances.find((e) => e.id.startsWith("door@"));
+    const target = garden.model.entrances.find((e) =>
+      e.id.startsWith("House/door@"),
+    );
+    const start = { x: door.x, y: door.y, z: door.z, heading: 0.4 };
+    const end = { ...start, x: start.x + 700, z: start.z + 800 };
+    const route = { start, legs: [{ points: [start, end], look: 1.1 }] };
+    const moved = moveItinerary(route, home.model, garden.model);
+    assert.deepEqual(moved.start, {
+      x: target.x,
+      y: target.y,
+      z: target.z,
+      heading: 0.4,
+      house: "House",
+    });
+    assert.deepEqual(
+      moveItinerary(moved, garden.model, home.model).legs,
+      route.legs,
+    );
+  }
+});
+
+test("Court House has a paved landing flush with the terrace steps", () => {
+  const source = readFileSync("houses/court-house.plandl.json", "utf8");
+  const site = JSON.parse(source);
+  assert.deepEqual(site["plot:Garden"]["path:TerraceWalk"], {
+    from: "Bay",
+    to: "Landing",
+    width: 1200,
+  });
+  const { plan } = resolveSource(source);
+  const { solids } = buildScene(plan);
+  const edge = solids
+    .filter((s) => s.id.startsWith("Landing/slab:"))
+    .flatMap((s) => s.footprint);
+  const y = Math.max(...edge.map((p) => p.y));
+  const xs = edge.filter((p) => p.y === y).map((p) => p.x);
+  const step = solids.find(
+    (s) =>
+      s.id.startsWith("House/steps@") && s.footprint.some((p) => p.y === y),
+  );
+  assert.ok(step);
+  assert.deepEqual(
+    step.footprint
+      .filter((p) => p.y === y)
+      .map((p) => p.x)
+      .sort((a, b) => a - b),
+    [Math.min(...xs), Math.max(...xs)],
+  );
+});

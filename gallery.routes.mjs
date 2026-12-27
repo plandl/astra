@@ -6,6 +6,7 @@ import { buildScene } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
 import { tourRoute } from "./engine/route.js";
 import { tourRooms } from "./engine/compositions.js";
+import { screens, wallDistance } from "./engine/sightlines.js";
 import { stroll } from "./engine/cinematic.js";
 import { catalog, houseSource } from "./houses.js";
 
@@ -29,9 +30,37 @@ for (const { id } of catalog)
           route.legs.map((l) => l.label).sort(),
           rooms.map((r) => r.label || r.name).sort(),
         );
+        const walls = screens(model.solids);
         let previous = route.start;
         for (const leg of route.legs) {
           const shot = stroll(leg, previous);
+          let angle = previous.heading,
+            speed = 0;
+          if (!leg.cut) assert.equal(shot.pose(0).heading, angle);
+          // Unreachable rooms cut straight to the final still.
+          const step = 1 / 30;
+          for (
+            let t = leg.cut ? shot.duration : step;
+            t <= shot.duration;
+            t += step
+          ) {
+            const pose = shot.pose(t);
+            const distance = wallDistance(walls, pose);
+            assert.ok(
+              distance >= (t > shot.duration - 2.15 ? 900 : 600),
+              leg.label + " at " + t + "s: " + distance + " mm",
+            );
+            const turn = (pose.heading - angle) / step;
+            if (!leg.cut) {
+              assert.ok(Math.abs(turn) < 1.6, leg.label + " yaw speed " + turn);
+              assert.ok(
+                Math.abs(turn - speed) / step < 6,
+                leg.label + " yaw acceleration " + (turn - speed) / step,
+              );
+            }
+            angle = pose.heading;
+            speed = turn;
+          }
           for (const t of [0, shot.duration / 2, shot.duration]) {
             const pose = shot.pose(t);
             assert.ok(

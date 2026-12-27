@@ -7,6 +7,7 @@ import {
   Vector3,
 } from "three";
 import { ease } from "./assembly.js";
+import { vehicleParts } from "./vehicles.js";
 
 function centre(part, axis) {
   const a = part.footprint.map((p) => p[axis]);
@@ -93,13 +94,14 @@ function contact() {
 
 function vehicle(v, car, leaves, axle) {
   const root = new Group();
-  const body = new Set(car.parts);
+  const panels = vehicleParts(car, v.styleName);
+  const body = new Set(panels);
   const wheels = axle.tyres.map((tyre) => {
     const x = centre(tyre, "x"),
       y = centre(tyre, "y"),
       r = tyre.top / 2;
     // A tyre and its concentric rim, dish, spokes and hub are separate parts.
-    const parts = car.parts.filter(
+    const parts = panels.filter(
       (p) =>
         Math.abs(centre(p, "x") - x) < 150 &&
         Math.abs(centre(p, "y") - y) < 1 &&
@@ -191,12 +193,9 @@ export function departure(v) {
     d.solid.id.startsWith("gate@" + gate.location.line + ":leaf:"),
   );
   if (gates.length !== 2) return;
-  const vehicleModel = vehicle(
-    v,
-    car,
-    doors.map((d) => d.solid),
-    axle,
-  );
+  const leaves = doors.map((d) => d.solid);
+  let style = v.styleName;
+  let vehicleModel = vehicle(v, car, leaves, axle);
   return {
     camera: {
       position: new Vector3(axle.x + 9, -16, 7),
@@ -204,6 +203,11 @@ export function departure(v) {
       fov: 50,
     },
     show(minutes) {
+      if (v.styleName !== style) {
+        vehicleModel.dispose();
+        vehicleModel = vehicle(v, car, leaves, axle);
+        style = v.styleName;
+      }
       const t = minutes - 434,
         pose = driveAt(t, axle);
       this.onRoad = t >= 11 && t < 28;

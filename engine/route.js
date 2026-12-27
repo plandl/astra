@@ -1,3 +1,5 @@
+import { planGaze, screens, wallDistance } from "./sightlines.js";
+import { stroll } from "./cinematic.js";
 import { WalkWorld } from "@plandl/3d";
 import { STEP_UP } from "../node_modules/@plandl/3d/dist/walk.js";
 import { chooseStop, composition, insideRoom } from "./compositions.js";
@@ -271,6 +273,27 @@ export function tourRoute(model, rooms) {
       points,
       ...composition(room, points),
     });
+  }
+  const edges = screens(model.solids);
+  let previous = start;
+  for (const leg of legs) {
+    // Recheck the smoothed path between samples. Give a tight doorway
+    // more time only if an ordinary walking pace would sweep past a wall.
+    for (const pace of [1, 1.25, 1.55, 1.9, 2.25]) {
+      const shot = stroll({ ...leg, gaze: undefined, pace }, previous);
+      const gaze = planGaze(shot, edges);
+      const motion = stroll({ ...leg, gaze, pace }, previous);
+      let clearance = Infinity;
+      for (let i = 0; i <= 2 * gaze.length; i++) {
+        const pose = motion.pose((motion.duration * i) / (2 * gaze.length));
+        clearance = Math.min(clearance, wallDistance(edges, pose));
+      }
+      if (!leg.gaze || clearance > leg.clearance)
+        Object.assign(leg, { gaze, pace, clearance });
+      if (clearance >= 760 || leg.cut) break;
+    }
+    const shot = stroll(leg, previous);
+    previous = shot.pose(shot.duration);
   }
   return { start, outside: !!outside, legs, missing };
 }

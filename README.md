@@ -41,11 +41,11 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
 
 - **Paper to house** folds the walls up, furnishes the rooms, stacks storeys and grows the garden. Scrub the assembly to inspect a stage.
-- **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering.
-- **Exploded view** separates the foundation, walls, furnishings and roof. Select a layer to inspect it.
+- **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
+- **Exploded view** separates the foundation, walls, furnishings and roof. Select a layer to inspect it. **Back** reassembles the house and returns to the previous view.
 - **Scale model** puts the house on a tabletop with selective focus and optional orbit.
-- **Four seasons** shows changes in daylight, blossoms, leaves and snow. The normal 3D toolbar also has a season selector.
-- **Day to night** animates sunlight and room lighting. The gallery plots with the original driveway orientation include a morning departure through the double gates.
+- **Four seasons** plays the calendar in **Sun**. The date and location determine daylight, blossoms, leaves and snow.
+- **Day to night** plays the clock in **Sun**. Pause or scrub the slider to inspect shadows and room lighting. Close **Sun** to end either demo. The gallery plots with the original driveway orientation include a morning departure through the double gates.
 - **Weather** switches between clear skies, mist, rain and a storm.
 - **On the street** gives a closer view of the neighbourhood activity visible during ordinary exterior exploration.
 - **At home** frames the details available in each house, such as a sleeping cat, coffee or a television.
@@ -62,7 +62,7 @@ Click **3D Build** on the drawing for an outside flyover followed by a guided wa
 
 Choose **Open plan file…** in the house selector for a self-contained local JSON file. The file stays in session storage in this tab. The bundled three-house site includes its hash references. Custom files must include their building plans.
 
-**Basic** and **Astra** reload the same tab with the current viewer state. Compare the camera, floor, options and sun settings. Astra remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate individually or use **Gates** for all of them.
+**Basic** and **Astra** share the same plan, camera or walking position, doors, floor, options and sun settings. Switching renderers ends the current demo. The first comparison builds the second view. Later switches reuse both renderers and crossfade in place unless you prefer reduced motion. Astra remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate to open or close it.
 
 The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. For a niche without standing space, the camera looks in from a nearby position. Any rooms with no usable viewpoint are reported at the end. With reduced motion enabled, advance through the stops manually.
 
@@ -70,9 +70,9 @@ Astra assembles each plan from its drawing when motion is enabled. See the [styl
 
 ## Night and lights
 
-Select **Night** in 3D to preview the house under moonlight. Open **Sun** for a particular date and time. Clicking **Night** again while the sun study is open closes it and switches to the opposite lighting preset.
+Select **Night** in 3D to preview the house under moonlight. Open **Sun** for a particular date and time. In Astra 3D, choose **Clear**, **Fog**, **Rain** or **Storm** in the same panel. Choosing weather in a cutaway takes you outside. Clicking **Night** again while the sun study is open closes it and switches to the opposite lighting preset.
 
-Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. **Lights** lists every indoor switch by storey, including fixtures hidden by the roof. **All on** and **All off** affect the interior. **Auto** clears overrides and lets the lamps follow the sun again. Choices persist through style changes and replay until the page reloads.
+Click a pendant, ceiling light or bedside lamp while walking. The 3D cutaway hides overhead fixtures and keeps their illumination. Bedside lamps remain visible and clickable. **Lights** lists every indoor switch by storey, including fixtures hidden by the roof. **All on** and **All off** affect the interior. **Auto** clears overrides and lets the lamps follow the sun again. Choices persist through style and plot changes and replay until the page reloads.
 
 [Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
 

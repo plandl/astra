@@ -1,3 +1,4 @@
+import { gazeAt } from "./sightlines.js";
 import { Vector3 } from "three";
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -102,7 +103,7 @@ export function entranceShot(model, from, eye, start) {
 // Time each segment separately so switchbacks and stair climbs slow down
 // without speeding up the rest of the walk.
 export function stroll(leg, initial, lens = 70) {
-  const { points, look, pitch = -0.18, pan = 0, fov = 70 } = leg;
+  const { pace = 1, points, look, pitch = -0.18, pan = 0, fov = 70 } = leg;
   const times = [0],
     turns = [];
   let heading = initial.heading;
@@ -126,12 +127,13 @@ export function stroll(leg, initial, lens = 70) {
     heading += angle;
     times.push(
       times[i - 1] +
-        Math.hypot(d / 1650, (b.z - a.z) / 740) +
+        pace * Math.hypot(d / 1650, (b.z - a.z) / 740) +
         (i === 1 ? 0 : Math.abs(angle) * 0.29),
     );
   }
   const travel = times.at(-1);
-  const lead = Math.abs(turns[0]?.at === 0 ? turns[0].angle : 0) * 0.69;
+  const lead =
+    (pace - 1) * 0.7 + Math.abs(turns[0]?.at === 0 ? turns[0].angle : 0) * 0.69;
   const ramp = Math.min(0.58, travel);
   const arrive = lead + travel + ramp;
   const frame = wrap(look - pan - heading);
@@ -179,7 +181,9 @@ export function stroll(leg, initial, lens = 70) {
       x: p.x,
       y: p.y,
       z: mix(p.z, height, smooth(d / 0.28) * (1 - aim)),
-      heading: yaw + frame * aim + pan * reveal,
+      heading: leg.gaze
+        ? gazeAt(leg.gaze, time / duration)
+        : yaw + frame * aim + pan * reveal,
       pitch: mix(walkPitch, pitch, aim),
     };
   }

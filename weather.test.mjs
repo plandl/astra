@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { seasonAt, coverGrid } from "@plandl/3d";
+import { SeasonUniforms } from "./node_modules/@plandl/3d/dist/season-look.js";
+import { Weather } from "./engine/weather.js";
+import { weather as autumn } from "./engine/phenology.js";
+import { seasonFrame } from "./engine/seasons.js";
+
+function setup(t) {
+  const scene = new T.Scene();
+  scene.fog = new T.FogExp2();
+  scene.background = new T.Color();
+  const viewer = {
+    scene,
+    masks: new SeasonUniforms(),
+    sky: { mesh: { material: { uniforms: {}, fragmentShader: "" } } },
+    model: { ground: 0 },
+    buckets: [],
+    ground: { material: { setHaze() {} } },
+    key: new T.DirectionalLight(),
+    fill: new T.HemisphereLight(),
+    camera: new T.PerspectiveCamera(),
+    dusk: 0,
+    motion: { matches: false },
+    season: seasonAt(5, 51),
+  };
+  const weather = new Weather(viewer);
+  t.after(() => {
+    weather.dispose();
+    viewer.masks.dispose();
+  });
+  return { weather, viewer };
+}
+
+test("calendar snow follows local winter and the cover map across model changes", (t) => {
+  const { viewer, weather } = setup(t);
+  const u = weather.drops.material.uniforms;
+  viewer.masks.setCovers(
+    coverGrid([], { min: { x: 0, y: 0 }, max: { x: 1000, y: 1000 } }),
+  );
+  assert.equal(u.shelter, viewer.masks.coverMap);
+  assert.equal(u.extent, viewer.masks.coverBounds);
+  for (const [day, lat, snow] of [
+    [5, 51, true],
+    [190, 51, false],
+    [190, -51, true],
+    [5, -51, false],
+    [5, 1, false],
+  ]) {
+    viewer.season = seasonAt(day, lat);
+    weather.light(viewer, true);
+    assert.equal(weather.frame(viewer, 21), snow);
+    assert.equal(weather.drops.visible, snow);
+    assert.equal(u.snowfall.value > 0, snow);
+  }
+});
+
+test("winter precipitation replaces rain, hides wet paving and respects reduced motion and cutaways", (t) => {
+  const { viewer, weather } = setup(t);
+  const counts = [];
+  for (const mode of ["clear", "rain", "storm"]) {
+    weather.mode = mode;
+    weather.light(viewer, true);
+    assert.equal(weather.frame(viewer, 15), true);
+    assert.equal(weather.wet, false);
+    assert.ok(weather.uniforms.snowfall.value > 0);
+    assert.equal(weather.paving, undefined);
+    counts.push(weather.drops.geometry.instanceCount);
+  }
+  assert.ok(counts[0] < counts[1] && counts[1] < counts[2]);
+  weather.mode = "fog";
+  weather.light(viewer, true);
+  assert.ok(weather.frame(viewer, 22));
+  viewer.motion.matches = true;
+  assert.equal(weather.frame(viewer, 23), false);
+  assert.equal(weather.drops.visible, false);
+  viewer.motion.matches = false;
+  viewer.assembly = () => {};
+  assert.equal(weather.frame(viewer, 24), false);
+  viewer.assembly = null;
+  weather.light(viewer, false);
+  assert.equal(weather.frame(viewer, 25), false);
+  assert.equal(weather.drops.visible, false);
+  viewer.season = seasonAt(170, 51);
+  weather.mode = "rain";
+  weather.light(viewer, true);
+  assert.ok(weather.frame(viewer, 26));
+  assert.equal(weather.wet, true);
+  assert.equal(weather.uniforms.snowfall.value, 0);
+  // A date change should hide the previous rain pass without rebuilding it.
+  weather.paving = new T.Group();
+  weather.paving.dispose = () => {};
+  viewer.camera.position.z = 2;
+  weather.frame(viewer, 27);
+  assert.equal(weather.paving.visible, true);
+  viewer.season = seasonAt(1, 51);
+  weather.light(viewer, true);
+  weather.frame(viewer, 28);
+  assert.equal(weather.paving.visible, false);
+});
+
+test("only the demo clock advances winter flakes while Four seasons is open", (t) => {
+  const { viewer, weather } = setup(t);
+  const leaves = autumn(viewer.model);
+  viewer.showcase = seasonFrame(
+    { dayOfYear: 360, latitude: 51 },
+    seasonAt(360, 51),
+  );
+  viewer.season = viewer.showcase.season;
+  leaves.update(viewer.showcase, false);
+  assert.ok(leaves.children.every((mesh) => !mesh.visible));
+  weather.light(viewer, true);
+  assert.equal(weather.frame(viewer, 50), false);
+  assert.equal(weather.drops.visible, true);
+  assert.equal(weather.uniforms.seconds.value, 360 / 15.6);
+  weather.frame(viewer, 60);
+  assert.equal(weather.uniforms.seconds.value, 360 / 15.6);
+  viewer.showcase = seasonFrame(
+    { dayOfYear: 350, latitude: 51 },
+    seasonAt(350, 51),
+  );
+  weather.frame(viewer, 61);
+  assert.equal(weather.uniforms.seconds.value, 350 / 15.6);
+  viewer.showcase = null;
+  assert.ok(weather.frame(viewer, 62));
+  assert.equal(weather.uniforms.seconds.value, 62);
+});

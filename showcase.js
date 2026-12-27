@@ -1,8 +1,9 @@
+import { planApproach } from "./engine/tour-state.js";
 import { startTour } from "./engine/tour.js";
-import { startSeasons, seasonFrame } from "./engine/seasons.js";
+import { startSeasons } from "./engine/seasons.js";
 import { startDay } from "./engine/day.js";
 import { streetCamera } from "./engine/neighbourhood/street.js";
-import { layerControls } from "./engine/layer-controls.js";
+import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
 
 const $ = (s) => document.querySelector(s);
@@ -72,18 +73,51 @@ export function showcase({
   let current,
     stop,
     launching = false;
+  // Capture the previous view before a demo changes the camera, including
+  // the selected floor or walker. Never restore it on a forced mode change.
+  let beforeLayers;
   const separate = layerControls(
     stage,
     () => open("exploded"),
     () => {
-      if (current === "exploded") clear();
+      if (current !== "exploded") return;
+      clear();
+      const prior = beforeLayers;
+      beforeLayers = undefined;
+      if (prior?.demo) void open(prior.demo);
+      else if (prior) void dissolve(() => handle.apply(prior));
     },
   );
+  // Use the same weather setting for the Sun strip and the Weather demo.
+  // Date and latitude in the viewer already drive the seasonal renderer.
+  const weather = document.createElement("select");
+  weather.className = "astra-weather";
+  weather.setAttribute("aria-label", "Weather");
+  weather.title = "Outdoor weather";
+  for (const label of ["Clear", "Fog", "Rain", "Storm"])
+    weather.add(new Option(label, label.toLowerCase()));
+  $(".plandl-sun-panel").append(weather);
+  let selectedWeather = "clear";
+  weather.onchange = async () => {
+    const v = view();
+    if (!v?.model || busy()) return;
+    selectedWeather = weather.value;
+    if (current === "weather") {
+      panel.querySelector("div").children[weather.selectedIndex].click();
+      return;
+    }
+    if (["exploded", "miniature"].includes(current)) close(false);
+    // An exposed floor has no roof to keep precipitation out.
+    if (selectedWeather !== "clear" && !v.isWalking && !v.options.roof)
+      await handle.apply({ mode: "3d", look: "outside", storey: "" });
+    v.weather.mode = selectedWeather;
+    v.set(v.options);
+  };
   function clear() {
     current = stop = undefined;
     delete document.body.dataset.demo;
     document.body.classList.remove("touring");
-    for (const p of [panel, $("#day"), $("#seasons")]) p.hidden = true;
+    panel.hidden = true;
     sync();
   }
   function close(reset = true) {
@@ -95,7 +129,7 @@ export function showcase({
     end?.();
     if (!v || v.closed || !v.model) return;
     v.miniature = false;
-    v.weather.mode = "clear";
+    weather.value = v.weather.mode = selectedWeather;
     v.stopSpin();
     if (!v.assembly) v.set(v.options);
     if (reset && ["street", "home", "miniature"].includes(mode))
@@ -118,11 +152,71 @@ export function showcase({
     }
     buttons.children[initial]?.click();
   }
-  function tour(v) {
+  function tour(v, resume) {
     document.body.classList.add("touring");
-    stop = startTour(v, $("#tour"), (message) => {
-      clear();
-      $("#message").textContent = message;
+    stop = startTour(
+      v,
+      $("#tour"),
+      (message) => {
+        clear();
+        $("#message").textContent = message;
+      },
+      resume,
+    );
+  }
+  async function dissolve(change) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+    const v = view();
+    if (v?.model && !v.assembly && v.canvas.getClientRects().length) {
+      v.drawScene();
+      return fadeFrame(stage, v.canvas, async () => {
+        await change();
+        await afterPaint();
+      });
+    }
+    const options = { duration: 210, easing: "ease-in-out", fill: "both" };
+    const out = stage.animate([{ opacity: 1 }, { opacity: 0 }], options);
+    try {
+      await out.finished;
+      await change();
+    } finally {
+      out.cancel();
+      stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+    }
+  }
+  async function swapPlot(source) {
+    const playing = stop;
+    const approach = playing?.checkpoint?.().approaching
+      ? await planApproach(source)
+      : undefined;
+    await dissolve(async () => {
+      const mode = current;
+      const resume = stop?.checkpoint?.();
+      if (resume && approach && playing === stop && resume.approaching)
+        resume.approach = approach;
+      const v = view();
+      const chosen = panel.querySelector(
+        "button[aria-pressed=true]",
+      )?.textContent;
+      if (mode) close(false);
+      if (v?.isWalking) v.stopWalk("top");
+      handle.setSource(source);
+      if (resume) {
+        current = mode;
+        document.body.dataset.demo = mode;
+        v.fly(shot("outside"), 0);
+        tour(v, resume);
+      } else if (mode) {
+        await open(mode);
+        if (chosen && !panel.hidden) {
+          const buttons = panel.querySelectorAll("div button");
+          [...buttons].find((b) => b.textContent === chosen)?.click();
+        }
+      } else if (handle.state().mode === "3d") {
+        if (v) v.fly(shot(handle.state().look), 0);
+        else await handle.apply({ look: handle.state().look });
+      }
+      sync();
     });
   }
   async function open(mode) {
@@ -136,96 +230,122 @@ export function showcase({
     menu.open = false;
     $("#message").textContent = "";
     try {
-      close(false);
-      current = mode;
-      document.body.dataset.demo = mode;
-      if (view()?.isWalking) view().stopWalk("top");
-      if (mode === "unfold" || mode === "build") {
-        if (handle.state().mode === "3d") {
-          await handle.apply({ mode: "2d", storey: "" });
-          await afterPaint();
+      const switching = !!current;
+      if (mode === "exploded" && current !== mode) {
+        const state = handle.state();
+        beforeLayers = current
+          ? { demo: current }
+          : {
+              mode: state.mode,
+              look: state.look,
+              storey: state.storey ?? "",
+              camera: state.camera,
+              walk: state.walk,
+            };
+      }
+      const enter = async () => {
+        close(false);
+        current = mode;
+        document.body.dataset.demo = mode;
+        if (view()?.isWalking) view().stopWalk("top");
+        if (mode === "unfold" || mode === "build") {
+          if (handle.state().mode === "3d") {
+            await handle.apply({ mode: "2d", storey: "" });
+            await afterPaint();
+          }
+          return;
+        } else if (
+          handle.state().mode !== "3d" ||
+          handle.state().look !== "outside" ||
+          handle.state().storey
+        ) {
+          await handle.apply({ mode: "3d", look: "outside", storey: "" });
         }
+        const v = view();
+        if (!v?.model) throw Error("Could not start the 3D viewer.");
+        v.stopSpin();
+        v.cancelFlight();
+        v.wheelZooms = true;
+        v.fly(shot("outside"), 0);
+        const refresh = () => v.set(v.options);
+        if (mode === "tour") tour(v);
+        if (mode === "exploded") {
+          const layers = separate(v);
+          stop = () => layers.close();
+        }
+        if (mode === "day") {
+          stop = startDay(v, handle, clear);
+        }
+        if (mode === "seasons") {
+          stop = startSeasons(v, handle, clear);
+        }
+        if (mode === "miniature") {
+          v.miniature = true;
+          refresh();
+          v.fly(v.restAt("home"), 0);
+          showChoices(
+            "Scale model",
+            [
+              ["Orbit", () => v.spin()],
+              ["Still", () => v.stopSpin()],
+            ],
+            v.motion.matches ? 1 : 0,
+          );
+        }
+        if (mode === "weather") {
+          showChoices(
+            "Weather",
+            [...weather.options].map(({ value: name, text }) => [
+              text,
+              () => {
+                weather.value = v.weather.mode = name;
+                refresh();
+              },
+            ]),
+            2,
+          );
+        }
+        if (mode === "street") {
+          const street = v.neighbourhood?.street;
+          if (!street) throw Error("This plan has no public frontage.");
+          const places = [
+            ["Street", "street"],
+            ["Pavement", "pavement"],
+          ];
+          if (street.perch) places.push(["Birds", "fence"]);
+          showChoices(
+            "Neighbourhood",
+            places.map(([label, place]) => [
+              label,
+              () => v.setModelView({ camera: streetCamera(street, place) }),
+            ]),
+            0,
+          );
+        }
+        if (mode === "home") {
+          const items = closeups(v);
+          if (!items.length)
+            throw Error("This plan has no furnished living area.");
+          showChoices(
+            "At home",
+            items.map((p) => [p.name, () => v.fly(p, 0)]),
+            0,
+          );
+        }
+      };
+      if (switching) await dissolve(enter);
+      else await enter();
+      // The construction sequence already animates the sheet. Begin it
+      // once the change to the new starting view has finished.
+      if (mode === "unfold" || mode === "build") {
         await switchView("outside", true);
         if (mode === "unfold" || !view()?.model || $("#message").textContent)
           return clear();
-      } else if (
-        handle.state().mode !== "3d" ||
-        handle.state().look !== "outside" ||
-        handle.state().storey
-      ) {
-        await handle.apply({ mode: "3d", look: "outside", storey: "" });
-      }
-      const v = view();
-      if (!v?.model) throw Error("Could not start the 3D viewer.");
-      v.stopSpin();
-      v.cancelFlight();
-      v.wheelZooms = true;
-      v.fly(shot("outside"), 0);
-      const refresh = () => v.set(v.options);
-      if (mode === "tour" || mode === "build") tour(v);
-      if (mode === "exploded") {
-        const layers = separate(v);
-        stop = () => layers.close();
-      }
-      if (mode === "day") {
-        $("#day").hidden = false;
-        stop = startDay(v, $("#day"));
-      }
-      if (mode === "seasons") {
-        stop = startSeasons(v, $("#seasons"), true, 0, clear);
-      }
-      if (mode === "miniature") {
-        v.miniature = true;
-        refresh();
-        v.fly(v.restAt("home"), 0);
-        showChoices(
-          "Scale model",
-          [
-            ["Orbit", () => v.spin()],
-            ["Still", () => v.stopSpin()],
-          ],
-          v.motion.matches ? 1 : 0,
-        );
-      }
-      if (mode === "weather") {
-        showChoices(
-          "Weather",
-          ["clear", "fog", "rain", "storm"].map((name) => [
-            name[0].toUpperCase() + name.slice(1),
-            () => {
-              v.weather.mode = name;
-              refresh();
-            },
-          ]),
-          2,
-        );
-      }
-      if (mode === "street") {
-        const street = v.neighbourhood?.street;
-        if (!street) throw Error("This plan has no public frontage.");
-        const places = [
-          ["Street", "street"],
-          ["Pavement", "pavement"],
-        ];
-        if (street.perch) places.push(["Birds", "fence"]);
-        showChoices(
-          "Neighbourhood",
-          places.map(([label, place]) => [
-            label,
-            () => v.setModelView({ camera: streetCamera(street, place) }),
-          ]),
-          0,
-        );
-      }
-      if (mode === "home") {
-        const items = closeups(v);
-        if (!items.length)
-          throw Error("This plan has no furnished living area.");
-        showChoices(
-          "At home",
-          items.map((p) => [p.name, () => v.fly(p, 0)]),
-          0,
-        );
+        const v = view();
+        v.stopSpin();
+        v.cancelFlight();
+        v.wheelZooms = true;
+        tour(v);
       }
     } catch (error) {
       close();
@@ -244,15 +364,8 @@ export function showcase({
     b.onclick = () => open(id);
     grid.append(b);
   }
-  for (const b of document.querySelectorAll("#player .close,#day .close"))
+  for (const b of document.querySelectorAll("#player .close"))
     b.onclick = () => close();
-  $("#season").onchange = (e) => {
-    if (current === "seasons") close(false);
-    const v = view();
-    v.previewSeason =
-      e.target.value === "" ? null : seasonFrame(+e.target.value).season;
-    v.set(v.options);
-  };
   function takeControl(e) {
     if (!menu.contains(e.target) && e.type === "pointerdown") menu.open = false;
     if (e.type === "keydown" && e.key === "Escape") {
@@ -263,7 +376,9 @@ export function showcase({
     if (
       !["tour", "build"].includes(current) ||
       !stop ||
-      e.target.closest("#tour,.styles,#demo-menu,.brand")
+      e.target.closest(
+        "#tour,.styles,#demo-menu,.brand,.plandl-sun-panel,.plandl-sun-toggle",
+      )
     )
       return;
     if (
@@ -278,6 +393,7 @@ export function showcase({
   return {
     open,
     close,
+    swapPlot,
     get current() {
       return current;
     },

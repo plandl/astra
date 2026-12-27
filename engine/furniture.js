@@ -1,3 +1,9 @@
+import { wardrobeParts } from "./wardrobe.js";
+import { benchParts } from "./bench.js";
+import { deskParts } from "./desks.js";
+import { vehicleParts } from "./vehicles.js";
+import { houseplantParts } from "./houseplants.js";
+import { entryMatParts } from "./entry-mat.js";
 import { loungerParts } from "./lounger.js";
 import { bathroomParts } from "./bathroom.js";
 // Recut the visible parts only. The compiler's footprints, clearances and
@@ -162,7 +168,13 @@ function diningChair(s, deco, country) {
 
 export function furnitureParts(s, style) {
   const parts = s.parts;
+  if (s.kind === "mat") return entryMatParts(s, style);
   if (!parts || s.kind !== "furniture" || !style) return parts;
+  if (s.material === "car" && !s.open) return vehicleParts(s, style);
+  if (s.material === "potted") return houseplantParts(s, style);
+  if (s.desk) return deskParts(s, style);
+  if (s.bench) return benchParts(s, style);
+  if (s.wardrobe) return wardrobeParts(s, style);
   if (s.lounger) return loungerParts(s, style);
   if (s.bathFixture) return bathroomParts(s, style);
   const deco = style === "Art Deco",

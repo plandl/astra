@@ -41,6 +41,7 @@ import {
   WalkWorld,
 } from "../node_modules/@plandl/3d/dist/walk.js";
 import { arc, threshold, walkingEntrances } from "./course.js";
+import { wardrobeParts } from "./wardrobe.js";
 import { flyoverAt } from "../node_modules/@plandl/3d/dist/flyover.js";
 import {
   HANDOVER,
@@ -1015,6 +1016,28 @@ export class Interaction {
       group.add(this.meshOf(material, sink));
     return group;
   }
+  // Only replace the visible panels. Retain the original pivot group, click
+  // target and swing state, even if a style changes halfway through a swing.
+  restyleWardrobes() {
+    for (const door of this.doors) {
+      const { solid, leaf } = door;
+      if (!solid.wardrobe || !solid.hinge) continue;
+      const { x, y } = solid.hinge.pivot;
+      const next = this.partsGroup(
+        wardrobeParts(solid, this.styleName),
+        0,
+        -x,
+        -y,
+        0,
+      );
+      for (const mesh of door.meshes) {
+        leaf.remove(mesh);
+        mesh.geometry.dispose();
+      }
+      door.meshes = [...next.children];
+      leaf.add(...door.meshes);
+    }
+  }
   /** Draws each door that opens and shuts on its own, standing as it stood (or as the reader left it). */
   buildDoors(model) {
     for (const door of this.doors) {
@@ -1032,7 +1055,7 @@ export class Interaction {
         ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 }
         : { x: 0, y: 0, z: solid.slide ? 0 : solid.top };
       const leaf = this.partsGroup(
-        solid.parts,
+        solid.wardrobe ? wardrobeParts(solid, this.styleName) : solid.parts,
         index,
         -origin.x,
         -origin.y,

@@ -133,6 +133,28 @@ function television(s) {
   };
 }
 
+// Keep the contact shadow, camera target and placement on a stable group.
+// Only the selected model animates. All finishes are registered with the same
+// lighting and disposal passes as the rest of the room.
+function styledDetail(make) {
+  const mesh = new T.Group();
+  mesh.scale.setScalar(0.001);
+  const variants = new Map();
+  for (const name of Object.keys(designs)) {
+    const item = make(name);
+    item.mesh.name = name;
+    mesh.add(item.mesh);
+    variants.set(name, item);
+  }
+  let current;
+  function style(name) {
+    current = variants.get(name);
+    for (const item of variants.values()) item.mesh.visible = item === current;
+  }
+  style("Modern");
+  return { mesh, style, update: (t) => current.update(t) };
+}
+
 export function inhabited(plan, model, lighting, fires = []) {
   const root = new T.Group();
   const live = [];
@@ -140,11 +162,6 @@ export function inhabited(plan, model, lighting, fires = []) {
     vertexColors: true,
     side: T.DoubleSide,
     roughness: 1,
-  });
-  const glaze = new T.MeshStandardMaterial({ roughness: 0.2 });
-  const china = new T.MeshStandardMaterial({
-    color: "#fff4d9",
-    roughness: 0.27,
   });
   const coat = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -172,7 +189,7 @@ export function inhabited(plan, model, lighting, fires = []) {
       .setFromObject(mesh)
       .getBoundingSphere(new T.Sphere());
     bounds.radius += 0.12;
-    live.push({ mesh, update, range, bounds });
+    live.push({ mesh, update, style: item.style, range, bounds });
   }
   for (const s of model.solids) {
     if (isDrape(s)) add(s, "Curtain", curtain(s, fabric), 9);
@@ -183,7 +200,7 @@ export function inhabited(plan, model, lighting, fires = []) {
     if (!rooms.has(f.storey + "/" + f.room)) continue;
     if (f.tableType === "COFFEE" && Math.min(f.width, f.depth) >= 330) {
       if (f.width < 720 && f.flowers) continue;
-      const cup = coffee(glaze, china);
+      const cup = styledDetail(coffee);
       cup.mesh.position.copy(center(s));
       cup.mesh.rotation.z =
         { TOP: 0, RIGHT: -Math.PI / 2, BOTTOM: Math.PI, LEFT: Math.PI / 2 }[
@@ -213,7 +230,7 @@ export function inhabited(plan, model, lighting, fires = []) {
         ) < 420
       )
         continue;
-      const cat = sleepingCat(coat);
+      const cat = styledDetail((name) => sleepingCat(coat, name));
       cat.mesh.position.copy(center(seat));
       cat.mesh.rotation.z = heading(s);
       cat.mesh.translateY(-0.045);
@@ -229,7 +246,7 @@ export function inhabited(plan, model, lighting, fires = []) {
     projection = new T.Matrix4();
   let elapsed = 0,
     previous;
-  const materials = new Set([fabric, glaze, china, coat]);
+  const materials = new Set([fabric, coat]);
   root.traverse((o) => {
     if (o.material) materials.add(o.material);
   });
@@ -242,7 +259,7 @@ export function inhabited(plan, model, lighting, fires = []) {
     root,
     style(name) {
       fabric.color.set(designs[name].colors.linen);
-      glaze.color.set(name === "Country" ? "#a3452c" : "#126362");
+      for (const item of live) item.style?.(name);
     },
     show(cut) {
       for (const { mesh } of live) mesh.visible = mesh.userData.storey <= cut;

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { spaceContains } from "@plandl/core/geometry";
 import { roomLight } from "./day.js";
 
 // Colour, luminous strength, drop below ceiling and diffuser radius in metres.
@@ -33,7 +34,25 @@ export function layoutLights(plan, model, matrix) {
     const ceiling = floor + (room.roomHeight ?? level.height) / 1000 - 0.25;
     function add(type, point, suffix = "") {
       const [color, power, drop, radius] = profiles[type];
-      const key = room.storey + "/" + room.name + suffix;
+      // A pendant in an open-to-below area hangs from the ceiling
+      // above the void. Keep the diffuser at the room's working height.
+      let mount = ceiling;
+      if (type !== "BEDSIDE") {
+        for (let i = storey + 1; i < model.storeys.length; i++) {
+          const level = model.storeys[i];
+          const opening = plan.voids?.find(
+            (v) =>
+              (v.levelIndex ??
+                model.storeys.findIndex((s) => s.name === v.storey)) === i &&
+              spaceContains(v, { x: point.x * 1000, y: point.y * 1000 }),
+          );
+          if (!opening) break;
+          mount += (opening.roomHeight ?? level.height) / 1000;
+        }
+      }
+      // Placing the gallery house on a plot prefixes its rooms and replaces
+      // named storeys with indices. Keep the same manual switches in both.
+      const key = storey + "/" + room.name.replace(/^House\//, "") + suffix;
       lights.push({
         key,
         label: (room.label || room.name) + suffix,
@@ -42,12 +61,12 @@ export function layoutLights(plan, model, matrix) {
         type,
         bounds,
         floor,
-        ceiling,
+        ceiling: mount,
         point,
         color,
         power,
         radius,
-        drop,
+        drop: drop + (mount - ceiling),
       });
     }
     const count = room.roomType === "LIVING" && maxX - minX > 6500 ? 2 : 1;
@@ -248,17 +267,20 @@ export function updateLights(v, dusk, cut, walking) {
           ? dusk
           : roomLight(l, v.dayMinutes)
         : Number(manual);
-    l.group.visible = l.storey <= cut;
+    // Removing a ceiling hides the fitting, but the room still receives light.
+    const onFloor = l.storey <= cut;
+    l.group.visible =
+      onFloor && (l.type === "BEDSIDE" || walking || !!v.options?.roof);
     l.level = level;
     l.shade.emissiveIntensity = level * 1.65;
-    tint.set(l.color).multiplyScalar(l.group.visible ? level * l.power : 0);
+    tint.set(l.color).multiplyScalar(onFloor ? level * l.power : 0);
     v.lighting.lampTint.value[i].set(tint.r, tint.g, tint.b, l.ceiling);
   }
   for (const { mesh, lights } of v.spills) {
     const level = Math.max(
       0,
       ...lights.map((l) =>
-        l.group.visible ? l.level * (l.type === "BEDSIDE" ? 0.28 : 1) : 0,
+        l.storey <= cut ? l.level * (l.type === "BEDSIDE" ? 0.28 : 1) : 0,
       ),
     );
     mesh.visible = level > 0;

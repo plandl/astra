@@ -13,11 +13,17 @@ export function wallPanels(style, type) {
 }
 export function wallRuns(plan, model) {
   const runs = [];
+  const panes = new Map(
+    model.solids.filter((s) => s.kind === "window").map((s) => [s.id, s]),
+  );
   for (const room of plan.rooms) {
     const { minX, maxX, minY, maxY } = room.bounds;
     const storey =
       room.levelIndex ?? model.storeys.findIndex((l) => l.name === room.storey);
     if (storey < 0 || !model.storeys[storey] || room.half) continue;
+    // Pane bounds are in site coordinates. Use the same floor for both
+    // converting them to local heights and positioning the finished trim.
+    const floor = room.floor ?? model.storeys[storey].elevation;
     for (const [vertical, line, sign] of [
       [true, minX, 1],
       [true, maxX, -1],
@@ -45,22 +51,22 @@ export function wallRuns(plan, model) {
       for (const { start, end, face } of spans) {
         const openings = new Map();
         for (const o of plan.openings.filter(along)) {
+          // A door inside a window shares the casing. The compiled pane
+          // parts already supply the mullions and any short side sills.
+          if (o.inWindow !== undefined) continue;
           const a = Math.min(o.start[u], o.end[u]),
             b = Math.max(o.start[u], o.end[u]);
           if (a >= end || b <= start) continue;
           const key = a + "/" + b;
           if (openings.has(key) && o.type === "WINDOW") continue;
-          const window =
-            o.type === "WINDOW" &&
-            model.solids.find(
-              (s) => s.id === (o.prefix ?? "") + "window@" + o.location.line,
-            );
-          const h = model.storeys[storey].elevation;
+          const id = (o.prefix ?? "") + "window@" + o.location.line;
+          const pane = o.type === "WINDOW" && panes.get(id);
+          const upperPane = o.doors ? (panes.get(id + ":over") ?? pane) : pane;
           openings.set(key, {
             a,
             b,
-            sill: window ? window.bottom - h : 0,
-            head: window ? window.top - h : 2100,
+            sill: pane && !o.doors ? pane.bottom - floor : 0,
+            head: upperPane ? upperPane.top - floor : 2100,
           });
         }
         const holes = [...openings.values()].sort((a, b) => a.a - b.a);
@@ -81,6 +87,7 @@ export function wallRuns(plan, model) {
         runs.push({
           room,
           storey,
+          floor,
           vertical,
           sign,
           face,
@@ -148,6 +155,7 @@ export function interior(plan, model, matrix, style, lighting) {
   for (const {
     room,
     storey,
+    floor,
     vertical,
     sign,
     face,
@@ -155,12 +163,8 @@ export function interior(plan, model, matrix, style, lighting) {
     end,
     holes,
   } of wallRuns(plan, model)) {
-    const level = {
-        ...model.storeys[storey],
-        elevation: room.floor ?? model.storeys[storey].elevation,
-        height: room.roomHeight ?? model.storeys[storey].height,
-      },
-      height = level.height - SLAB_THICKNESS;
+    const height =
+      (room.roomHeight ?? model.storeys[storey].height) - SLAB_THICKNESS;
     const paneled = wallPanels(style, room.roomType);
     const width = deco ? 78 : country ? 74 : 48;
     function strip(key, a, b, low, high, depth, ceiling = false) {
@@ -172,7 +176,7 @@ export function interior(plan, model, matrix, style, lighting) {
         key,
         vertical ? across : along,
         vertical ? along : across,
-        level.elevation + (low + high) / 2,
+        floor + (low + high) / 2,
         vertical ? depth : b - a,
         vertical ? b - a : depth,
         high - low,

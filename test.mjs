@@ -195,12 +195,22 @@ test("individual switches override the sun and respect floor cuts and walking", 
   };
   updateLights(v, 1, 1, false);
   assert.ok(mesh.visible && lamps.every((l) => l.level === 1));
+  for (const [i, l] of lamps.entries()) {
+    assert.equal(l.group.visible, l.type === "BEDSIDE");
+    assert.ok(v.lighting.lampTint.value[i].x > 0);
+  }
+  v.options = { roof: true };
+  updateLights(v, 1, 1, false);
+  assert.ok(lamps.every((l) => l.group.visible));
+  v.options.roof = false;
   v.switches.set(lamps[0].key, false);
   updateLights(v, 1, 0, false);
   assert.ok(!mesh.visible && lamps[1].level === 1);
+  assert.equal(v.lighting.lampTint.value[0].x, 0);
   assert.equal(v.lighting.lampTint.value[upstairs].x, 0);
   v.switches.set(lamps[1].key, true);
   updateLights(v, 0, 1, true);
+  assert.ok(lamps.every((l) => l.group.visible));
   assert.equal(v.lighting.windowGain.value, 0);
   assert.equal(lamps[1].level, 1);
   assert.equal(lamps[2].level, 0);
