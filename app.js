@@ -10,6 +10,8 @@ import { mountViewer } from "@plandl/viewer";
 import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
 import { PlanViewer3D as Basic } from "@plandl/3d/viewer";
 import { Comparison } from "./engine/comparison.js";
+import { buildScene, onDrawing } from "./engine/drawing-scene.js";
+import { startPlanner, tourPlan } from "./engine/tour-state.js";
 import { Studio } from "./engine/renderer.js";
 import { designs } from "./engine/styles.js";
 import { assemble, sheetLayout } from "./engine/assembly.js";
@@ -172,20 +174,50 @@ let style = Object.hasOwn(designs, query.get("style"))
 
 const switches = new Map();
 class Demo extends Studio {
-  constructor(host) {
+  constructor(host, preparing = false) {
     super(host);
-    viewer = this;
+    if (!preparing) viewer = this;
     this.gallery = !demo && !custom && !example;
     this.demoGarden = demo;
     this.switches = switches;
     this.setStyle(style);
   }
 }
-let comparison;
+let comparison, prepared;
 class Preview extends Comparison {
   constructor(host) {
-    super(host, original ? Basic : Demo);
+    super(host, original ? Basic : Demo, original ? undefined : prepared);
+    if (original) prepared?.view.dispose();
+    else viewer = this.active;
+    prepared = undefined;
+    onDrawing(undefined);
     comparison = this;
+  }
+}
+// Prepare only the selected home, after painting its usable floor plan.
+// Keep the detached WebGL canvas and its compiled shaders for first use.
+onDrawing((plan) => {
+  if (comparison || original || moving || demos?.current || document.hidden)
+    return;
+  try {
+    const scene = buildScene(plan);
+    if (prepared?.scene === scene) return;
+    const layer = prepared?.layer ?? document.createElement("div");
+    const view = prepared?.view ?? new Demo(layer, true);
+    prepared = { layer, view, scene };
+    view.show(scene, { roof: true });
+    tourPlan(view);
+  } catch (error) {
+    prepared?.view.dispose();
+    prepared = undefined;
+    console.warn("3D preparation failed. Will retry when opened.", error);
+  }
+});
+if (!original) {
+  try {
+    startPlanner();
+  } catch {
+    // A failed speculative start can be retried by the tour itself.
   }
 }
 const handle = mountViewer(root, {
@@ -396,6 +428,7 @@ async function switchView(look, fold = false, trigger) {
         sun: state.sun,
       });
       if (!viewer) throw Error("This browser could not start WebGL.");
+      if (fold) tourPlan(viewer);
       if (!state.walk) viewer.fly(shot(look), 0);
       viewer.wheelZooms = true;
       await afterPaint();
@@ -569,7 +602,8 @@ function wireAstra() {
         }),
       );
     } else {
-      if (query.get("demo")) demos.open(query.get("demo"));
+      if (query.get("demo") === "street") switchView("outside");
+      else if (query.get("demo")) demos.open(query.get("demo"));
       else if (query.get("view") === "outside") switchView("outside");
     }
   }

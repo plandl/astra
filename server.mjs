@@ -18,9 +18,62 @@ const bundle = await build({
     {
       name: "resolved-plan",
       setup(b) {
+        // The packaged panel has no playback-rate option. Give its own
+        // Play/Pause loop an optional clock, retaining native controls,
+        // slider events and sub-minute precision. Fail on an incompatible
+        // viewer update rather than silently playing the wrong sequence.
+        b.onLoad(
+          { filter: /\/@plandl\/viewer\/dist\/sun-panel\.js$/ },
+          async ({ path }) => {
+            let contents = await readFile(path, "utf8");
+            function extend(before, after) {
+              if (!contents.includes(before))
+                throw Error("Sun panel playback changed: " + before);
+              contents = contents.replace(before, after);
+            }
+            extend(
+              "const from = year ? 1 : span.start;",
+              `
+            const track = !year && element.astraDay?.(state().settings, paused);
+            const from = track ? track.elapsed : year ? 1 : span.start;`,
+            );
+            extend(
+              "const end = year ? 365 : span.end;",
+              "const end = track ? track.duration : year ? 365 : span.end;",
+            );
+            extend(
+              "if (!paused || at < from",
+              "if (track || !paused || at < from",
+            );
+            extend(
+              "Math.max(0, now - last) * rate",
+              "(track ? Math.min(200, Math.max(0, now - last)) / 1000 : Math.max(0, now - last) * rate)",
+            );
+            extend(
+              "minutes = at;",
+              `
+            if (track) {
+              const sample = track.sample(at);
+              minutes = sample.minutes;
+              if (day !== sample.dayOfYear) {
+                day = sample.dayOfYear;
+                findLight();
+              }
+            } else minutes = at;`,
+            );
+            extend(
+              " : dayTitle;",
+              ' : element.astraDay ? "Play from dawn to the next dawn" : dayTitle;',
+            );
+            return { contents, loader: "js" };
+          },
+        );
         // Extend only the viewer's 2D site integration, not the compiler.
         b.onResolve(
-          { filter: /^(?:@plandl\/svg|\.\/(?:storey-picker|walk-press|walk-choices)\.js)$/ },
+          {
+            filter:
+              /^(?:@plandl\/svg|\.\/(?:storey-picker|walk-press|walk-choices)\.js)$/,
+          },
           (args) =>
             /\/@plandl\/viewer\/dist\/(?:mount|stage)\.js$/.test(args.importer)
               ? { path: resolve("engine/plot-storeys.js") }
@@ -28,7 +81,7 @@ const bundle = await build({
         );
         b.onResolve({ filter: /^@plandl\/3d$/ }, (args) =>
           args.importer.endsWith("/@plandl/viewer/dist/stage.js")
-            ? { path: resolve("engine/scene.js") }
+            ? { path: resolve("engine/drawing-scene.js") }
             : undefined,
         );
       },

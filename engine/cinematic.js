@@ -32,9 +32,7 @@ export function flyoverBounds(model) {
   return max.x > min.x && max.y > min.y ? { min, max } : model.bounds;
 }
 
-// Start exactly where assembly left the camera. Sweep over the roof to the
-// opposite three-quarter view of the entrance, easing down to the facade.
-export function flyover(model, camera, target) {
+function houseFrame(model) {
   const { min, max } = flyoverBounds(model);
   const centre = new Vector3(
     (min.x + max.x) / 2000,
@@ -45,24 +43,7 @@ export function flyover(model, camera, target) {
     dy = (max.y - min.y) / 2000;
   const high = max.z / 1000 - centre.z,
     low = model.ground / 1000 - centre.z;
-  const offset = camera.position.clone().sub(target);
-  const initial = Math.atan2(offset.y, offset.x);
-  const entry = model.entrances[0]?.out;
-  const site = model.entrances.some((e) => e.id.startsWith("gate@"));
-  const front = entry ? Math.atan2(entry.y, entry.x) : -Math.PI / 2;
-  const turn = wrap(front - initial);
-  const sweep = turn + (Math.sign(turn) || 1) * 0.49;
-  const elevation = Math.asin(offset.z / offset.length());
-  const duration = Math.max(6.4, Math.abs(sweep) * 3.6);
-  const lens = camera.fov;
-  function pose(time, aspect = camera.aspect) {
-    const t = smooth(time / duration);
-    const crest = Math.sin(Math.PI * t);
-    const yaw = initial + sweep * t;
-    const pitch = mix(elevation, site ? 0.32 : 0.098, t) + 0.39 * crest;
-    const fov = mix(lens, 36, t) + 4 * crest;
-    const dolly = smooth(time / (duration * 0.58));
-    const aim = target.clone().lerp(centre, dolly);
+  function fit(yaw, pitch, fov, aspect) {
     const out = new Vector3(Math.cos(yaw), Math.sin(yaw), 0);
     const side = new Vector3(-out.y, out.x, 0);
     out.multiplyScalar(Math.cos(pitch)).z = Math.sin(pitch);
@@ -84,7 +65,53 @@ export function flyover(model, camera, target) {
             Math.max(0, depth + width) ** 24 +
             Math.max(0, depth + height) ** 24;
         }
-    const radius = mix(offset.length(), power ** (1 / 24), dolly);
+    return { out, radius: power ** (1 / 24) };
+  }
+  return { centre, fit };
+}
+
+// Frame the dwelling with a little room for the adjoining garden. Vary
+// height through the orbit so the roofline and approach stay in view.
+export function exteriorTrack(model) {
+  const { centre, fit } = houseFrame(model);
+  const entry = model.entrances[0]?.out;
+  const front = entry ? Math.atan2(entry.y, entry.x) : -Math.PI / 2;
+  return (angle, aspect, lift = 0) => {
+    const pitch = 0.38 + 0.105 * Math.sin(angle * 2) + lift;
+    const fov = 39;
+    const { out, radius } = fit(front + angle, pitch, fov, aspect);
+    return {
+      target: centre.clone(),
+      position: centre.clone().addScaledVector(out, radius * 1.06),
+      fov,
+    };
+  };
+}
+
+// Start exactly where assembly left the camera. Sweep over the roof to the
+// opposite three-quarter view of the entrance, easing down to the facade.
+export function flyover(model, camera, target) {
+  const { centre, fit } = houseFrame(model);
+  const offset = camera.position.clone().sub(target);
+  const initial = Math.atan2(offset.y, offset.x);
+  const entry = model.entrances[0]?.out;
+  const site = model.entrances.some((e) => e.id.startsWith("gate@"));
+  const front = entry ? Math.atan2(entry.y, entry.x) : -Math.PI / 2;
+  const turn = wrap(front - initial);
+  const sweep = turn + (Math.sign(turn) || 1) * 0.49;
+  const elevation = Math.asin(offset.z / offset.length());
+  const duration = Math.max(6.4, Math.abs(sweep) * 3.6);
+  const lens = camera.fov;
+  function pose(time, aspect = camera.aspect) {
+    const t = smooth(time / duration);
+    const crest = Math.sin(Math.PI * t);
+    const yaw = initial + sweep * t;
+    const pitch = mix(elevation, site ? 0.32 : 0.098, t) + 0.39 * crest;
+    const fov = mix(lens, 36, t) + 4 * crest;
+    const dolly = smooth(time / (duration * 0.58));
+    const aim = target.clone().lerp(centre, dolly);
+    const { out, radius: fitted } = fit(yaw, pitch, fov, aspect);
+    const radius = mix(offset.length(), fitted, dolly);
     return {
       position: aim.clone().addScaledVector(out, radius),
       target: aim,

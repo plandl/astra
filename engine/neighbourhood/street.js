@@ -184,37 +184,6 @@ export function surface({ road, left, right, gates, frame, half }) {
   return mesh;
 }
 
-// Camera presets use the same local axes as the actors. Convert back to the
-// viewer's millimetres here so the UI doesn't need to know about Three.js.
-export function streetCamera(street, view) {
-  const point = (x, y, z) => {
-    const v = new T.Vector3(x, y, z)
-      .applyMatrix4(street.frame)
-      .multiplyScalar(1000);
-    return { x: v.x, y: v.y, z: v.z };
-  };
-  if (view === "fence" && street.perch) {
-    const { x, z } = street.perch;
-    const side = x > 0 ? 1 : -1;
-    return {
-      position: point(x + side * 2.65, -1.52, z + 0.94),
-      target: point(x - side * 0.25, -0.17, z + 0.3),
-      fov: 48,
-    };
-  }
-  if (view === "pavement")
-    return {
-      position: point(5.5, street.road ? -2.68 : -2.95, 1.46),
-      target: point(0, -0.56, 1.07),
-      fov: 54,
-    };
-  return {
-    position: point(-6.2, -16.8, 5.45),
-    target: point(0, 0, 2.29),
-    fov: 56,
-  };
-}
-
 // A standalone house gets an illustrative street beyond its approach.
 // Keep it outside the compiler model and leave authored plot edges untouched.
 export function frontage(plan, model) {

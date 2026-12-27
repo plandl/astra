@@ -2,31 +2,34 @@
 // controls. Build the second renderer only when it is requested. Both receive
 // the same compiled scene, before Astra decorates its own copy.
 export class Comparison {
-  constructor(host, Renderer) {
+  constructor(host, Renderer, prepared) {
     this.host = host;
     this.renderers = new Map();
-    this.active = this.create(Renderer);
+    this.active = this.create(Renderer, prepared);
   }
 
-  create(Renderer) {
-    const layer = document.createElement("div");
+  create(Renderer, prepared) {
+    const layer = prepared?.layer ?? document.createElement("div");
     layer.className = "renderer-layer";
-    const view = new Renderer(layer);
+    const view = prepared?.view ?? new Renderer(layer);
     view.onRender = () => {
       if (view === this.active) this.onRender?.();
     };
     view.onWalkChange = (walking) => {
       if (view === this.active) this.onWalkChange?.(walking);
     };
-    this.renderers.set(Renderer, { layer, view });
+    this.renderers.set(Renderer, { layer, view, scene: prepared?.scene });
     this.host.append(layer);
+    if (prepared) view.fit();
     return view;
   }
 
   show(scene, options) {
     this.scene = scene;
+    const slot = this.renderers.get(this.active.constructor);
+    if (slot.scene === scene) return this.active.set(options);
     this.active.show(scene, options);
-    this.renderers.get(this.active.constructor).scene = scene;
+    slot.scene = scene;
   }
 
   async switchTo(Renderer, animate) {

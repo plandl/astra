@@ -217,7 +217,7 @@ export function departure(v) {
       for (const door of doors) door.leaf.visible = parked;
       if (!parked && v.beams) v.beams.visible = false;
       for (const gate of gates) {
-        if (this.onRoad) gate.target = pose.gate;
+        gate.target = this.onRoad ? pose.gate : 0;
         gate.openness = gate.target;
         v.poseDoor(gate);
       }

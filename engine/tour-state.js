@@ -1,3 +1,40 @@
+import { tourRooms } from "./compositions.js";
+
+// One local worker for this page. Its synchronous route solver replies in
+// submission order. Keep the result for as long as its exact model exists.
+const routes = new WeakMap();
+const pending = [];
+let worker;
+export function startPlanner() {
+  if (worker) return;
+  worker = new Worker("./route-worker.js");
+  worker.onmessage = ({ data }) => pending.shift().resolve(data);
+  worker.onerror = () => {
+    worker.terminate();
+    worker = undefined;
+    for (const job of pending.splice(0))
+      job.reject(Error("Unable to plan the walk."));
+  };
+}
+function planRoute(input) {
+  return new Promise((resolve, reject) => {
+    startPlanner();
+    worker.postMessage(input);
+    pending.push({ resolve, reject });
+  });
+}
+export function tourPlan({ model, plan }) {
+  if (!routes.has(model)) {
+    const route = planRoute({
+      model: { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
+      rooms: tourRooms(plan),
+    });
+    routes.set(model, route);
+    route.catch(() => routes.delete(model));
+  }
+  return routes.get(model);
+}
+
 // The gallery places the same house on a raised plot. Door IDs and the
 // compiler's world coordinates supply the transformation, including height.
 function entrance(model) {
@@ -28,18 +65,9 @@ export function moveItinerary(route, from, to) {
 
 // Only the exterior approach needs a new route. Keep the existing scene
 // running while planning it, without loading a second WebGL renderer.
-export function planApproach(source) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker("./route-worker.js");
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      if (data.legs.length) resolve(data);
-      else reject(Error("Could not find an entrance for this plot."));
-    };
-    worker.onerror = () => {
-      worker.terminate();
-      reject(Error("Unable to prepare the new approach."));
-    };
-    worker.postMessage({ source });
-  });
+export async function planApproach(source) {
+  const data = await planRoute({ source });
+  if (!data.legs.length)
+    throw Error("Could not find an entrance for this plot.");
+  return data;
 }

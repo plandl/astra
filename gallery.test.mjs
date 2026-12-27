@@ -23,16 +23,13 @@ import { designs } from "./engine/styles.js";
 import { inhabited, isDrape } from "./engine/inhabited/index.js";
 import { layerLayout, offsets } from "./engine/exploded.js";
 import { movingParts } from "./engine/origami.js";
-import {
-  frontage,
-  streets,
-  streetCamera,
-} from "./engine/neighbourhood/street.js";
+import { frontage, streets } from "./engine/neighbourhood/street.js";
 import { miniatureCamera } from "./engine/miniature.js";
 import { prepareLens } from "./engine/miniature-lens.js";
 import { cameraTrack, paperLayout } from "./engine/unfold.js";
-import { flyover, flyoverBounds } from "./engine/cinematic.js";
-import { seasonAt } from "@plandl/3d";
+import { flyover, flyoverBounds, exteriorTrack } from "./engine/cinematic.js";
+import { seasonAt, daylight } from "@plandl/3d";
+import { dayClock } from "./engine/day-clock.js";
 import { departureTime, roomLight } from "./engine/day.js";
 import { seasonFrame } from "./engine/seasons.js";
 import { weatherLight } from "./engine/weather.js";
@@ -71,6 +68,40 @@ function finite(...values) {
   for (const value of values)
     if (!Number.isFinite(value)) assert.fail("Invalid coordinate");
 }
+
+test("Day to night gives the car ten seconds and finishes at the following dawn", () => {
+  for (const dayOfYear of [80, 172, 365]) {
+    const settings = {
+      dayOfYear,
+      latitude: 51.5,
+      longitude: -0.1,
+      utcOffset: 0,
+    };
+    const today = daylight(settings);
+    const tomorrow = (dayOfYear % 365) + 1;
+    const next = daylight({ ...settings, dayOfYear: tomorrow });
+    const clock = dayClock(settings, true);
+    assert.ok(clock.sample(0).minutes < today.sunrise);
+    assert.ok(clock.leave > today.sunrise);
+    assert.ok(clock.duration > dayClock(settings, false).duration + 9);
+    let driving = 0,
+      previous = 0;
+    for (let t = 0; t < clock.duration; t += 0.05) {
+      const sample = clock.sample(t);
+      const minute =
+        sample.minutes + (sample.dayOfYear === tomorrow ? 1440 : 0);
+      assert.ok(
+        minute >= previous && minute - previous < (previous ? 10 : 1440),
+      );
+      if (minute >= clock.leave && minute < clock.leave + 17) driving += 0.05;
+      previous = minute;
+    }
+    assert.ok(Math.abs(driving - 10) < 0.1);
+    const end = clock.sample(clock.duration);
+    assert.equal(end.dayOfYear, tomorrow);
+    assert.ok(Math.abs(end.minutes - next.sunrise - 10) < 0.01);
+  }
+});
 
 test("aerial views resolve thin window bars and return to the Walk near plane", () => {
   const camera = new PerspectiveCamera(38, 1.6, 0.05, 500);
@@ -168,7 +199,7 @@ for (const h of catalog)
             }
           }
           assert.ok(driveAt(28, axle).x > 40);
-          assert.ok(departureTime(465) > 445 && departureTime(465) < 462);
+          assert.equal(departureTime(530, 520), 455);
           const outer = model.solids.find((s) => s.outdoors?.length);
           assert.ok(
             outer.footprint.some((a, i) => {
@@ -274,15 +305,30 @@ for (const h of catalog)
             pose.fov,
           );
         }
+        const track = exteriorTrack(model);
+        const box = flyoverBounds(model);
+        for (const aspect of [0.6, 1.7])
+          for (const a of [-1, 0, 1, 2, 3]) {
+            const pose = track(a, aspect);
+            const camera = new PerspectiveCamera(pose.fov, aspect, 0.05, 500);
+            camera.up.set(0, 0, 1);
+            camera.position.copy(pose.position);
+            camera.lookAt(pose.target);
+            camera.updateMatrixWorld();
+            for (const x of [box.min.x, box.max.x])
+              for (const y of [box.min.y, box.max.y])
+                for (const z of [box.min.z, box.max.z]) {
+                  const p = new Vector3(x, y, z)
+                    .multiplyScalar(0.001)
+                    .project(camera);
+                  assert.ok(
+                    Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1,
+                  );
+                }
+          }
         const [road] = streets(frontage(plan, model));
         assert.ok(road.road);
-        for (const type of ["pavement", "street"]) {
-          const shot = streetCamera(road, type);
-          finite(
-            ...Object.values(shot.position),
-            ...Object.values(shot.target),
-          );
-        }
+        finite(...road.frame.elements);
         const life = inhabited(plan, model);
         const lamps = layoutLights(plan, model, new Matrix4());
         if (h.id === "barn-loft") {

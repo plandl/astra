@@ -20,6 +20,11 @@ import {
   sheetToPlan,
 } from "./node_modules/@plandl/viewer/dist/drawing-point.js";
 import { catalog, houseSource } from "./houses.js";
+import {
+  sunPatches,
+  buildScene as drawingScene,
+} from "./engine/drawing-scene.js";
+import { groundShadows } from "./engine/plot-sun.js";
 
 function load(id, plot = true) {
   const site = JSON.parse(
@@ -28,6 +33,49 @@ function load(id, plot = true) {
   return resolveSource(houseSource(site, plot)).plan;
 }
 const options = { grid: true, keepGridSpace: true, labels: true };
+
+test("plot sun casts towards the opposite bearing and preserves the room study on each sheet", () => {
+  const plan = load("barn-loft");
+  const morning = sunPatches(plan, { azimuth: 90, altitude: 45 }, 0);
+  const evening = sunPatches(plan, { azimuth: 90, altitude: 45 }, 180);
+  const model = {
+    solids: [
+      {
+        kind: "wall",
+        bottom: 0,
+        top: 1000,
+        footprint: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 80 },
+          { x: 0, y: 80 },
+        ],
+      },
+    ],
+  };
+  assert.match(groundShadows(model, morning.plotSun), /-1000,/);
+  assert.match(groundShadows(model, evening.plotSun), /1010,/);
+  const both = renderSvg(plan, { ...options, sunlight: morning, grid: false });
+  assert.match(both, /url\(#level-0-plandl-yard\)/);
+  assert.match(both, /url\(#level-1-plandl-yard\)/);
+  assert.match(both, /class="plandl-sunlight"/);
+  assert.doesNotMatch(both, /NaN|Infinity/);
+  const night = sunPatches(plan, { azimuth: 30, altitude: -10 }, 0);
+  assert.equal(groundShadows(model, night.plotSun), "");
+  const single = load("fern-cottage");
+  const svg = renderSvg(single, {
+    grid: false,
+    sunlight: sunPatches(single, { azimuth: 0, altitude: -5 }),
+  });
+  assert.match(svg, /class="astra-plot-sun"/);
+  assert.doesNotMatch(renderSvg(single), /astra-plot-sun/);
+});
+
+test("equivalent drawings reuse the prepared scene and plot changes invalidate it", () => {
+  const first = drawingScene(load("barn-loft"));
+  assert.equal(drawingScene(load("barn-loft")), first);
+  assert.notEqual(drawingScene(load("barn-loft", false)), first);
+});
 
 test("Barn Loft's plot offers a real loft drawing, with or without the visible grid", () => {
   const plan = load("barn-loft");
@@ -117,9 +165,12 @@ test("a plot starts on ground and remembers an explicit All storeys or loft choi
   assert.equal(syncStoreyPicker(select, control, plan, false), undefined);
   select.value = "1";
   assert.equal(syncStoreyPicker(select, control, plan, false), "1");
-  // Removing and reapplying Plot changes the names, not the chosen level.
+  // Removing Plot restores both floors, including after selecting the loft.
   const standalone = load("barn-loft", false);
   select.options = picker(standalone).options;
+  assert.equal(syncStoreyPicker(select, control, standalone, false), undefined);
+  assert.equal(select.value, "");
+  select.value = "Upper";
   assert.equal(syncStoreyPicker(select, control, standalone, false), "Upper");
   select.options = picker(plan).options;
   assert.equal(syncStoreyPicker(select, control, plan, false), "1");

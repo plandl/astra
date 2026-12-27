@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Comparison } from "./engine/comparison.js";
+import { startPlanner, tourPlan } from "./engine/tour-state.js";
 
 // No WebGL needed to check the stage contract and lifetime of the canvases.
 class Renderer {
@@ -40,6 +41,53 @@ class Renderer {
 class Astra extends Renderer {}
 class Basic extends Renderer {}
 
+test("3D Build adopts a prepared scene, canvas and in-flight route once", async (t) => {
+  const scene = { solids: [] },
+    layer = { remove() {} },
+    view = new Astra();
+  view.show(scene, { roof: true });
+  const stage = new Comparison(
+    {
+      append(element) {
+        assert.equal(element, layer);
+      },
+    },
+    Astra,
+    { view, scene, layer },
+  );
+  stage.show(scene, { roof: false });
+  assert.equal(stage.active, view);
+  assert.equal(view.builds, 1);
+  assert.equal(view.options.roof, false);
+  const originalWorker = globalThis.Worker;
+  let workers = 0,
+    jobs = 0;
+  globalThis.Worker = class {
+    constructor() {
+      workers++;
+    }
+    postMessage() {
+      jobs++;
+      queueMicrotask(() => this.onmessage({ data: { legs: [] } }));
+    }
+  };
+  t.after(() => {
+    if (originalWorker) globalThis.Worker = originalWorker;
+    else delete globalThis.Worker;
+  });
+  startPlanner();
+  const preview = { model: scene, plan: { rooms: [] } };
+  const prepared = tourPlan(preview);
+  assert.equal(tourPlan(preview), prepared);
+  await prepared;
+  assert.equal(tourPlan(preview), prepared);
+  assert.equal(jobs, 1);
+  await tourPlan({ ...preview, model: { ...scene } });
+  assert.equal(jobs, 2);
+  assert.equal(workers, 1);
+  stage.dispose();
+});
+
 test("Basic and Astra share the pose, settings and scene, and reuse each renderer", async (t) => {
   const layers = new Set();
   const host = { append: (layer) => layers.add(layer) };
@@ -70,6 +118,10 @@ test("Basic and Astra share the pose, settings and scene, and reuse each rendere
   stage.setWalking("solid");
   stage.setShading("on");
   stage.wheelZooms = true;
+  stage.show(scene, options);
+  stage.show(scene, { ...options, roof: false });
+  assert.equal(astra.builds, 1);
+  assert.equal(astra.options.roof, false);
   stage.show(scene, options);
   stage.setModelView(pose);
   assert.equal(layers.size, 1);

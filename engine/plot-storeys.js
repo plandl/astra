@@ -11,6 +11,8 @@ import {
   walkStoreys as nativeWalkStoreys,
 } from "../node_modules/@plandl/viewer/dist/walk-choices.js";
 import { atStorey, groundIndex } from "./plot-levels.js";
+import { drawn } from "./drawing-scene.js";
+import { lightPlot } from "./plot-sun.js";
 export { groundIndex, onlyHouse, walkHouses };
 
 export function storeyChoices(plan) {
@@ -67,7 +69,8 @@ export function walkPlan(plan) {
 
 // Open plotted drawings at full size on the ground floor. Only set this
 // default on first load, so All storeys stays selected on later redraws.
-// Keep an explicit upstairs selection when Plot is toggled in either direction.
+// Removing Plot restores the complete house sheet. Adding it can preserve
+// an explicit upstairs selection in the standalone drawing.
 const previous = new WeakMap();
 export function syncStoreyPicker(select, control, plan, threeD) {
   const plotted = !!plan.plans?.length;
@@ -78,6 +81,10 @@ export function syncStoreyPicker(select, control, plan, threeD) {
   const choices = storeyChoices(plan);
   previous.set(select, { plotted, ground, choices });
   if (threeD || control.hidden) return value;
+  if (before?.plotted && !plotted) {
+    select.value = "";
+    return undefined;
+  }
   if (before && before.plotted !== plotted && old) {
     const from = before.choices.findIndex((choice) => choice.value === old);
     const target = choices[from - before.ground + ground];
@@ -115,13 +122,21 @@ function labelText(label) {
 }
 
 export function renderSvg(plan, options = {}) {
+  drawn(plan);
   const levels = plan.plans?.length ? storeyChoices(plan) : [];
-  if (!levels.length) return draw(plan, options);
+  const sun = options.sunlight?.plotSun;
+  if (!levels.length)
+    return lightPlot(draw(plan, options), plan, sun, groundIndex(plan));
   const selected = levels.find((choice) => choice.value === options.storey);
   const sheets = (selected ? [selected] : levels).map(({ value, label }) => {
     // Keep the grid reference available to the native pointer mapper even
     // when the reader hides the grid and selects a single site level.
-    const svg = draw(atLevel(plan, Number(value)), { ...options, grid: true });
+    const svg = lightPlot(
+      draw(atLevel(plan, Number(value)), { ...options, grid: true }),
+      plan,
+      sun,
+      Number(value),
+    );
     const [, width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
     // Reuse the plot drawing at 1:1 in millimetres. A single white paper
     // background and title belong to the outer SVG, not to each panel.

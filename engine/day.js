@@ -1,5 +1,7 @@
 import { departure } from "./departure.js";
 import { sunDemo } from "./sun-demo.js";
+import { dayClock } from "./day-clock.js";
+import { exteriorTrack } from "./cinematic.js";
 import { ease } from "./assembly.js";
 
 const hours = {
@@ -43,12 +45,12 @@ export function roomLight(lamp, minutes) {
       );
   return 0;
 }
-// The native clock covers 90 minutes per second. Stretch just the car
-// sequence across the morning so the manoeuvre remains visible. Lights,
-// shadows and the dashboard all follow the actual solar time.
-export function departureTime(minutes) {
-  if (minutes < 345 || minutes >= 600) return minutes;
-  return 445 + (minutes - 345) / 15;
+// The car animation uses 07:25–07:42. Slide this window past a late
+// sunrise, leaving the clock and the evening parking time unchanged.
+export function departureTime(minutes, leave = 445) {
+  if (minutes < leave) return Math.min(minutes, 444);
+  if (minutes >= leave + 17) return minutes;
+  return 445 + (minutes - leave);
 }
 
 function morningDrive(viewer) {
@@ -59,14 +61,15 @@ function morningDrive(viewer) {
     target: viewer.controls.target.clone(),
   };
   return {
+    leave: 445,
     get onRoad() {
       return drive.onRoad;
     },
     show(minutes) {
       const wasDriving = !!drive.onRoad;
-      drive.show(departureTime(minutes));
+      drive.show(departureTime(minutes, this.leave));
       if (drive.onRoad !== wasDriving)
-        viewer.fly(drive.onRoad ? drive.camera : home, 0);
+        viewer.fly(drive.onRoad ? drive.camera : home, 850);
     },
     dispose() {
       if (drive.onRoad) viewer.fly(home, 0);
@@ -76,6 +79,10 @@ function morningDrive(viewer) {
 }
 
 export function startDay(viewer, handle, finish) {
+  let clock;
+  // Keep the windows large enough to read the household light sequence.
+  viewer.fly(exteriorTrack(viewer.model)(0.45, viewer.camera.aspect, -0.06), 0);
+  if (viewer.gallery) viewer.departure = morningDrive(viewer);
   return sunDemo(
     viewer,
     handle,
@@ -83,11 +90,15 @@ export function startDay(viewer, handle, finish) {
     "time",
     ({ minutes }) => {
       viewer.dayMinutes = minutes;
-      if (viewer.gallery) viewer.departure ??= morningDrive(viewer);
     },
     () => {
       viewer.departure?.dispose();
       viewer.dayMinutes = undefined;
+    },
+    (settings, paused) => {
+      if (!paused || !clock) clock = dayClock(settings, !!viewer.departure);
+      if (viewer.departure) viewer.departure.leave = clock.leave;
+      return clock;
     },
   );
 }

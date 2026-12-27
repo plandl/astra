@@ -49,15 +49,7 @@ function frontage(street, posts) {
     const a = i ? route.at(-1) : route[0];
     const options = route.filter((p) => Math.abs(p.x - a.x) <= 8 && p !== a);
     const b = i ? options[0] : options.at(-1);
-    if (b) {
-      const fly = bird(rig, a, b, i);
-      if (!street.perch) {
-        street.perch = a;
-        actors.push((time) => {
-          street.perch = fly(time);
-        });
-      } else actors.push(fly);
-    }
+    if (b) actors.push(bird(rig, a, b, i));
   }
   const pose = rig.finish();
   const bounds = new T.Box3(
@@ -112,7 +104,6 @@ export function neighbourhood(plot, model, fires) {
   for (const { mesh } of plumes) group.add(mesh);
   const matrix = new T.Matrix4(),
     frustum = new T.Frustum();
-  group.street = roads.find((r) => r.road) ?? roads[0];
   let last;
   group.elapsed = 0;
   group.update = (camera, now, { outside, playing, dusk, sun }) => {

@@ -7,7 +7,7 @@ const key = tours ? "astra-plot-tours" : "astra-gallery-check";
 const modes = [
   "tour",
   "home",
-  "street",
+  "outside",
   "seasons",
   "weather",
   "day",
@@ -85,7 +85,10 @@ export async function check({
       display();
       let opening;
       try {
-        opening = demos.open(mode);
+        opening =
+          mode === "outside"
+            ? handle.apply({ mode: "3d", look: "outside", storey: "" })
+            : demos.open(mode);
         if (mode === "unfold") {
           await until(
             () => !$("#assembly").hidden || $("#message").textContent,
@@ -120,7 +123,7 @@ export async function check({
             slider.dispatchEvent(new Event("input"));
           }
           if (!year && onPlot) {
-            seek(465);
+            seek((v.departure?.leave ?? 445) + 8);
             await afterPaint();
             if (!v.departure?.onRoad) fail("missing departure");
           }
@@ -144,7 +147,12 @@ export async function check({
           if (v.closed || gl.isContextLost() || gl.getError() !== gl.NO_ERROR)
             fail("WebGL error");
           if (!v.renderer.info.render.calls) fail("empty frame");
-          if (demos.current !== mode || $("#message").textContent)
+          if (mode === "outside" && !v.neighbourhood?.visible)
+            fail("missing street life");
+          if (
+            (mode !== "outside" && demos.current !== mode) ||
+            $("#message").textContent
+          )
             fail($("#message").textContent || "demo closed");
           count++;
           display();

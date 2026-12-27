@@ -2,7 +2,7 @@ import { planApproach } from "./engine/tour-state.js";
 import { startTour } from "./engine/tour.js";
 import { startSeasons } from "./engine/seasons.js";
 import { startDay } from "./engine/day.js";
-import { streetCamera } from "./engine/neighbourhood/street.js";
+import { exteriorDemo } from "./engine/exterior-demo.js";
 import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
 
@@ -15,7 +15,6 @@ const actions = {
   seasons: ["Four seasons", "From blossom to first snow"],
   day: ["Day to night", "Follow the sun and room lights"],
   weather: ["Weather", "Mist, rain and thunderstorms"],
-  street: ["On the street", "Watch the neighbourhood"],
   home: ["At home", "Discover the little details"],
 };
 const closeupNames = ["Sleeping cat", "Coffee", "Television", "Curtain"];
@@ -132,7 +131,7 @@ export function showcase({
     weather.value = v.weather.mode = selectedWeather;
     v.stopSpin();
     if (!v.assembly) v.set(v.options);
-    if (reset && ["street", "home", "miniature"].includes(mode))
+    if (reset && ["home", "miniature", "weather", "seasons"].includes(mode))
       v.fly(shot("outside"), 0);
   }
   function showChoices(title, choices, initial) {
@@ -297,33 +296,19 @@ export function showcase({
           );
         }
         if (mode === "weather") {
+          const camera = exteriorDemo(v);
+          stop = camera.stop;
           showChoices(
             "Weather",
             [...weather.options].map(({ value: name, text }) => [
               text,
               () => {
                 weather.value = v.weather.mode = name;
+                camera.weather(name);
                 refresh();
               },
             ]),
             2,
-          );
-        }
-        if (mode === "street") {
-          const street = v.neighbourhood?.street;
-          if (!street) throw Error("This plan has no public frontage.");
-          const places = [
-            ["Street", "street"],
-            ["Pavement", "pavement"],
-          ];
-          if (street.perch) places.push(["Birds", "fence"]);
-          showChoices(
-            "Neighbourhood",
-            places.map(([label, place]) => [
-              label,
-              () => v.setModelView({ camera: streetCamera(street, place) }),
-            ]),
-            0,
           );
         }
         if (mode === "home") {
@@ -372,7 +357,8 @@ export function showcase({
   for (const b of document.querySelectorAll("#player .close"))
     b.onclick = () => close();
   function takeControl(e) {
-    if (e.target.closest?.("#paste-plan")) return;
+    // Pointer drags, arrow keys and Escape belong to the north control.
+    if (e.target.closest?.("#paste-plan,.plandl-north")) return;
     if (!menu.contains(e.target) && e.type === "pointerdown") menu.open = false;
     if (e.type === "keydown" && e.key === "Escape") {
       if (menu.open) menu.open = false;

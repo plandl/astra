@@ -44,14 +44,13 @@ The [Demos menu](showcase.js) opens one presentation at a time. Use the close bu
 - **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
 - **Exploded view** separates the foundation, walls, furnishings and roof. Select a layer to inspect it. **Back** reassembles the house and returns to the previous view.
 - **Scale model** puts the house on a tabletop with selective focus and optional orbit.
-- **Four seasons** plays the calendar in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
-- **Day to night** plays the clock in **Time & Weather**. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo. The gallery plots with the original driveway orientation include a morning departure through the double gates.
-- **Weather** switches between clear skies, mist, rain and a storm.
+- **Four seasons** circles the house as the calendar advances in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
+- **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
+- **Weather** orbits the house through clear skies, mist, rain or a storm. Drag to take over the camera.
   Pick a snowy winter date and **Storm** for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes.
-- **On the street** gives a closer view of the neighbourhood activity visible during ordinary exterior exploration.
 - **At home** frames the details available in each house, such as a sleeping cat, coffee or a television.
 
-Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&demo=street) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
+Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
 
 ## Explore the house
 
@@ -65,6 +64,8 @@ In the house selector, choose **Open plan file…** or **Paste PlanDL code…**.
 
 **Basic** and **Astra** share the same plan, camera or walking position, doors, floor, options and sun settings. Switching renderers ends the current demo. The first comparison builds the second view. Later switches reuse both renderers and crossfade in place unless you prefer reduced motion. Astra remembers the selected finish and light switches. In **2D**, plots open on the ground floor. The storey menu shows each available basement and upper floor, plus **All storeys** for side-by-side drawings. **Walk** arms placement on the selected floor. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate to open or close it.
 
+Astra loads the route planner at startup and prepares the selected 3D scene and walk after drawing the floor plan. A changed plan replaces the prepared scene. Traffic, pedestrians and birds appear in ordinary exterior views with suitable roads, paths and perches. Removing **Plot** in 2D shows all storeys together.
+
 The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. For a niche without standing space, the camera looks in from a nearby position. Any rooms with no usable viewpoint are reported at the end. With reduced motion enabled, advance through the stops manually.
 
 Astra assembles each plan from its drawing when motion is enabled. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
@@ -73,7 +74,7 @@ Astra assembles each plan from its drawing when motion is enabled. See the [styl
 
 Open **Time & Weather** in Astra 3D to set the date, time and location, or choose **Clear**, **Fog**, **Rain** or **Storm**. Move the clock past sunset to see the house at night. Choosing weather in a cutaway takes you outside. In 2D and Basic the daylight controls are called **Sun study**.
 
-When the plot specifies `north`, the compass shows the bearing and **Fixed by plot**. Turn off **Plot** in a gallery house to try another orientation. For plans without a fixed bearing, drag the compass or focus it and use the arrow keys.
+In 2D, **Sun study** shows light through windows and approximate outdoor shadows from the declared buildings, trees and fences on a level plot. When the plot specifies `north`, the compass shows the bearing and **Fixed by plot**. Turn off **Plot** in a gallery house to try another orientation. For plans without a fixed bearing, drag the compass or use its arrow keys while a tour runs.
 
 Click a pendant, ceiling light or bedside lamp while walking. The 3D cutaway hides overhead fixtures and keeps their illumination. Bedside lamps remain visible and clickable. Manual switches persist through style and plot changes until the page reloads.
 

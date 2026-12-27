@@ -1,11 +1,9 @@
 import { entranceShot, flyover, stroll } from "./cinematic.js";
-import { tourRooms } from "./compositions.js";
-import { moveItinerary } from "./tour-state.js";
+import { moveItinerary, tourPlan } from "./tour-state.js";
 export { stroll };
 
 export function startTour(viewer, ui, finish, resume) {
   const { model, controls, camera } = viewer;
-  let worker;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const label = ui.querySelector("output"),
     scene = ui.querySelector("small"),
@@ -38,7 +36,6 @@ export function startTour(viewer, ui, finish, resume) {
     if (walk && viewer.walking === walk && !viewer.closed)
       viewer.aimDoors(true, false);
     cancelAnimationFrame(frame);
-    worker?.terminate();
     reduced.removeEventListener("change", motion);
     if (!viewer.isWalking && !viewer.closed) {
       controls.enabled = true;
@@ -176,7 +173,6 @@ export function startTour(viewer, ui, finish, resume) {
   };
   ui.querySelector(".stop").onclick = () => stop();
   function ready(data) {
-    worker?.terminate();
     if (closed || !valid()) return stop();
     route = data;
     if (!route.legs.length)
@@ -230,15 +226,7 @@ export function startTour(viewer, ui, finish, resume) {
     !resume.opening &&
     (resume.approach ?? moveItinerary(resume.route, resume.model, model));
   if (restored) ready(restored);
-  else {
-    worker = new Worker("./route-worker.js");
-    worker.onmessage = ({ data }) => ready(data);
-    worker.onerror = () => stop("Unable to plan the walk.");
-    worker.postMessage({
-      model: { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
-      rooms: tourRooms(viewer.plan),
-    });
-  }
+  else tourPlan(viewer).then(ready, () => stop("Unable to plan the walk."));
   frame = requestAnimationFrame(tick);
   return stop;
 }

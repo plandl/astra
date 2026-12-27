@@ -1,7 +1,7 @@
 // Let the native Sun strip own playback, seeking, the place and north.
 // Use the stage's Sun state, since the time slider rounds to five minutes
 // but playback advances the Sun continuously.
-export function sunDemo(viewer, handle, finish, axis, update, cleanup) {
+export function sunDemo(viewer, handle, finish, axis, update, cleanup, clock) {
   const find = (name) => handle.element.querySelector(".plandl-sun-" + name);
   const panel = find("panel"),
     toggle = find("toggle"),
@@ -19,6 +19,7 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup) {
   function stop() {
     if (signal.aborted) return;
     events.abort();
+    delete panel.astraDay;
     pause();
     viewer.sunDemo = undefined;
     cleanup();
@@ -33,6 +34,7 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup) {
     viewer.set(viewer.options);
   }
   if (wasClosed) toggle.click();
+  if (clock) panel.astraDay = clock;
   // Picking the other axis first clears a previously paused run, so replay
   // starts at the beginning even when this axis was already selected.
   find((axis === "time" ? "date" : "time") + "-pick").click();
