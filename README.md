@@ -1,8 +1,8 @@
 # PlanDL Astra
 
-[![PlanDL Astra preview](preview.jpg)](https://plandl.org/astra/?demo=build)
+[![Barn Loft’s Art Deco dining room at dusk in PlanDL Astra](art-deco-dining.jpg)](https://plandl.org/astra/?demo=build&style=Art+Deco)
 
-[Watch a house take shape and start the guided tour](https://plandl.org/astra/?demo=build) · [Open the floor plan](https://plandl.org/astra/)
+[Watch a house take shape and start the guided tour](https://plandl.org/astra/?demo=build&style=Art+Deco) · [Open the floor plan](https://plandl.org/astra/)
 
 Explore ten PlanDL houses, from a 56 m² cottage to a 243 m² home with three wings. Start with the floor plan, watch the house take shape and walk through it in Modern, Art Deco or Country style.
 
