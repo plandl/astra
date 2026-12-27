@@ -30,6 +30,8 @@ import { SkinLibrary } from "./skins.js";
 import { LOOKS, PLANT_ROLES, NO_SHADOW } from "./catalog.js";
 import { meshFor, batches } from "./geometry.js";
 import { film } from "./film.js";
+import { siteFrame } from "./site.js";
+import { ornaments } from "./ornaments.js";
 import { reveals } from "./details.js";
 import { landscape } from "../landscape.js";
 
@@ -126,7 +128,31 @@ export class Studio extends Interaction {
   meshOf(key, sink) {
     return meshFor(this.materials, key, sink);
   }
+  styleName = "Modern";
+  setStyle(name) {
+    this.styleName = name;
+    this.library.style(name);
+    if (this.detail) {
+      this.clearOrnaments();
+      this.ornaments = ornaments(this.site.local, name);
+      this.ornaments.applyMatrix4(this.site.matrix);
+      this.scene.add(this.ornaments);
+      this.ornaments.visible = this.detail.visible;
+    }
+    this.render();
+  }
+  clearOrnaments() {
+    if (!this.ornaments) return;
+    this.ornaments.removeFromParent();
+    for (const mesh of this.ornaments.children) {
+      mesh.dispose();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    this.ornaments = null;
+  }
   clearModel() {
+    this.clearOrnaments();
     for (const { mesh } of this.buckets) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
@@ -171,7 +197,14 @@ export class Studio extends Interaction {
             new T.Color(LOOKS[material].colour),
           )
         : null;
-      this.buckets.push({ mesh, plant, material, storey, ceiling });
+      this.buckets.push({
+        mesh,
+        phase: batch.phase,
+        plant,
+        material,
+        storey,
+        ceiling,
+      });
       this.scene.add(mesh);
     }
     this.buildDoors(model);
@@ -185,9 +218,14 @@ export class Studio extends Interaction {
     this.cutKey = null;
     this.season = null;
     if (this.demoGarden) {
+      this.site = siteFrame(model);
       this.garden = landscape(this);
-      this.detail = reveals(model, this.materials.get("frame"));
+      this.garden.applyMatrix4(this.site.matrix);
+      this.porch.position.set(4.8, -0.37, 2.45).applyMatrix4(this.site.matrix);
+      this.detail = reveals(this.site.local, this.materials.get("frame"));
+      this.detail.applyMatrix4(this.site.matrix);
       this.scene.add(this.detail);
+      this.setStyle(this.styleName);
     }
     if (this.walking) {
       const world = this.walkWorld(model),
@@ -243,6 +281,7 @@ export class Studio extends Interaction {
     if (this.garden) {
       const whole = roof && cut >= model.storeys.length - 1;
       this.detail.visible = whole;
+      this.ornaments.visible = whole;
       this.garden.visible = whole;
       // Context planting must not change the plan's daylight study.
       this.detail.castShadow = !options.sun;
@@ -346,9 +385,10 @@ export class Studio extends Interaction {
     if (this.frame || this.closed) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
+      this.assembly?.();
       this.sky.follow(this.camera.position);
       this.aimMirrors();
-      if (this.shaded) {
+      if (this.shaded && !this.assembly) {
         this.composer ??= film(this.renderer, this.scene, this.camera);
         this.composer.glow.enabled = this.dusk > 0.02;
         this.composer.render();

@@ -15,10 +15,18 @@ export function batches(model) {
   for (const [index, s] of model.solids.entries()) {
     if (s.open && s.parts && s.grip) continue;
     function layer(material) {
-      const key = [s.storey, !!s.ceiling, material].join("/");
+      const phase = s.ceiling
+        ? "roof"
+        : ["furniture", "curtain", "mat"].includes(s.kind)
+          ? "furnish"
+          : s.kind === "slab"
+            ? "base"
+            : "shell";
+      const key = [s.storey, phase, material].join("/");
       if (!groups.has(key))
         groups.set(key, {
           material,
+          phase,
           storey: s.storey,
           ceiling: !!s.ceiling,
           positions: [],

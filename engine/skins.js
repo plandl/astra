@@ -1,3 +1,4 @@
+import { designs, finishes } from "./styles.js";
 import * as T from "three";
 import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
 import { addSnow } from "../node_modules/@plandl/3d/dist/season-look.js";
@@ -71,6 +72,7 @@ function boards(metal) {
 // The renderer owns the default maps. The caller owns generated maps, which
 // can be shared by snapshots, plans and multiple materials in a surface.
 export class SkinLibrary {
+  styles = new Map();
   materials = new Map();
   defaults = new Map();
   constructor(season) {
@@ -110,7 +112,19 @@ export class SkinLibrary {
         metalness: mat.metalness,
       });
     }
-    this.apply({});
+    this.style("Modern");
+  }
+  style(name) {
+    const design = designs[name];
+    if (!this.styles.has(name)) this.styles.set(name, finishes(name));
+    this.apply(this.styles.get(name));
+    for (const [key, color] of Object.entries(design.colors))
+      this.materials.get(key).color.set(color);
+    for (const key of ["metal", "dark", "floor"]) {
+      const mat = this.materials.get(key);
+      if (!design.colors[key]) mat.color.copy(this.defaults.get(key).color);
+    }
+    if (name === "Country") this.materials.get("floor").color.set("#b78961");
   }
   apply(snapshot) {
     for (const [name, keys] of Object.entries(surfaces)) {
@@ -130,6 +144,8 @@ export class SkinLibrary {
     }
   }
   dispose() {
+    for (const pack of this.styles.values())
+      for (const item of Object.values(pack)) item.map.dispose();
     for (const { map } of this.defaults.values()) map?.dispose();
     for (const mat of this.materials.values()) mat.dispose();
   }

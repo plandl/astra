@@ -100,3 +100,53 @@ test("scene batches preserve finite coordinates, UVs and the storey cut", () => 
   ])
     assert.equal(typeof Studio.prototype[fn], "function");
 });
+
+import { orientPlan } from "@plandl/core";
+import { Vector3 } from "three";
+import { siteFrame } from "./engine/site.js";
+import { designs } from "./engine/styles.js";
+import { ornaments } from "./engine/ornaments.js";
+import { phaseAt } from "./engine/assembly.js";
+
+test("construction phases are monotonic and finish at the original coordinates", () => {
+  for (const phase of ["base", "shell", "furnish", "roof"])
+    for (const level of [0, 1]) {
+      assert.equal(phaseAt(0, phase, level), 0);
+      assert.equal(phaseAt(1, phase, level), 1);
+      for (let i = 1; i <= 100; i++)
+        assert.ok(
+          phaseAt(i / 100, phase, level) >=
+            phaseAt((i - 1) / 100, phase, level),
+        );
+    }
+  assert.equal(phaseAt(0.4, "roof", 1), 0);
+  assert.equal(phaseAt(0.5, "shell", 1), 1);
+});
+test("rotations and reflections keep the porch aligned and window trim local", () => {
+  const raw = readFileSync("house.json", "utf8");
+  for (const mirror of [false, true])
+    for (let i = 0; i < 4; i++) {
+      const model = buildScene(resolveSource(orientPlan(raw, i, mirror)).plan);
+      const { local, matrix } = siteFrame(model),
+        door = model.entrances[0];
+      assert.ok(
+        new Vector3(4.8, 1.5, 0)
+          .applyMatrix4(matrix)
+          .distanceTo(new Vector3(door.x / 1000, door.y / 1000, 0)) < 0.001,
+      );
+      const points = local.solids.flatMap((s) => s.footprint);
+      assert.equal(Math.min(...points.map((p) => p.x)), -162);
+      assert.equal(Math.max(...points.map((p) => p.x)), 9462);
+    }
+});
+test("each style supplies a different set of architectural details", () => {
+  const model = buildScene(
+    resolveSource(readFileSync("house.json", "utf8")).plan,
+  );
+  const counts = Object.keys(designs).map((name) => {
+    const trim = ornaments(model, name);
+    return trim.children.reduce((sum, mesh) => sum + mesh.count, 0);
+  });
+  assert.equal(new Set(counts).size, 3);
+  assert.ok(counts.every((n) => n > 0));
+});

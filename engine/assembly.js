@@ -1,0 +1,190 @@
+import { Group, Vector3 } from "three";
+
+export function ease(value, start = 0, end = 1) {
+  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+  return t * t * (3 - 2 * t);
+}
+
+// The SVG drawing uses millimetres, with the storey header above its grid.
+// Measure its on-screen transform before the viewer hides the drawing.
+export function sheetLayout(root) {
+  const svg = root.querySelector(".plandl-drawing svg");
+  const rect = root.getBoundingClientRect();
+  const levels = [...svg.querySelectorAll(".plandl-storey")];
+  const positions = new Map();
+  let scale;
+  for (const level of levels) {
+    const transform = level.getScreenCTM();
+    const margin = 500;
+    const span =
+      levels.length > 1
+        ? levels[1].transform.baseVal[0].matrix.e / 1.12
+        : svg.viewBox.baseVal.width - margin * 2;
+    const header = level.querySelector("text").getAttribute("font-size") * 2.2;
+    const center = new DOMPoint(
+      margin + span / 2,
+      (svg.viewBox.baseVal.height + header) / 2,
+    ).matrixTransform(transform);
+    scale = 1000 * Math.hypot(transform.a, transform.b);
+    positions.set(level.dataset.storey, {
+      x: (center.x - rect.x - rect.width / 2) / scale,
+      y: (rect.height / 2 + rect.y - center.y) / scale,
+    });
+  }
+  return { positions, span: rect.height / scale };
+}
+
+export function phaseAt(t, phase, storey) {
+  const lag = storey * 0.035;
+  switch (phase) {
+    case "base":
+      return ease(t, 0.04, 0.26);
+    case "furnish":
+      return ease(t, 0.24 + lag, 0.48 + lag);
+    case "roof":
+      return ease(t, 0.72, 0.94);
+    default:
+      return ease(t, 0.1 + lag, 0.39 + lag);
+  }
+}
+
+// A temporary parent changes world space without touching local door hinges,
+// mesh buffers or texture coordinates. Unparenting restores exact transforms.
+export function assemble(v, layout, overlay, backwards) {
+  v.cancelFlight();
+  v.stopSpin();
+  v.controls.enabled = false;
+  const camera = v.camera,
+    end = v.controls.target.clone(),
+    offset = camera.position.clone().sub(end);
+  const bounds = v.model.bounds;
+  const center = new Vector3(
+    (bounds.max.x + bounds.min.x) / 2000,
+    (bounds.max.y + bounds.min.y) / 2000,
+    0,
+  );
+  const distance = layout.span / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  const endTilt = Math.acos(
+    Math.max(-1, Math.min(1, offset.z / offset.length())),
+  );
+  const yaw = Math.atan2(offset.x, -offset.y);
+  const groups = new Map(),
+    hidden = [];
+  function group(i, phase, node) {
+    if (!node) return;
+    const key = i + ":" + phase;
+    if (!groups.has(key)) {
+      const parent = new Group();
+      v.scene.add(parent);
+      groups.set(key, { parent, i, phase });
+    }
+    groups.get(key).parent.add(node);
+  }
+  for (const b of v.buckets) group(b.storey, b.phase, b.mesh);
+  for (const door of v.doors) {
+    group(door.solid.storey, "shell", door.leaf);
+    group(door.solid.storey, "shell", door.raised);
+  }
+  for (const object of [
+    v.detail,
+    v.ornaments,
+    v.garden,
+    v.festive.group,
+    v.glow,
+    v.beams,
+    ...v.reflections.map((m) => m.mesh),
+  ]) {
+    if (object) hidden.push([object, object.visible]);
+  }
+  // Grow each piece of joinery around its own centre, keeping the jambs
+  // aligned to the windows while the architectural accents appear.
+  const joinery = [v.detail, ...(v.ornaments?.children ?? [])]
+    .filter(Boolean)
+    .map((mesh) => ({ mesh, rest: mesh.instanceMatrix.array.slice() }));
+  function grow(f) {
+    for (const { mesh, rest } of joinery) {
+      const a = mesh.instanceMatrix.array;
+      for (let i = 0; i < a.length; i += 16)
+        for (let j = 0; j < 12; j++) a[i + j] = rest[i + j] * f;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  return new Promise((resolve) => {
+    let start,
+      progress = 0;
+    const before = v.afterFrame;
+    function finish() {
+      v.assembly = null;
+      v.afterFrame = before;
+      for (const { parent } of groups.values()) {
+        for (const child of [...parent.children]) v.scene.add(child);
+        parent.removeFromParent();
+      }
+      grow(1);
+      for (const [object, visible] of hidden) object.visible = visible;
+      if (v.garden) v.garden.scale.z = 1;
+      camera.position.copy(end).add(offset);
+      camera.lookAt(end);
+      v.controls.enabled = true;
+      v.controls.update();
+      v.render();
+      resolve();
+    }
+    v.assembly = () => {
+      const now = performance.now();
+      if (start !== undefined) progress = Math.min(1, (now - start) / 2600);
+      const t = backwards ? 1 - progress : progress;
+      overlay.style.opacity = 1 - ease(t, 0.055, 0.225);
+      const join = ease(t, 0.45, 0.7);
+      for (const { parent, i, phase } of groups.values()) {
+        const storey = v.model.storeys[i],
+          p = layout.positions.get(storey.name);
+        const h = storey.elevation / 1000;
+        const f = phaseAt(t, phase, i);
+        parent.visible = f > 0 && (!!p || join > 0.01);
+        const lift = i * ease(t, 0.28, 0.47) * (1 - ease(t, 0.63, 0.81)) * 4.15;
+        const height = Math.max(0.001, f * (p ? 1 : join));
+        const pivot = phase === "roof" ? h + storey.height / 1000 : h;
+        parent.scale.z = height;
+        parent.position.set(
+          (p?.x ?? 0) * (1 - join),
+          (p?.y ?? 0) * (1 - join),
+          pivot * (1 - height) -
+            h * (1 - join) +
+            lift +
+            (phase === "roof" ? 2 * (1 - f) : 0),
+        );
+      }
+      for (const [object, visible] of hidden) {
+        const appear =
+          object === v.garden ? ease(t, 0.54, 0.85) : ease(t, 0.82, 0.95);
+        object.visible = visible && appear > 0;
+        if (object === v.garden) object.scale.z = appear;
+      }
+      grow(ease(t, 0.82, 0.95));
+      const tilt = Math.min(
+        1.51,
+        endTilt * ease(t, 0.1, 0.92) +
+          0.34 * Math.sin(Math.PI * ease(t, 0.09, 0.89)),
+      );
+      const a = yaw * ease(t, 0.17, 0.88);
+      const r = distance + (offset.length() - distance) * ease(t, 0.38, 0.99);
+      const target = center.clone().lerp(end, ease(t, 0.28, 0.87));
+      camera.position
+        .set(
+          Math.sin(a) * Math.sin(tilt),
+          -Math.cos(a) * Math.sin(tilt) - 0.000001,
+          Math.cos(tilt),
+        )
+        .multiplyScalar(r)
+        .add(target);
+      camera.lookAt(target);
+    };
+    v.afterFrame = () => {
+      start ??= performance.now();
+      if (progress >= 1) finish();
+      else v.render();
+    };
+    v.render();
+  });
+}
