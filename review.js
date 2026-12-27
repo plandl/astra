@@ -36,6 +36,7 @@ export const reviews = {
   chimney: ["fireplaces", [4950, 1150, 9850], [2600, 4125, 7500]],
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
   threshold: ["court-house", [1930, 1900, 1090], [2720, 1175, 85]],
+  hearth: ["court-house", [2580, 8740, 1420], [4430, 8350, 870]],
   worktop: [
     "barn-loft",
     [1290, 6870, 1560],

@@ -1,4 +1,9 @@
-import { SLAB_THICKNESS } from "@plandl/core/geometry";
+import {
+  SLAB_THICKNESS,
+  area,
+  clipConvex,
+  subtractConvex,
+} from "@plandl/core/geometry";
 
 // The compiler stops each shaft at the ceiling. Where the next floor is
 // open to below, the slab depth is visible. Carry the upper plaster down
@@ -20,6 +25,43 @@ export function shaftBases(solids) {
       bases.set(s, top);
   }
   return bases;
+}
+
+// PlanDL allows a fireplace to be set into a projecting chimney breast.
+// Its stone lintel outlines the whole body, including the open firebox.
+// Leave any wider shoulders intact and keep the full shaft above the shelf.
+export function chimneySections(shaft, solids) {
+  let sections = [shaft];
+  for (const solid of solids) {
+    if (!solid.fire || solid.storey !== shaft.storey) continue;
+    const shelf = solid.parts.find(
+      (p) => p.material === "wood" && p.top === solid.top,
+    );
+    if (!shelf) continue; // A freestanding stove connects with a pipe.
+    const lintel = solid.parts.find(
+      (p) => p.material === "stone" && p.top === shelf.bottom,
+    );
+    if (!lintel) continue;
+    for (const cut of [{ ...lintel, bottom: solid.bottom }, shelf]) {
+      sections = sections.flatMap(({ footprint, bottom, top }) => {
+        const low = Math.max(bottom, cut.bottom);
+        const high = Math.min(top, cut.top);
+        if (low >= high || area(clipConvex(footprint, cut.footprint)) < 1)
+          return [{ footprint, bottom, top }];
+        const pieces = subtractConvex(footprint, cut.footprint).map(
+          (shape) => ({
+            footprint: shape,
+            bottom: low,
+            top: high,
+          }),
+        );
+        if (bottom < low) pieces.push({ footprint, bottom, top: low });
+        if (top > high) pieces.push({ footprint, bottom: high, top });
+        return pieces;
+      });
+    }
+  }
+  return sections;
 }
 
 // Work within the compiler's stack and cap heights. The flue centre and

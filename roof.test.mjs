@@ -5,14 +5,71 @@ import { MeshStandardMaterial } from "three";
 import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
 import { batches, meshFor } from "./engine/geometry.js";
-import { isStack, stackParts } from "./engine/chimney.js";
+import { chimneySections, isStack, stackParts } from "./engine/chimney.js";
 import { changeRoof } from "./engine/roof-transition.js";
 import { VIEW_FLIGHT } from "./engine/interaction.js";
 import { movingParts, roofStart, roofEnd } from "./engine/origami.js";
 import { sitePlan } from "./engine/site-plan.js";
 import { siteFeatures } from "./engine/site-features.js";
 import { houseSource } from "./houses.js";
-import { SLAB_THICKNESS } from "@plandl/core/geometry";
+import { SLAB_THICKNESS, area, clipConvex } from "@plandl/core/geometry";
+
+test("a fitted chimney starts at the mantel without blocking the firebox", () => {
+  for (const name of [
+    "court-house",
+    "library-lodge",
+    "timber-hearth",
+    "three-wings",
+  ]) {
+    const house = JSON.parse(readFileSync("houses/" + name + ".plandl.json"));
+    for (const plot of [false, true]) {
+      const { plan } = resolveSource(houseSource(house, plot));
+      const { solids } = buildScene(plan);
+      const fire = solids.find((s) => s.fire);
+      const breast = solids.filter(
+        (s) =>
+          /chimney@/.test(s.id) &&
+          s.sides === "inner-wall" &&
+          s.storey === fire.storey,
+      );
+      assert.ok(breast.length);
+      for (const style of ["Modern", "Art Deco", "Country"]) {
+        const walls = batches({ solids: [...breast, fire] }, style).find(
+          (b) => b.material === "inner-wall",
+        );
+        const zs = walls.positions.filter((_, i) => i % 3 === 2);
+        // Three Wings has a freestanding stove, leaving the wall intact.
+        assert.equal(
+          Math.round(Math.min(...zs) * 1000),
+          name === "three-wings" ? fire.bottom : fire.top,
+        );
+        assert.equal(Math.round(Math.max(...zs) * 1000), breast[0].top);
+      }
+      assert.equal(breast[0].bottom, fire.bottom);
+    }
+  }
+});
+
+test("a chimney wider than the fireplace keeps both shoulders below the shelf", () => {
+  const { plan } = resolveSource(
+    readFileSync("examples/fireplaces.plandl.json", "utf8"),
+  );
+  const { solids } = buildScene(plan);
+  const breast = solids.find(
+    (s) => /chimney@/.test(s.id) && s.sides === "inner-wall",
+  );
+  const parts = chimneySections(breast, solids);
+  const sides = parts.filter((p) => p.bottom === breast.bottom);
+  assert.equal(sides.length, 2);
+  const [fire] = solids.filter((s) => s.fire);
+  const surround = fire.parts.find(
+    (p) => p.material === "stone" && p.top > 100,
+  );
+  for (const side of sides) {
+    assert.equal(area(clipConvex(side.footprint, surround.footprint)), 0);
+    assert.equal(area(side.footprint), 100 * 350);
+  }
+});
 
 test("double-height fireplaces have a continuous shaft up to the roof on and off a plot", () => {
   for (const name of ["library-lodge", "timber-hearth"]) {

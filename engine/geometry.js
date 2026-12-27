@@ -18,7 +18,7 @@ import {
   triangles,
 } from "../node_modules/@plandl/3d/dist/mesh.js";
 import { PLANT_ROLES, NO_SHADOW, SEE_THROUGH } from "./catalog.js";
-import { isStack, stackParts } from "./chimney.js";
+import { chimneySections, isStack, stackParts } from "./chimney.js";
 
 // A carport, pool or open pavilion can also have a compiled plan. Only
 // buildings with enclosed rooms belong in the exploded house diagram.
@@ -184,12 +184,20 @@ export function batches(model, style, trackPieces = false, buildings) {
               top: layer(key === "tiles" ? "tile" : "floor"),
             });
       }
-      prism(s.visualFootprint ?? s.footprint, s.bottom, s.top, {
+      const faces = {
         caps: layer(s.material),
         sides: side,
         top: s.regions ? discard : s.finish ? layer(s.finish) : undefined,
         bottom: s.under ? layer(s.under) : undefined,
-      });
+      };
+      if (
+        s.kind === "post" &&
+        s.sides === "inner-wall" &&
+        /(^|\/)chimney@/.test(s.id)
+      ) {
+        for (const part of chimneySections(s, model.solids))
+          prism(part.footprint, part.bottom, part.top, faces);
+      } else prism(s.visualFootprint ?? s.footprint, s.bottom, s.top, faces);
     }
   }
   return [...groups.values()].filter((g) => g.positions.length);
