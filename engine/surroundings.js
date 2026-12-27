@@ -28,12 +28,14 @@ export function surroundings(plan, style, model) {
       obj.updateMatrix();
       entries.push([obj.matrix.clone(), new T.Color(color)]);
     }
-    const tall = new T.Group();
+    // Only foliage can be cut away for a low orbit. Houses and their
+    // gables stay in the scene on both sides of the plot boundary.
+    const foliage = new T.Group();
     const outside = grove(trees, style, "plot");
     const inside = grove(garden, style, "plot");
-    tall.add(outside, inside);
-    group.add(tall);
-    screens.push({ tall, outside, inside, start, inward });
+    foliage.add(outside, inside);
+    group.add(foliage);
+    screens.push({ foliage, outside, inside, start, inward });
     if (beyond === "FIELD") {
       for (let i = 0; i < 18; i++)
         box(
@@ -78,7 +80,7 @@ export function surroundings(plan, style, model) {
               new T.Vector3(dx, dy, 0),
             ),
           );
-          tall.add(attic);
+          group.add(attic);
           for (const side of [-1, 1])
             box(
               a,
@@ -126,16 +128,17 @@ export function surroundings(plan, style, model) {
         };
       }
       mesh.receiveShadow = true;
-      (beyond === "NEIGHBOUR" ? tall : group).add(mesh);
+      group.add(mesh);
     }
   }
   group.update = (p, exterior, shadows) => {
-    for (const { tall, outside, inside, start, inward } of screens) {
+    for (const { foliage, outside, inside, start, inward } of screens) {
       const front =
         (p.x - start.x / 1000) * inward.x + (p.y - start.y / 1000) * inward.y;
       // Keep the side gardens in steep overviews. Open the foreground
       // when orbiting low over the boundary, and keep cutaways literal.
-      tall.visible = front >= -1 || p.z < 3 || (exterior && p.z > -front * 2);
+      foliage.visible =
+        front >= -1 || p.z < 3 || (exterior && p.z > -front * 2);
       inside.visible = exterior;
       for (const mesh of outside.children)
         mesh.castShadow = exterior && shadows;

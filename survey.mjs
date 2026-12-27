@@ -6,6 +6,7 @@ import { resolveSource } from "@plandl/core";
 import { area, clipConvex, convexPieces } from "@plandl/core/geometry";
 import { grove } from "./engine/trees.js";
 import { plotTrees } from "./engine/plot-trees.js";
+import { surroundings, disposeScenery } from "./engine/surroundings.js";
 import { buildScene, WalkWorld } from "./engine/scene.js";
 import { fenceParts } from "./engine/garden.js";
 import { batches } from "./engine/geometry.js";
@@ -291,6 +292,43 @@ test("neighbour planting fits the roofs and leaves full gardens alone", () => {
           );
         }
     }
+  }
+});
+
+test("a low orbit never removes neighbouring homes or their gables", () => {
+  const [plan, model] = scene(
+    JSON.stringify({
+      version: "1.0",
+      "plot:Site": {
+        points: [
+          [0, 0],
+          [16000, 0],
+          [16000, 16000],
+          [0, 16000],
+        ],
+        beyond: "neighbour",
+      },
+    }),
+  );
+  for (const style of styles) {
+    const context = surroundings(plan, style, model);
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * Math.PI) / 8;
+      context.update(
+        new Vector3(8 + 22 * Math.cos(angle), 8 + 22 * Math.sin(angle), 6),
+        true,
+        true,
+      );
+      let houses = 0,
+        gables = 0;
+      context.traverseVisible((mesh) => {
+        if (mesh.evening) houses++;
+        if (mesh.geometry?.type === "ExtrudeGeometry") gables++;
+      });
+      assert.equal(houses, 4, style + " walls, windows and roofs");
+      assert.equal(gables, style === "Modern" ? 0 : 4, style + " gables");
+    }
+    disposeScenery(context);
   }
 });
 
