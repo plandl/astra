@@ -80,6 +80,8 @@ export function assemble(v, layout, overlay, backwards) {
     }
     groups.get(key).parent.add(node);
   }
+  const trim = [...(v.trim?.children ?? [])];
+  for (const mesh of trim) group(mesh.userData.storey, "shell", mesh);
   const decor = [...(v.dining?.children ?? [])];
   for (const item of decor) group(item.userData.storey, "furnish", item);
   for (const b of v.buckets) group(b.storey, b.phase, b.mesh);
@@ -123,6 +125,7 @@ export function assemble(v, layout, overlay, backwards) {
         for (const child of [...parent.children]) v.scene.add(child);
         parent.removeFromParent();
       }
+      for (const mesh of trim) v.trim.add(mesh);
       for (const item of decor) v.dining.add(item);
       grow(1);
       for (const [object, visible] of hidden) object.visible = visible;

@@ -206,12 +206,7 @@ test("individual switches override the sun and respect floor cuts and walking", 
 });
 test("furniture silhouettes vary with the style and leave the compiler model intact", () => {
   const saved = JSON.stringify(home.solids);
-  for (const id of [
-    "furniture@38",
-    "furniture@38:chair:0",
-    "furniture@39",
-    "furniture@22",
-  ]) {
+  for (const id of ["furniture@38:chair:0", "furniture@39", "furniture@22"]) {
     const item = home.solids.find((s) => s.id === id);
     const shapes = Object.keys(designs).map((style) =>
       JSON.stringify(furnitureParts(item, style)),
@@ -374,5 +369,53 @@ test("Art Deco backrests recline away from the table across the whole cushion", 
       assert.ok((Math.min(...upper) - Math.min(...lower)) * 225 > 35);
       assert.ok((Math.max(...upper) - Math.max(...lower)) * 225 > 10);
     }
+  }
+});
+
+import { wallRuns, interior } from "./engine/interior.js";
+test("PlanDL owns the tabletop outline and supports across all styles", () => {
+  for (const shape of ["rectangle", "round", "oval"]) {
+    const raw = JSON.parse(readFileSync("house.json", "utf8"));
+    const table = raw["plan:House"]["storey:Ground"]["room:Living"].table;
+    table.shape = shape;
+    if (shape === "round") table.width = 1200;
+    const plan = resolveSource(JSON.stringify(raw)).plan;
+    assert.deepEqual(plan.diagnostics, []);
+    const scene = buildScene(plan);
+    const tableSolid = diningModel(scene, plan).solids.find((s) => s.table);
+    const geometry = ({ material, ...rest }) => rest;
+    const original = scene.solids
+      .find((s) => s.id === tableSolid.id)
+      .parts.filter((p) => p.bottom < tableSolid.top)
+      .map(geometry);
+    for (const style of Object.keys(designs))
+      assert.deepEqual(
+        furnitureParts(tableSolid, style).map(geometry),
+        original,
+      );
+  }
+});
+test("wall trim respects open plans, picture windows, passages and storey cuts", () => {
+  const living = wallRuns(sample, home).filter((r) => r.room.name === "Living");
+  assert.equal(living.length, 4);
+  const south = living.find((r) => r.face === 7050);
+  assert.ok(south.start >= 4000);
+  assert.deepEqual(south.holes, [{ a: 4300, b: 5300, sill: 0, head: 2100 }]);
+  assert.equal(living.find((r) => r.face === 9250).holes[0].sill, 0);
+  assert.equal(living.find((r) => r.face === 10750).holes.length, 2);
+  for (const style of Object.keys(designs)) {
+    const trim = interior(sample, home, frame, style, lightingUniforms([]));
+    for (const storey of [0, 1])
+      for (const ceiling of [true, false])
+        assert.ok(
+          trim.children.some(
+            (m) =>
+              m.userData.storey === storey && m.userData.ceiling === ceiling,
+          ),
+        );
+    for (const m of trim.children)
+      if (m.isInstancedMesh)
+        assert.ok(m.instanceMatrix.array.every(Number.isFinite));
+    trim.dispose();
   }
 });

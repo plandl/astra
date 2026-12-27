@@ -35,7 +35,7 @@ Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. 
 
 [Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The example has 24 fixtures. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
 
-[Furniture](engine/furniture.js) reshapes the sofa, beds and dining set using the compiled parts. Try the ground floor in 3D to compare the Modern rectangular table, Art Deco oval table and Country plank table. The original walk collision shapes stay in place.
+[Furniture](engine/furniture.js) reshapes the sofa, beds and dining set using the compiled parts. PlanDL determines the dining table shape and supports. The viewer changes their finishes and styles the bouquet when the table has `"flowers": true`. The original walk collision shapes stay in place.
 
 ## Renderer
 

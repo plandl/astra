@@ -19,7 +19,7 @@ function slice(part, a, b) {
 function round(part, radius) {
   return { ...part, form: { shape: "rounded", radius } };
 }
-function oval(part, scale = 1) {
+function oval(part) {
   const points = part.footprint;
   function axis(k) {
     const min = Math.min(...points.map((p) => p[k])),
@@ -32,8 +32,8 @@ function oval(part, scale = 1) {
     ...part,
     form: { shape: "round" },
     footprint: Array.from({ length: 40 }, (_, i) => ({
-      x: x + w * scale * Math.cos((i * Math.PI) / 20),
-      y: y + h * scale * Math.sin((i * Math.PI) / 20),
+      x: x + w * Math.cos((i * Math.PI) / 20),
+      y: y + h * Math.sin((i * Math.PI) / 20),
     })),
   };
 }
@@ -174,43 +174,17 @@ export function furnitureParts(s, style) {
     return diningChair(s, deco, country);
   const bed =
     s.material === "soft" && parts.some((p) => p.material === "linen");
-  const table =
-    parts.length === 6 &&
-    parts.every((p) => p.material === "wood") &&
-    parts[0].footprint.length === 4;
-  if (table && deco) {
-    const top = parts[0],
-      foot = parts[2];
-    return [
-      oval(top),
-      ...[0.26, 0.74].flatMap((t) => [
-        oval(
-          {
-            ...slice(top, t - 0.09, t + 0.09),
-            bottom: foot.bottom + 65,
-            top: top.bottom,
+  // The outline, apron and supports all belong to PlanDL.
+  if (s.table)
+    return parts.map((p) =>
+      p.bottom >= s.top - 32
+        ? p
+        : {
+            ...p,
+            material: deco ? "metal" : country ? "wood" : "dark",
           },
-          0.46,
-        ),
-        oval(
-          {
-            ...slice(top, t - 0.115, t + 0.115),
-            bottom: foot.bottom,
-            top: foot.bottom + 65,
-            material: "metal",
-          },
-          0.64,
-        ),
-      ]),
-    ];
-  }
-  return parts.flatMap((p, i) => {
-    if (table && country && i === 0)
-      return Array.from({ length: 6 }, (_, j) =>
-        round({ ...slice(p, j / 6, (j + 1) / 6), bottom: p.bottom - 20 }, 6),
-      );
-    if (table && i > 0 && p.bottom === s.bottom)
-      return country ? oval(p) : { ...p, material: "dark" };
+    );
+  return parts.flatMap((p) => {
     if (bed && p.material === "wood" && p.top - p.bottom > 600) {
       if (deco) return flutes({ ...p, material: "soft" }, 9, 65);
       if (country)

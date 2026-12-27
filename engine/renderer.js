@@ -1,3 +1,4 @@
+import { interior } from "./interior.js";
 import { bathroomModel } from "./bathroom.js";
 import { diningDecor, diningModel } from "./dining.js";
 import { bakeShadows } from "./shadows.js";
@@ -207,6 +208,14 @@ export class Studio extends Interaction {
         this.lighting,
         this.model.decor,
       );
+      this.trim = interior(
+        this.plan,
+        this.model,
+        this.site.matrix,
+        name,
+        this.lighting,
+      );
+      this.scene.add(this.trim);
       this.showDecor();
       this.scene.add(this.dining);
       this.ornaments = ornaments(this.site.local, name);
@@ -223,10 +232,18 @@ export class Studio extends Interaction {
       this.options?.storey,
       this.isWalking,
     );
+    for (const mesh of this.trim.children)
+      mesh.visible = solidShown(
+        mesh.userData,
+        cut,
+        this.isWalking || !!this.options?.roof,
+      );
     for (const group of this.dining.children)
       group.visible = group.userData.storey <= cut;
   }
   clearOrnaments() {
+    this.trim?.dispose();
+    this.trim = null;
     this.dining?.dispose();
     this.dining = null;
     if (!this.ornaments) return;

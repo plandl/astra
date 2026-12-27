@@ -331,19 +331,26 @@ export function diningModel(model, plan) {
       table.storey === "Ground" &&
       table.depth >= 700
     ) {
-      const [a, b, d] = s.footprint;
+      const span = (key) =>
+        Math.max(...s.footprint.map((p) => p[key])) -
+        Math.min(...s.footprint.map((p) => p[key]));
+      const vertical = span("y") > span("x");
       const position = center(s.footprint);
       position.z = s.bottom / 1000 + 0.006;
       decor.push({
         type: "rug",
         position,
         storey: s.storey,
-        angle: Math.atan2(b.y - a.y, b.x - a.x),
-        width: Math.hypot(b.x - a.x, b.y - a.y) / 1000 + 1.62,
-        depth: Math.hypot(d.x - b.x, d.y - b.y) / 1000 + 1.65,
+        angle: vertical ? Math.PI / 2 : 0,
+        width: Math.max(span("x"), span("y")) / 1000 + 1.62,
+        depth: Math.min(span("x"), span("y")) / 1000 + 1.65,
       });
     }
-    return start < 0 ? s : { ...s, parts: s.parts.slice(0, start) };
+    return {
+      ...s,
+      table: true,
+      parts: start < 0 ? s.parts : s.parts.slice(0, start),
+    };
   });
   return { ...model, solids, decor };
 }
