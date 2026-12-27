@@ -256,8 +256,34 @@ export function buildFixtures(v, plan) {
   }
 }
 
+// Close-ups and flyovers can move indoors while Outside stays selected.
+// Check the camera on each draw, even when the weather has not changed.
+export function updateGlazing(v) {
+  const { x, y, z } = v.camera.position;
+  const point = { x: x * 1000, y: y * 1000 };
+  const inside =
+    (v.isWalking && !v.walking.arriving) ||
+    v.plan?.rooms.some((room) => {
+      if (!spaceContains(room, point)) return false;
+      const level =
+        room.levelIndex == null
+          ? v.model.storeys.find((s) => s.name === room.storey)
+          : v.model.storeys[room.levelIndex];
+      if (!level) return false;
+      const height = z * 1000 - (room.floor ?? level.elevation);
+      return height >= 0 && height < (room.roomHeight ?? level.height);
+    });
+  v.lighting.windowGain.value = inside ? 0 : 0.68;
+  v.materials.get("pane").emissiveIntensity = 0;
+  for (const name of ["pane", "glass"]) {
+    const mat = v.materials.get(name);
+    mat.opacity = inside ? 0.19 : 0.63 + (v.windowDusk ?? 0) * 0.22;
+    mat.metalness = inside ? 0.05 : 0.34;
+    mat.roughness = 0.14;
+  }
+}
+
 export function updateLights(v, dusk, cut, walking) {
-  v.lighting.windowGain.value = walking ? 0 : 0.68;
   const tint = new T.Color();
   for (const [i, l] of v.lamps.entries()) {
     const manual = v.switches.get(l.key);

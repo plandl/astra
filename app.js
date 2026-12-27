@@ -38,8 +38,13 @@ const example = Object.hasOwn(examples, requested) ? requested : "";
 const custom = query.has("local")
   ? sessionStorage.getItem("plandl-viewer-file")
   : null;
-const demo = !!review && !example && !custom;
-const selected = catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
+const reviewHouse =
+  !custom && !example && Object.hasOwn(reviews, review)
+    ? catalog.find((h) => h.id === requested)
+    : undefined;
+const demo = !!review && !example && !custom && !reviewHouse;
+const selected =
+  reviewHouse ?? catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
 const site = require("./houses/" + selected.id + ".plandl.json");
 let onPlot = query.has("plot") && query.get("plot") !== "0";
 const source =
@@ -546,8 +551,26 @@ compare.onclick = async (event) => {
     focus.focus({ preventScroll: true });
   }
 };
-if (reviewState(review)) handle.apply(reviewState(review));
-else if (original && query.get("view") === "outside")
+const reviewShot = reviewState(review);
+if (reviewShot) {
+  if (reviewHouse && onPlot) {
+    const { plan } = resolveSource(source);
+    const house = plan.plans.find((p) => p.name === "House");
+    const floor = buildScene(plan).solids.find(
+      (s) =>
+        s.kind === "slab" &&
+        s.material === "floor" &&
+        s.storey === 0 &&
+        s.id.startsWith("House/"),
+    );
+    for (const p of [reviewShot.camera.position, reviewShot.camera.target]) {
+      p.x += house.offset.x;
+      p.y += house.offset.y;
+      p.z += floor?.top ?? 0;
+    }
+  }
+  handle.apply(reviewShot);
+} else if (original && query.get("view") === "outside")
   handle.apply({ mode: "3d", look: "outside" });
 wireAstra();
 function wireAstra() {

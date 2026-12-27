@@ -8,15 +8,19 @@ import {
   openingHeights,
   windowGlass,
 } from "@plandl/core/geometry";
-import { wallRuns } from "./engine/interior.js";
+import { interior, wallRuns } from "./engine/interior.js";
 import { exteriorWindows, reveals } from "./engine/details.js";
-import { Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
+import { Box2, Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { buildScene, WalkWorld } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
 import { siteFeatures } from "./engine/site-features.js";
 import { diningModel } from "./engine/dining.js";
 import { bathroomModel } from "./engine/bathroom.js";
-import { layoutLights } from "./engine/lighting.js";
+import {
+  layoutLights,
+  lightingUniforms,
+  updateGlazing,
+} from "./engine/lighting.js";
 import {
   batches,
   houseNames,
@@ -198,6 +202,66 @@ function checkWindowTrim(plan, model) {
   }
   assert.ok(checked > 0);
 }
+
+test("flush window trim leaves the counter, sink surround and dishwasher top clear", () => {
+  const barn = JSON.parse(readFileSync("houses/barn-loft.plandl.json"));
+  for (const source of [
+    houseSource(barn, false),
+    houseSource(barn, true),
+    readFileSync("examples/kitchen-furniture.plandl.json", "utf8"),
+  ]) {
+    const { plan: raw } = resolveSource(source);
+    const scene = buildScene(raw),
+      plan = sitePlan(raw, scene);
+    const model = siteFeatures(scene, plan);
+    const tops = [];
+    for (const s of model.solids) {
+      if (s.kind !== "furniture") continue;
+      for (const p of s.parts ?? [])
+        if (p.material === "stone")
+          tops.push({
+            z: p.top,
+            bounds: new Box2().setFromPoints(p.footprint),
+          });
+    }
+    assert.ok(tops.length);
+    for (const style of Object.keys(designs)) {
+      const trim = interior(
+        plan,
+        model,
+        new Matrix4(),
+        style,
+        lightingUniforms([]),
+      );
+      const matrix = new Matrix4();
+      let exposed = 0;
+      for (const mesh of trim.children) {
+        if (!mesh.isInstancedMesh) continue;
+        mesh.geometry.computeBoundingBox();
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          const { min, max } = mesh.geometry.boundingBox
+            .clone()
+            .applyMatrix4(matrix);
+          min.multiplyScalar(1000);
+          max.multiplyScalar(1000);
+          if (Math.abs(max.z - min.z - 65) < 0.05) exposed++;
+          for (const { z, bounds } of tops) {
+            if (Math.abs(z - max.z) > 0.05) continue;
+            const overlap = bounds.clone().intersect({ min, max });
+            assert.ok(
+              overlap.max.x - overlap.min.x < 0.05 ||
+                overlap.max.y - overlap.min.y < 0.05,
+              style + " coplanar sill",
+            );
+          }
+        }
+      }
+      assert.ok(exposed > 0, "unobstructed sills remain");
+      trim.dispose();
+    }
+  }
+});
 for (const h of catalog)
   for (const plot of [false, true]) {
     test(
@@ -380,6 +444,16 @@ for (const h of catalog)
         assert.ok(road.road);
         finite(...road.frame.elements);
         const life = inhabited(plan, model);
+        const glazing = {
+          plan,
+          model,
+          materials: new Map([
+            ["pane", {}],
+            ["glass", {}],
+          ]),
+          lighting: lightingUniforms([]),
+          windowDusk: weatherLight("storm", 0),
+        };
         const lamps = layoutLights(plan, model, new Matrix4());
         if (h.id === "barn-loft") {
           const pendants = lamps.filter((l) => l.type === "LIVING");
@@ -415,8 +489,12 @@ for (const h of catalog)
               subject,
             );
           }
-          for (const d of details)
+          for (const d of details) {
             finite(...d.position.toArray(), ...d.target.toArray());
+            updateGlazing({ ...glazing, camera: d });
+            assert.equal(glazing.lighting.windowGain.value, 0, d.name);
+            assert.equal(glazing.materials.get("pane").opacity, 0.19, d.name);
+          }
           const buckets = batches({ solids }, name, true, buildings).map(
             (b) => ({ ...b, mesh: meshFor(new Map(), b.material, b) }),
           );

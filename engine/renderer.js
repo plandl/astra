@@ -19,7 +19,12 @@ import {
   sunStrength,
   lampsOn,
 } from "../node_modules/@plandl/3d/dist/daylight.js";
-import { lightingUniforms, buildFixtures, updateLights } from "./lighting.js";
+import {
+  lightingUniforms,
+  buildFixtures,
+  updateGlazing,
+  updateLights,
+} from "./lighting.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
@@ -562,13 +567,7 @@ export class Studio extends Interaction {
     this.carLights(dusk);
     this.context?.traverse((o) => o.evening?.(dusk));
     updateLights(this, dusk, cut, walking);
-    this.materials.get("pane").emissiveIntensity = 0;
-    for (const name of ["pane", "glass"]) {
-      const mat = this.materials.get(name);
-      mat.opacity = walking ? 0.19 : 0.63 + dusk * 0.22;
-      mat.metalness = walking ? 0.05 : 0.34;
-      mat.roughness = 0.14;
-    }
+    this.windowDusk = dusk;
     this.light(sun, walking, roof);
     this.weather.light(this, outdoors);
     stageMiniature(this);
@@ -672,6 +671,7 @@ export class Studio extends Interaction {
     this.composer = null;
   }
   drawScene() {
+    updateGlazing(this);
     this.context?.update(
       this.camera.position,
       this.garden?.visible,

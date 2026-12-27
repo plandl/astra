@@ -1,7 +1,10 @@
 import * as T from "three";
-import { layoutLights } from "./lighting.js";
-import { SLAB_THICKNESS } from "@plandl/core/geometry";
-import { lightMaterials } from "./lighting.js";
+import { layoutLights, lightMaterials } from "./lighting.js";
+import {
+  SLAB_THICKNESS,
+  rectangle,
+  subtractConvex,
+} from "@plandl/core/geometry";
 
 // Work in the compiler's local millimetres. Combine grid segments before
 // cutting out openings, including passages described from the opposite room.
@@ -142,6 +145,16 @@ export function interior(plan, model, matrix, style, lighting) {
       }),
     );
   lightMaterials(mats, lighting);
+  // Use individual rectangular worktop pieces, including the dishwasher
+  // cover and the narrow strip behind a sink, in site coordinates.
+  const tops = [];
+  for (const s of model.solids) {
+    if (s.kind !== "furniture") continue;
+    for (const p of s.parts ?? []) {
+      if (p.material === "stone" && p.footprint.length === 4)
+        tops.push({ storey: s.storey, top: p.top, footprint: p.footprint });
+    }
+  }
   function box(storey, ceiling, key, x, y, z, w, d, h) {
     if (Math.min(w, d, h) < 0.5) return;
     const id = storey + "/" + ceiling + "/" + key;
@@ -242,7 +255,37 @@ export function interior(plan, model, matrix, style, lighting) {
       strip("frame", left, a, low, head, 35);
       strip("frame", b, right, low, head, 35);
       strip("frame", left, right, head, head + width, 36);
-      if (sill) strip("frame", left, right, low, sill, 68);
+      if (sill) {
+        // A flush counter owns the shared surface. Cut only the projecting
+        // trim, leaving the compiled window ledge and exposed ends intact.
+        const depth = 68;
+        const from = Math.min(face, face + sign * depth);
+        let pieces = [
+          vertical
+            ? rectangle(from, left, from + depth, right)
+            : rectangle(left, from, right, from + depth),
+        ];
+        for (const top of tops) {
+          if (top.storey !== storey || Math.abs(top.top - floor - sill) > 0.5)
+            continue;
+          pieces = pieces.flatMap((p) => subtractConvex(p, top.footprint));
+          if (!pieces.length) break;
+        }
+        for (const piece of pieces) {
+          const { min, max } = new T.Box2().setFromPoints(piece);
+          box(
+            storey,
+            false,
+            "frame",
+            (min.x + max.x) / 2,
+            (min.y + max.y) / 2,
+            floor + (low + sill) / 2,
+            max.x - min.x,
+            max.y - min.y,
+            sill - low,
+          );
+        }
+      }
       if (deco || country) {
         const accent = deco ? "edge" : "base";
         strip(accent, left + 10, left + 19, low, head + width - 10, 39);

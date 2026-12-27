@@ -35,6 +35,14 @@ export const reviews = {
   ],
   chimney: ["fireplaces", [4950, 1150, 9850], [2600, 4125, 7500]],
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
+  worktop: [
+    "barn-loft",
+    [1290, 6870, 1560],
+    [215, 5790, 920],
+    "outside",
+    undefined,
+    58,
+  ],
   dishwasher: [
     "kitchen-furniture",
     [1950, 5560, 1530],

@@ -155,6 +155,7 @@ test("each style supplies a different set of architectural details", () => {
 import {
   layoutLights,
   lightingUniforms,
+  updateGlazing,
   updateLights,
 } from "./engine/lighting.js";
 import { furnitureParts } from "./engine/furniture.js";
@@ -211,9 +212,35 @@ test("individual switches override the sun and respect floor cuts and walking", 
   v.switches.set(lamps[1].key, true);
   updateLights(v, 0, 1, true);
   assert.ok(lamps.every((l) => l.group.visible));
-  assert.equal(v.lighting.windowGain.value, 0);
   assert.equal(lamps[1].level, 1);
   assert.equal(lamps[2].level, 0);
+});
+
+test("glass follows the camera through a lit window, including Walk", () => {
+  const lamp = layoutLights(sample, home, frame)[0];
+  const position = lamp.point.clone();
+  const v = {
+    camera: { position },
+    plan: sample,
+    model: home,
+    materials: new Map([
+      ["pane", {}],
+      ["glass", {}],
+    ]),
+    lighting: lightingUniforms([]),
+    windowDusk: 1,
+  };
+  updateGlazing(v);
+  assert.equal(v.lighting.windowGain.value, 0);
+  for (const m of v.materials.values()) assert.equal(m.opacity, 0.19);
+  position.z = home.bounds.max.z / 1000 + 1;
+  updateGlazing(v);
+  assert.ok(v.lighting.windowGain.value > 0);
+  for (const m of v.materials.values()) assert.ok(m.opacity > 0.8);
+  v.isWalking = true;
+  v.walking = { arriving: false };
+  updateGlazing(v);
+  assert.equal(v.lighting.windowGain.value, 0);
 });
 test("furniture silhouettes vary with the style and leave the compiler model intact", () => {
   const saved = JSON.stringify(home.solids);
