@@ -1,5 +1,6 @@
 // Adapted from @plandl/3d 0.15.3, MIT, Copyright (c) 2026 Dmitry Degtyarev. See LICENSE.
 export const LOOKS = {
+  fence: { colour: "#494f50", roughness: 0.66 },
   "wall-top": { colour: "#3d434d", roughness: 0.9 },
   "outer-wall": { colour: "#ffffff", roughness: 0.92 },
   "inner-wall": { colour: "#ffffff", roughness: 0.92, bounce: 2.4 },
@@ -52,6 +53,8 @@ export const LOOKS = {
     sky: true,
   },
   lens: { colour: "#eef2f5", roughness: 0.12, metalness: 0.2 },
+  deck: { colour: "#eeeeee", roughness: 0.82 },
+  coping: { colour: "#ffffff", roughness: 0.46 },
   water: { colour: "#3f93c4", roughness: 0.05, opacity: 0.85 },
   foliage: { colour: "#5e8a46", roughness: 0.9 },
   leaf: { colour: "#76a052", roughness: 0.9 },

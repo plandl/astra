@@ -43,27 +43,18 @@ export function landscape(viewer) {
   );
   const leaf = batch(new DodecahedronGeometry(0.5, 0));
   const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
+  group.userData.near = [];
   function tree(x, y, h) {
-    if (h > 6 && Math.hypot(x - 5, y - 5) < 26) {
-      trunk(x, y, h * 0.46, h * 0.039, h * 0.039, h * 0.92, 0x554632);
-      const color = [0x324e37, 0x758143, 0x566c33][Math.floor(rand() * 3)];
-      for (let n = 0; n < 65; n++) {
-        const a = rand() * 6.28,
-          k = rand(),
-          r = h * 0.22 * Math.sin(k * 3.14) * rand();
-        const d = h * (0.1 + rand() * 0.19);
-        leaf(
-          x + r * Math.cos(a),
-          y + r * Math.sin(a),
-          h * (0.37 + 0.59 * k),
-          d,
-          d,
-          d * 0.95,
-          color,
-          a,
-          k,
-        );
-      }
+    if (Math.hypot(x - 5, y - 5) < 26) {
+      group.userData.near.push({
+        x,
+        y,
+        z: ground,
+        r: h * 0.29,
+        h,
+        base: h * 0.31,
+        type: h > 6 ? "DECIDUOUS" : "CONIFER",
+      });
       return;
     }
     trunk(x, y, h * 0.27, h * 0.045, h * 0.045, h * 0.54, 0x614b38);

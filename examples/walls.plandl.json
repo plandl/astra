@@ -1,0 +1,125 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A brick house for a couple and a child. Look at its three thicknesses of wall, and at the open living room: a bearing line crosses it with no wall there, only a round column and a pier under the beam.",
+    "grid":{"lines_x":[5000,7400],"lines_y":[5200,7100,10750]},
+    "gridline:Beam":{"x":3700},
+    "gridline:Post":{"y":2900},
+    "gridline:Garden":{"y":-2800},
+    "default":{
+      "note":"The thicknesses for the whole plan. Not written, inner walls are 100 mm, bearing walls 250 mm and outer walls 400 mm.",
+      "inner_thickness":120,
+      "bearing_thickness":300,
+      "outer_thickness":500
+    },
+    "bearing":{
+      "note":"Whole grid lines, by index or by name. A wall on one is 300 mm thick and carries the roof. Where no wall stands on Beam, over the hall and the living room, think of a beam: it is not drawn.",
+      "x":["Beam"],
+      "y":[1]
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[0,1],
+      "y":[1,2],
+      "hooks":{"wall":"top","offset":1050,"width":1200},
+      "shoe_bench":{"wall":"top","offset":1050,"width":1200},
+      "cabinet":{"wall":"bottom","offset":1050,"width":1200,"depth":350},
+      "mirror":{"wall":"bottom","offset":1350,"width":600}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[1,2],
+      "window":{"wall":"right","offset":1000,"width":600},
+      "sink":{"wall":"bottom","offset":0,"width":600,"depth":450},
+      "mirror":{"wall":"bottom","offset":0,"width":600},
+      "toilet":{"wall":"bottom","offset":730,"width":520},
+      "shower":{"wall":"bottom","offset":1380,"width":900}
+    },
+    "room:Living":{
+      "label":"Living, dining and kitchen",
+      "type":"living",
+      "x":[0,"Beam"],
+      "y":[0,1],
+      "merge":["Kitchen"],
+      "window:1":{"wall":"bottom","offset":1100,"width":1800},
+      "window:2":{"wall":"left","offset":2700,"width":1400},
+      "sofa":{"wall":"right","offset":400,"padding":3600,"width":2200},
+      "table":{"wall":"right","offset":900,"padding":4850,"width":1200,"type":"coffee"},
+      "tv_stand":{"wall":"left","offset":700,"width":1600},
+      "armchair":{"wall":"left","offset":2600,"padding":200,"width":850,"rotate":30},
+      "cabinet":{"wall":"top","offset":0,"width":1600,"depth":350}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":["Beam",2],
+      "y":[0,1],
+      "window":{"wall":"right","offset":2900,"width":1400},
+      "door":{"wall":"bottom","offset":800,"width":1600,"leaves":2,"glass":true},
+      "fridge":{"wall":"top","offset":350,"width":650},
+      "cabinet:1":{"wall":"top","offset":1000,"width":600},
+      "oven":{"wall":"top","offset":1600,"width":600},
+      "hood":{"wall":"top","offset":1600,"width":600},
+      "cabinet:2":{"wall":"top","offset":2200,"width":1440},
+      "cabinet:3":{"wall":"right","offset":3190,"width":1200},
+      "sink":{"wall":"right","offset":3190,"width":800},
+      "dishwasher":{"wall":"right","offset":2590,"width":600},
+      "washer":{"wall":"right","offset":1990,"width":600},
+      "table":{"wall":"right","offset":1400,"padding":1700,"width":1600,"depth":800}
+    },
+    "room:MainBedroom":{
+      "label":"Main bedroom",
+      "type":"bedroom",
+      "x":["Beam",2],
+      "y":[2,3],
+      "window":{"wall":"right","offset":1200,"width":1400},
+      "wardrobe":{"wall":"bottom","offset":1200,"width":2290},
+      "bed":{"wall":"top","offset":950,"width":1600,"nightstands":"both"}
+    },
+    "room:Bedroom2":{
+      "label":"Bedroom 2",
+      "type":"bedroom",
+      "x":[0,"Beam"],
+      "y":[2,3],
+      "window:1":{"wall":"left","offset":1400,"width":1400},
+      "window:2":{"wall":"top","offset":200,"width":900},
+      "wardrobe":{"wall":"bottom","offset":0,"width":2200},
+      "desk":{"wall":"left","offset":1400,"width":1400},
+      "bed":{"wall":"right","offset":2630,"width":900,"nightstands":"start"}
+    },
+    "terrace:Terrace":{
+      "x":[0,2],
+      "y":["Garden",0],
+      "table":{"wall":"top","offset":5000,"padding":1200,"width":1600},
+      "lounger:1":{"wall":"top","offset":500,"padding":400,"width":700},
+      "lounger:2":{"wall":"top","offset":1800,"padding":400,"width":700}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"left","width":1000,"at":"center","hinge":"left","glass":true},
+    "door:Hall-Living":{
+      "note":"It slides along the wall. A pocket door would hollow out a bearing wall, and plandl check warns about one.",
+      "between":["Hall","Living"],
+      "width":900,
+      "at":"end",
+      "type":"sliding",
+      "slide":"start"
+    },
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end","hinge":"right"},
+    "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":800,"hinge":"right"},
+    "door:Hall-Bedroom2":{"between":["Hall","Bedroom2"],"width":800,"at":"end","hinge":"left"},
+    "column:1":{
+      "note":"The beam over the open room rests on this column, 300 mm across. Post is a line for it alone: no wall stands there.",
+      "x":"Beam",
+      "y":"Post",
+      "shape":"round",
+      "width":300
+    },
+    "column:2":{
+      "note":"The end of the beam, in the outer wall. 200 mm deeper than the wall, the column is flush with it outside and stands out into the room as a pier.",
+      "x":"Beam",
+      "y":0,
+      "width":300,
+      "depth":700
+    },
+    "roof":{"type":"gable"}
+  }
+}

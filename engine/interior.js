@@ -5,12 +5,19 @@ import { lightMaterials } from "./lighting.js";
 
 // Work in the compiler's local millimetres. Combine grid segments before
 // cutting out openings, including passages described from the opposite room.
+export function wallPanels(style, type) {
+  return (
+    (style === "Art Deco" && type === "LIVING") ||
+    (style === "Country" && ["LIVING", "CIRCULATION"].includes(type))
+  );
+}
 export function wallRuns(plan, model) {
   const runs = [];
   for (const room of plan.rooms) {
     const { minX, maxX, minY, maxY } = room.bounds;
-    const storey = model.storeys.findIndex((l) => l.name === room.storey);
-    if (storey < 0) continue;
+    const storey =
+      room.levelIndex ?? model.storeys.findIndex((l) => l.name === room.storey);
+    if (storey < 0 || !model.storeys[storey] || room.half) continue;
     for (const [vertical, line, sign] of [
       [true, minX, 1],
       [true, maxX, -1],
@@ -20,7 +27,10 @@ export function wallRuns(plan, model) {
       const u = vertical ? "y" : "x",
         v = vertical ? "x" : "y";
       const along = (s) =>
-        s.storey === room.storey && s.start[v] === line && s.end[v] === line;
+        s.storey === room.storey &&
+        s.prefix === room.prefix &&
+        s.start[v] === line &&
+        s.end[v] === line;
       const walls = plan.walls
         .filter((w) => along(w) && w.rooms.includes(room.name))
         .sort((a, b) => a.start[u] - b.start[u]);
@@ -42,7 +52,9 @@ export function wallRuns(plan, model) {
           if (openings.has(key) && o.type === "WINDOW") continue;
           const window =
             o.type === "WINDOW" &&
-            model.solids.find((s) => s.id === "window@" + o.location.line);
+            model.solids.find(
+              (s) => s.id === (o.prefix ?? "") + "window@" + o.location.line,
+            );
           const h = model.storeys[storey].elevation;
           openings.set(key, {
             a,
@@ -143,11 +155,13 @@ export function interior(plan, model, matrix, style, lighting) {
     end,
     holes,
   } of wallRuns(plan, model)) {
-    const level = model.storeys[storey],
+    const level = {
+        ...model.storeys[storey],
+        elevation: room.floor ?? model.storeys[storey].elevation,
+        height: room.roomHeight ?? model.storeys[storey].height,
+      },
       height = level.height - SLAB_THICKNESS;
-    const paneled = ["LIVING", "BEDROOM", "CIRCULATION"].includes(
-      room.roomType,
-    );
+    const paneled = wallPanels(style, room.roomType);
     const width = deco ? 78 : country ? 74 : 48;
     function strip(key, a, b, low, high, depth, ceiling = false) {
       const along = (a + b) / 2,

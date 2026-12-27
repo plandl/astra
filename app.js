@@ -1,4 +1,7 @@
+import { reviewState, reviews } from "./review.js";
 import { resolveSource } from "@plandl/core";
+import examples from "./examples/index.json";
+import placed from "./examples/site-three-houses.placed.json";
 import { mountViewer } from "@plandl/viewer";
 import { Studio } from "./engine/renderer.js";
 import { designs } from "./engine/styles.js";
@@ -6,16 +9,113 @@ import { assemble, sheetLayout } from "./engine/assembly.js";
 import house from "./house.json";
 
 const $ = (selector) => document.querySelector(selector);
-const root = $("#scene"),
-  original = location.search === "?original";
+const root = $("#scene");
+const query = new URLSearchParams(location.search);
+const original = query.has("original");
+const review = query.get("review");
+const requested = Object.hasOwn(reviews, review)
+  ? reviews[review][0]
+  : query.get("example");
+const example = Object.hasOwn(examples, requested) ? requested : "";
+const custom = query.has("local")
+  ? sessionStorage.getItem("plandl-viewer-file")
+  : null;
+const demo = !example && !custom;
+const source =
+  custom ??
+  JSON.stringify(
+    example ? require("./examples/" + example + ".plandl.json") : house,
+  );
+const picker = $("#plans");
+function addOption(parent, id, label) {
+  const o = new Option(label, id);
+  parent.append(o);
+}
+addOption(picker, "", "PlanDL");
+if (custom) addOption(picker, "local", "Local plan");
+addOption(picker, "open", "Open plan file…");
+const plotKeys = [
+  "garden-plants",
+  "plot-and-garden",
+  "outdoor-furniture",
+  "house-and-studio",
+  "site-three-houses",
+  "site-roofs",
+  "carport",
+  "garages",
+  "basement-garage",
+  "sauna-pool-garage",
+  "veranda",
+];
+for (const [title, keys] of [
+  ["Plots and gardens", plotKeys],
+  [
+    "Houses and details",
+    Object.keys(examples).filter(
+      (k) => !plotKeys.includes(k) && !k.startsWith("step-by-step"),
+    ),
+  ],
+  [
+    "Step by step",
+    Object.keys(examples).filter((k) => k.startsWith("step-by-step")),
+  ],
+]) {
+  const group = document.createElement("optgroup");
+  group.label = title;
+  picker.append(group);
+  for (const key of keys)
+    addOption(
+      group,
+      key,
+      key
+        .replace(/^step-by-step-/, "")
+        .replaceAll("-", " ")
+        .replace(/^./, (a) => a.toUpperCase()),
+    );
+}
+picker.value = custom ? "local" : example;
+picker.title = picker.selectedOptions[0].text;
+function navigate(key) {
+  const params = new URLSearchParams();
+  if (original) params.set("original", "1");
+  if (key === "local") params.set("local", "1");
+  else if (key) params.set("example", key);
+  params.set("style", style);
+  if (handle.state().mode === "3d") params.set("view", "outside");
+  location.search = params.toString();
+}
+picker.onchange = () => {
+  if (picker.value === "open") {
+    picker.value = custom ? "local" : example;
+    $("#file").click();
+  } else navigate(picker.value);
+};
+$("#file").onchange = async (e) => {
+  try {
+    const source = await e.target.files[0].text();
+    const { plan } = resolveSource(source);
+    const error = plan.diagnostics.find((d) => d.severity === "error");
+    if (error) throw Error(error.message);
+    sessionStorage.setItem("plandl-viewer-file", source);
+    navigate("local");
+  } catch (error) {
+    $("#message").textContent = error.message;
+  } finally {
+    e.target.value = "";
+  }
+};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let style = "Modern",
+let style = Object.hasOwn(designs, query.get("style"))
+    ? query.get("style")
+    : "Modern",
   viewer,
   moving = false,
   previousSheet;
 
-const switches = new Map();
-let night = false;
+const restore = JSON.parse(sessionStorage.getItem("plandl-switch") || "null");
+sessionStorage.removeItem("plandl-switch");
+const switches = new Map(restore?.lights);
+let night = restore?.night ?? false;
 let previousLights;
 function syncLights() {
   const lamps = viewer.lamps;
@@ -37,6 +137,12 @@ function syncLights() {
     }
   }
   for (const l of lamps) l.button.setAttribute("aria-pressed", l.level >= 0.5);
+  const gates = viewer.doors.filter((d) => d.solid.id.startsWith("gate@"));
+  $("#gate").hidden = !gates.length;
+  $("#gate").onclick = () => {
+    const open = gates.some((d) => d.target === 0);
+    for (const d of gates) if (Boolean(d.target) !== open) viewer.toggleDoor(d);
+  };
   $("#night").setAttribute("aria-pressed", viewer.dusk >= 0.5);
   $("#rooms [data-mode=auto]").setAttribute(
     "aria-pressed",
@@ -47,8 +153,7 @@ class Demo extends Studio {
   constructor(host) {
     super(host);
     viewer = this;
-    this.demoGarden = true;
-    this.plan = resolveSource(JSON.stringify(house)).plan;
+    this.demoGarden = demo;
     this.night = night;
     this.switches = switches;
     this.onLights = syncLights;
@@ -56,7 +161,8 @@ class Demo extends Studio {
   }
 }
 const handle = mountViewer(root, {
-  source: JSON.stringify(house),
+  source,
+  placed: example === "site-three-houses" ? placed : undefined,
   ...(original ? {} : { three: async () => ({ PlanViewer3D: Demo }) }),
 });
 const stage = $(".plandl-stage");
@@ -89,6 +195,7 @@ for (const [i, [name, design]] of Object.entries(designs).entries()) {
 choose(style);
 
 function shot(look) {
+  if (!demo) return undefined;
   const k = Math.max(1.13, (1.34 * stage.clientHeight) / stage.clientWidth);
   const top = look === "top";
   return {
@@ -127,7 +234,8 @@ async function switchView(look) {
   const backwards = look === "plan",
     state = handle.state();
   if ((state.mode === "2d") === backwards) return;
-  const animated = !reduced.matches && !state.walk;
+  const animated = !reduced.matches;
+  if (backwards && viewer?.isWalking) viewer.stopWalk("top");
   moving = true;
   document.body.classList.add("moving");
   $("#message").textContent = "";
@@ -140,10 +248,12 @@ async function switchView(look) {
     if (!backwards) previousSheet = sheet();
     const anim =
       animated &&
+      demo &&
+      !state.walk &&
       previousSheet?.layout.span &&
       (!backwards || previousSheet.storey === state.storey);
     if (!backwards) previousSheet.storey = state.storey;
-    if (anim) {
+    if (anim || (animated && !backwards)) {
       overlay = previousSheet.copy.cloneNode(true);
       overlay.style.opacity = backwards ? 0 : 1;
       stage.append(overlay);
@@ -161,7 +271,30 @@ async function switchView(look) {
     }
     if (anim && viewer)
       await assemble(viewer, previousSheet.layout, overlay, backwards);
-    if (backwards) await handle.apply({ mode: "2d", sun: state.sun });
+    else if (animated && previousSheet) {
+      overlay ??= previousSheet.copy.cloneNode(true);
+      stage.append(overlay);
+      const frames = [
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(1.09)" },
+      ];
+      await overlay.animate(backwards ? frames.reverse() : frames, {
+        duration: 650,
+        easing: "ease-in-out",
+        fill: "both",
+      }).finished;
+    }
+    if (backwards) {
+      await handle.apply({ mode: "2d", sun: state.sun });
+      if (animated && !previousSheet)
+        await $(".plandl-drawing").animate(
+          [
+            { opacity: 0, transform: "scale(1.08)" },
+            { opacity: 1, transform: "scale(1)" },
+          ],
+          { duration: 550, easing: "ease-out" },
+        ).finished;
+    }
   } catch (error) {
     console.error(error);
     $("#message").textContent = error.message;
@@ -179,10 +312,27 @@ function closeLights() {
   $("#rooms").hidden = true;
   $("#lights").setAttribute("aria-expanded", "false");
 }
+const compare = $("#original");
+compare.textContent = original ? "⇄ Studio" : "⇄ Standard";
+compare.onclick = () => {
+  const url = new URL(location.href);
+  if (original) url.searchParams.delete("original");
+  else url.searchParams.set("original", "1");
+  url.searchParams.set("style", style);
+  sessionStorage.setItem(
+    "plandl-switch",
+    JSON.stringify({ view: handle.state(), lights: [...switches], night }),
+  );
+  location.replace(url);
+};
+if (restore) handle.apply(restore.view);
+else if (reviewState(review)) handle.apply(reviewState(review));
 if (original) {
   $("footer").remove();
-  $(".tools").remove();
-  handle.apply(JSON.parse(decodeURIComponent(location.hash.slice(1) || "{}")));
+  $("#replay").remove();
+  $("#lighting").remove();
+  if (!restore && !review && query.get("view") === "outside")
+    handle.apply({ mode: "3d", look: "outside" });
 } else {
   $("#lights").onclick = () => {
     $("#rooms").hidden = !$("#rooms").hidden;
@@ -209,20 +359,6 @@ if (original) {
       viewer.set(viewer.options);
     };
   }
-  $("#original").onclick = () => {
-    const state = handle.state();
-    if (state.mode === "2d")
-      Object.assign(state, {
-        mode: "3d",
-        look: "outside",
-        camera: shot("outside"),
-      });
-    window.open(
-      "/?original#" + encodeURIComponent(JSON.stringify(state)),
-      "_blank",
-      "noopener",
-    );
-  };
   $("#build").onclick = () =>
     switchView(handle.state().mode === "2d" ? "outside" : "plan");
   $("#replay").onclick = async () => {
@@ -239,6 +375,8 @@ if (original) {
       const b = e.target.closest(".plandl-mode button");
       if (!b) return;
       const plan = handle.state().mode === "2d";
+      // In 2D the native Walk control arms press-and-drag placement.
+      // Only an unplaced 3D walk uses the entrance flight.
       if (
         (plan && b.matches(".plandl-mode-3d,.plandl-mode-outside")) ||
         (!plan && b.matches(".plandl-mode-2d"))
@@ -256,4 +394,6 @@ if (original) {
     attributeFilter: ["data-stage-mode"],
   });
   sync();
+  if (!restore && !review && query.get("view") === "outside")
+    switchView("outside");
 }

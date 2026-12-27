@@ -2,6 +2,11 @@ import * as T from "three";
 
 // Colour, luminous strength, drop below ceiling and diffuser radius in metres.
 const profiles = {
+  DINING: [0xffc887, 3.7, 0.56, 0.27],
+  WC: [0xffe1be, 1.8, 0.12, 0.16],
+  OFFICE: [0xffecd5, 3.8, 0.18, 0.23],
+  SAUNA: [0xffb776, 1.45, 0.095, 0.15],
+  GARAGE: [0xfff0d6, 4.2, 0.11, 0.22],
   BEDROOM: [0xffb56d, 2.7, 0.34, 0.24],
   LIVING: [0xffc080, 4.4, 0.56, 0.31],
   KITCHEN: [0xffe3bc, 3.6, 0.19, 0.19],
@@ -16,13 +21,15 @@ export function layoutLights(plan, model, matrix) {
   const lights = [];
   const local = matrix.clone().invert();
   for (const room of plan.rooms) {
-    const storey = model.storeys.findIndex((s) => s.name === room.storey);
-    if (storey < 0 || !profiles[room.roomType]) continue;
+    const storey =
+      room.levelIndex ?? model.storeys.findIndex((s) => s.name === room.storey);
+    if (storey < 0 || !model.storeys[storey] || !profiles[room.roomType])
+      continue;
     const level = model.storeys[storey],
-      floor = level.elevation / 1000;
+      floor = (room.floor ?? level.elevation) / 1000;
     const { minX, maxX, minY, maxY } = room.bounds;
     const bounds = new T.Vector4(minX, maxX, minY, maxY).multiplyScalar(0.001);
-    const ceiling = floor + level.height / 1000 - 0.25;
+    const ceiling = floor + (room.roomHeight ?? level.height) / 1000 - 0.25;
     function add(type, point, suffix = "") {
       const [color, power, drop, radius] = profiles[type];
       const key = room.storey + "/" + room.name + suffix;
@@ -159,12 +166,12 @@ export function lightMaterials(materials, u) {
 }
 
 export function buildFixtures(v, plan) {
-  const frame = v.site.matrix;
+  const frame = new T.Matrix4();
   const u = v.lighting;
   u.lampLocal.value.copy(frame).invert();
   v.lamps = layoutLights(plan, v.model, frame);
   if (v.lamps.length > limit)
-    throw Error("This lighting preview supports up to 32 fixtures.");
+    v.lamps = v.lamps.sort((a, b) => b.power - a.power).slice(0, limit);
   u.lampCount.value = v.lamps.length;
   for (const [i, l] of v.lamps.entries()) {
     const { point, radius, drop } = l;

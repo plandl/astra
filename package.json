@@ -3,7 +3,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test.mjs"
+    "test": "node --test test.mjs survey.mjs",
+    "review": "node review.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

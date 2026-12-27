@@ -18,9 +18,10 @@ export function sheetLayout(root) {
     const margin = 500;
     const span =
       levels.length > 1
-        ? levels[1].transform.baseVal[0].matrix.e / 1.12
+        ? (levels[1].transform.baseVal[0]?.matrix.e ?? 0) / 1.12
         : svg.viewBox.baseVal.width - margin * 2;
-    const header = level.querySelector("text").getAttribute("font-size") * 2.2;
+    const header =
+      (level.querySelector("text")?.getAttribute("font-size") ?? 0) * 2.2;
     const center = new DOMPoint(
       margin + span / 2,
       (svg.viewBox.baseVal.height + header) / 2,
@@ -35,7 +36,7 @@ export function sheetLayout(root) {
 }
 
 export function phaseAt(t, phase, storey) {
-  const lag = storey * 0.035;
+  const lag = Math.min(5, Math.max(0, storey)) * 0.035;
   switch (phase) {
     case "base":
       return ease(t, 0.04, 0.26);
@@ -92,6 +93,7 @@ export function assemble(v, layout, overlay, backwards) {
   for (const object of [
     v.detail,
     v.ornaments,
+    v.near,
     v.garden,
     v.festive.group,
     ...v.spills.map((s) => s.mesh),
@@ -144,7 +146,11 @@ export function assemble(v, layout, overlay, backwards) {
       overlay.style.opacity = 1 - ease(t, 0.055, 0.225);
       const join = ease(t, 0.45, 0.7);
       for (const { parent, i, phase } of groups.values()) {
-        const storey = v.model.storeys[i],
+        const storey = v.model.storeys[i] ?? {
+            name: "",
+            elevation: 0,
+            height: 3000,
+          },
           p = layout.positions.get(storey.name);
         const h = storey.elevation / 1000;
         const f = phaseAt(t, phase, i);

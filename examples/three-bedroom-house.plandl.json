@@ -1,0 +1,289 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A single-storey house for a family of four. Its notes explain the language as it appears, so read it from the top.",
+    "grid":{
+      "note":"The grid lines after the one at 0, each in millimetres from it. A line is named by its index: x lines run 0 to 5 from left to right, y lines 0 to 6 up the drawing. The walls between rooms stand only on grid lines, so a line is added wherever one is needed. Inner walls are 100mm thick, outer walls 400mm.",
+      "lines_x":[3000,4800,7700,9300,11200],
+      "lines_y":[2600,3500,4800,6800,11200,14400]
+    },
+    "room:EntranceHall":{
+      "note":"A room is a rectangle of the grid, here from x line 1 to 2 and from y line 0 to 3. \"type\" sets the rules plandl check holds it to, and \"label\" is the name drawn.",
+      "label":"Entrance hall",
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,3],
+      "window":{
+        "note":"\"wall\" is a side of the room, as drawn. \"offset\" runs along it from the inside corner at its left or lower end. \"tall\" takes the glass down to the floor. The front door lies within this window, so it is set into it, with 400mm of glass beside it.",
+        "wall":"bottom",
+        "offset":100,
+        "width":1400,
+        "tall":true
+      },
+      "door":{
+        "note":"\"width\" is the hole in the wall: the leaf is 100mm narrower. \"hinge\" is as seen from inside this room. \"steps\" is the number of treads outside, down to the ground.",
+        "wall":"bottom",
+        "offset":500,
+        "width":1000,
+        "hinge":"left",
+        "steps":2
+      },
+      "hooks":{
+        "note":"Furniture stands on a wall too. \"width\" runs along the wall and \"depth\" out from it; each kind has a standard depth, used when none is written. Coat hooks hang 1.6m up, so a shoe bench may stand under them.",
+        "wall":"right",
+        "offset":1000,
+        "width":1200
+      },
+      "shoe_bench":{"wall":"right","offset":1000,"width":1200},
+      "wardrobe":{"wall":"right","offset":2300,"width":1100,"depth":600}
+    },
+    "room:Living":{
+      "note":"\"merge\" joins the kitchen to this room with no wall between them, and the drawing shows one name and one area for both. The kitchen keeps its own type and its own walls. The top wall is now one wall, so an offset on it counts from the kitchen's corner.",
+      "label":"Living room",
+      "type":"living",
+      "x":[1,3],
+      "y":[3,5],
+      "merge":["Kitchen"],
+      "window:1":{
+        "note":"French windows: a pair of glass doors, and a window of the same offset and width that carries their curtains.",
+        "wall":"top",
+        "offset":3000,
+        "width":2000,
+        "tall":true,
+        "curtains":true
+      },
+      "door":{"wall":"top","offset":3000,"width":2000,"leaves":2,"glass":true,"opening":"outward"},
+      "window:2":{"wall":"top","offset":5250,"width":1400},
+      "sofa":{
+        "note":"\"padding\" is the gap from the wall: the sofa stands 1.6m out from the left wall and faces the TV on the right one. \"chaise\" adds a long seat, here at the wall's upper end.",
+        "wall":"left",
+        "offset":0,
+        "padding":1600,
+        "width":2700,
+        "chaise":"end"
+      },
+      "table:1":{"wall":"left","offset":450,"padding":2850,"width":1000,"type":"coffee"},
+      "tv_stand":{"wall":"right","offset":50,"width":1800},
+      "cabinet":{"wall":"right","offset":2050,"width":1400,"depth":400},
+      "table:2":{
+        "note":"A round table is \"width\" across. It brings its chairs, one for every 650mm of its edge: six here.",
+        "wall":"top",
+        "offset":5250,
+        "padding":1000,
+        "width":1350,
+        "shape":"round"
+      }
+    },
+    "room:Kitchen":{
+      "note":"plandl check wants a sink, a cooktop or an oven, a fridge and a window in a room of this type.",
+      "type":"kitchen",
+      "x":[0,1],
+      "y":[4,5],
+      "window:1":{"wall":"left","offset":2200,"width":1200},
+      "window:2":{"wall":"top","offset":900,"width":1400},
+      "cabinet:1":{
+        "note":"The worktop. The cooktop and the sink lie wholly inside it on the same wall, so they are set into it.",
+        "wall":"left",
+        "offset":0,
+        "width":3200
+      },
+      "cooktop":{"wall":"left","offset":900,"width":800},
+      "sink":{"wall":"left","offset":2400,"width":800},
+      "dishwasher":{"wall":"left","offset":3200,"width":600},
+      "cabinet:2":{"wall":"left","offset":3800,"width":500},
+      "wall_cabinet:1":{
+        "note":"Wall cabinets and the hood hang over the worktop and take no floor. They stop where the window starts.",
+        "wall":"left",
+        "offset":0,
+        "width":850
+      },
+      "hood":{"wall":"left","offset":850,"width":900},
+      "wall_cabinet:2":{"wall":"left","offset":1750,"width":450},
+      "cabinet:3":{"wall":"bottom","offset":600,"width":1000},
+      "oven":{"wall":"bottom","offset":1600,"width":600},
+      "fridge":{"wall":"bottom","offset":2200,"width":700},
+      "wall_cabinet:3":{"wall":"bottom","offset":350,"width":1250},
+      "island":{
+        "note":"Kitchen units keep 1m of floor free in front of them, so the island's \"padding\" is the units' 600mm and that 1m. \"front\" is the side away from the wall: three stools fit along it.",
+        "wall":"left",
+        "offset":1600,
+        "padding":1600,
+        "width":1900,
+        "stools":"front"
+      }
+    },
+    "room:Utility":{
+      "type":"utility",
+      "x":[0,1],
+      "y":[3,4],
+      "window":{"wall":"left","offset":750,"width":700},
+      "washer:1":{
+        "note":"A washer, and a dryer beside it: a dryer is written as a washer too.",
+        "wall":"bottom",
+        "offset":0,
+        "width":600
+      },
+      "washer:2":{"wall":"bottom","offset":600,"width":600},
+      "sink":{"wall":"bottom","offset":1200,"width":800},
+      "wardrobe":{"wall":"bottom","offset":2000,"width":900,"depth":600},
+      "cabinet":{"wall":"top","offset":0,"width":2000,"depth":350}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[1,3],
+      "window":{"wall":"left","offset":1000,"width":700},
+      "bathtub":{"wall":"bottom","offset":0,"width":1700},
+      "shower":{"wall":"bottom","offset":1700,"width":1200,"depth":800},
+      "toilet":{"wall":"top","offset":200,"width":520},
+      "sink":{"wall":"top","offset":950,"width":900,"depth":500},
+      "mirror":{
+        "note":"A mirror hangs on the wall over the basin, as wide as it.",
+        "wall":"top",
+        "offset":950,
+        "width":900
+      }
+    },
+    "room:Study":{
+      "type":"office",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":750,"width":1400},
+      "desk":{"wall":"left","offset":0,"width":1450,"depth":700},
+      "cabinet":{"wall":"top","offset":0,"width":2000,"depth":350},
+      "armchair":{"wall":"bottom","offset":1950,"padding":100,"width":800}
+    },
+    "room:Hall":{"type":"circulation","x":[2,4],"y":[2,3]},
+    "room:Bedroom2":{
+      "label":"Bedroom 2",
+      "type":"bedroom",
+      "x":[2,3],
+      "y":[0,2],
+      "window":{"wall":"bottom","offset":600,"width":1400,"curtains":true},
+      "bed":{"wall":"top","offset":0,"width":900,"nightstands":"end"},
+      "desk":{"wall":"left","offset":200,"width":1200},
+      "wardrobe":{"wall":"right","offset":0,"width":1800,"depth":600}
+    },
+    "room:Bedroom3":{
+      "label":"Bedroom 3",
+      "type":"bedroom",
+      "x":[3,5],
+      "y":[0,2],
+      "window:1":{"wall":"bottom","offset":1300,"width":1400,"curtains":true},
+      "window:2":{"wall":"right","offset":700,"width":1000},
+      "bed":{
+        "note":"A bed's wall is the one its head is at. \"nightstands\" adds one of 450mm on each side, beyond \"width\". A double bed keeps 600mm free at its foot and at both sides.",
+        "wall":"left",
+        "offset":650,
+        "width":1400,
+        "nightstands":"both"
+      },
+      "wardrobe":{"wall":"top","offset":1200,"width":2200,"depth":600},
+      "cabinet":{"wall":"right","offset":500,"width":1400,"depth":450}
+    },
+    "room:Store":{
+      "type":"storage",
+      "x":[4,5],
+      "y":[2,3],
+      "cabinet:1":{"wall":"right","offset":0,"width":1200,"depth":450},
+      "cabinet:2":{"wall":"top","offset":0,"width":1350,"depth":300}
+    },
+    "room:WalkIn":{
+      "label":"Walk-in wardrobe",
+      "type":"storage",
+      "x":[3,4],
+      "y":[3,4],
+      "wardrobe":{"wall":"left","offset":0,"width":1900,"depth":600}
+    },
+    "room:MainBedroom":{
+      "label":"Main bedroom",
+      "type":"bedroom",
+      "x":[3,5],
+      "y":[4,5],
+      "window:1":{"wall":"top","offset":900,"width":1600,"curtains":true},
+      "window:2":{"wall":"right","offset":3400,"width":800},
+      "bed":{"wall":"right","offset":1250,"width":1600,"nightstands":"both"},
+      "desk":{
+        "note":"A vanity desk has its own mirror and chair.",
+        "wall":"left",
+        "offset":2600,
+        "width":1100,
+        "type":"vanity"
+      },
+      "cabinet":{"wall":"left","offset":100,"width":1500,"depth":450},
+      "mirror":{
+        "note":"\"tall\" makes a full-length mirror. Nothing may stand in front of it.",
+        "wall":"left",
+        "offset":1800,
+        "width":500,
+        "tall":true
+      }
+    },
+    "room:ShowerRoom":{
+      "label":"Shower room",
+      "type":"bathroom",
+      "x":[4,5],
+      "y":[3,4],
+      "window":{"wall":"right","offset":400,"width":600},
+      "shower":{
+        "note":"A quadrant shower stands in a corner of the room and opens on its curved front. \"corner\" says at which end of its wall that corner is: \"start\" is the left or lower end.",
+        "wall":"bottom",
+        "offset":0,
+        "width":900,
+        "shape":"quadrant",
+        "corner":"start"
+      },
+      "toilet":{"wall":"bottom","offset":1080,"width":520},
+      "sink":{"wall":"right","offset":1300,"width":600,"depth":450},
+      "mirror":{"wall":"right","offset":1300,"width":600}
+    },
+    "terrace:Terrace":{
+      "note":"Open ground with no walls. It reaches as far past its grid lines as the outer walls do. An offset counts from the edge of the ground.",
+      "x":[0,3],
+      "y":[5,6],
+      "table":{"wall":"bottom","offset":900,"padding":1250,"width":1800},
+      "lounger:1":{"wall":"bottom","offset":5900,"width":700},
+      "lounger:2":{"wall":"bottom","offset":7200,"width":700},
+      "steps":{
+        "note":"The floor is above the lawn, so steps lead down to it, in line with the French windows. Without \"offset\" and \"width\" they take the whole side.",
+        "wall":"top",
+        "offset":3400,
+        "width":2000
+      }
+    },
+    "opening:EntranceHall-Living":{
+      "note":"A doorway with no door, in the wall the two rooms share. \"at\" places it at the \"start\" of that wall (the default), its \"center\" or its \"end\".",
+      "between":["EntranceHall","Living"],
+      "width":1200,
+      "at":"end"
+    },
+    "opening:EntranceHall-Hall":{"between":["EntranceHall","Hall"],"width":1100,"at":"center"},
+    "door:EntranceHall-Study":{
+      "note":"A door swings into the second room it names, so write the hall first.",
+      "between":["EntranceHall","Study"],
+      "width":800,
+      "at":"end"
+    },
+    "door:EntranceHall-Bathroom":{"between":["EntranceHall","Bathroom"],"width":800,"at":"end"},
+    "door:Living-Utility":{
+      "note":"The utility room meets the living room and its kitchen on two walls. \"side\" picks one of them: the utility room's right wall.",
+      "between":["Living","Utility"],
+      "side":"right",
+      "width":800,
+      "at":"end"
+    },
+    "door:Hall-Bedroom2":{"between":["Hall","Bedroom2"],"width":800,"at":"end"},
+    "door:Hall-Bedroom3":{"between":["Hall","Bedroom3"],"width":800},
+    "door:Hall-Store":{"between":["Hall","Store"],"width":750},
+    "door:Hall-WalkIn":{"between":["Hall","WalkIn"],"width":800,"at":"end"},
+    "opening:WalkIn-MainBedroom":{"between":["WalkIn","MainBedroom"],"width":800,"at":"end"},
+    "door:ShowerRoom-MainBedroom":{
+      "note":"A pocket door slides into the wall and swings into neither room, so the shower room keeps its floor free. \"slide\" is the end of the wall it opens towards.",
+      "between":["ShowerRoom","MainBedroom"],
+      "width":750,
+      "type":"pocket",
+      "slide":"end"
+    },
+    "roof":{"type":"hip","pitch":22}
+  }
+}

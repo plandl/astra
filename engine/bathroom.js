@@ -12,7 +12,7 @@ export function bathroomModel(model, plan) {
             r.storey === f.storey,
         ),
       )
-      .map((f) => ["furniture@" + f.location.line, f.type]),
+      .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f.type]),
   );
   return {
     ...model,
@@ -91,6 +91,16 @@ export function bathroomParts(s, style) {
   const p = s.parts,
     rect = s.footprint,
     z = s.bottom;
+  // Keep shaped showers, half baths and alternate basins as compiled.
+  const count = { SHOWER: 7, BATHTUB: 7, TOILET: 4, SINK: 17 }[s.bathFixture];
+  if (!count || p.length !== count || rect.length !== 4) return p;
+  if (
+    s.bathFixture === "SHOWER" &&
+    (p[2].material !== "glass" ||
+      p[3].material !== "glass" ||
+      p[6].material !== "metal")
+  )
+    return p;
   switch (s.bathFixture) {
     case "BATHTUB": {
       const base = z + (country ? 105 : deco ? 75 : 0);

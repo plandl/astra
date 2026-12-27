@@ -1,0 +1,221 @@
+{
+  "version":"1.0",
+  "plan:Showroom":{
+    "note":"A stair maker's showroom. Six stairs, each turning its own way, rise from the ground floor to one gallery.",
+    "grid":{"lines_x":[3000,4600,7000,10000,12000],"lines_y":[3400,5900,8400]},
+    "gridline:Forecourt":{"y":-1800},
+    "gridline:LeftFlight":{
+      "note":"The inner edge of the flights along the left wall: 50 for the wall and 900 for the flight. The lines after it are such edges too.",
+      "x":950
+    },
+    "gridline:RightFlight":{"x":9050},
+    "gridline:FrontFlight":{"y":950},
+    "gridline:CLandingRight":{"x":2050},
+    "gridline:CLandingBack":{"y":7450},
+    "gridline:CWindersLeft":{"x":8050},
+    "gridline:CWindersRight":{"x":8950},
+    "gridline:CWindersBack":{"y":7350},
+    "storey:Ground":{
+      "label":"Ground floor",
+      "level":0,
+      "height":3000,
+      "room:Reception":{
+        "x":[1,3],
+        "y":[0,1],
+        "window":{"wall":"bottom","offset":200,"width":3500,"tall":"ceiling"},
+        "door":{"wall":"bottom","offset":1150,"width":1600,"leaves":2,"glass":true},
+        "desk":{"wall":"bottom","offset":950,"padding":2450,"width":2000,"depth":700}
+      },
+      "room:Hall":{
+        "label":"Display hall",
+        "x":[0,5],
+        "y":[1,2],
+        "window:1":{"wall":"left","offset":500,"width":1400,"tall":true},
+        "window:2":{"wall":"right","offset":500,"width":1400,"tall":true},
+        "cabinet":{"wall":"top","offset":4100,"width":1800,"depth":400},
+        "table:1":{"wall":"bottom","offset":1050,"padding":900,"width":1800,"depth":600,"chairs":[]},
+        "table:2":{"wall":"bottom","offset":7050,"padding":900,"width":1800,"depth":600,"chairs":[]},
+        "plant:1":{"wall":"bottom","offset":100,"width":700,"type":"palm"},
+        "plant:2":{"wall":"bottom","offset":9100,"width":700,"type":"palm"}
+      },
+      "room:WC":{
+        "type":"wc",
+        "x":[1,2],
+        "y":[2,3],
+        "window":{"wall":"top","offset":500,"width":500},
+        "toilet":{"wall":"top","offset":490,"width":520},
+        "sink":{"wall":"right","offset":550,"width":500,"depth":420}
+      },
+      "room:Store":{
+        "type":"storage",
+        "x":[2,3],
+        "y":[2,3],
+        "window":{"wall":"top","offset":600,"width":1000},
+        "cabinet:1":{"wall":"left","offset":0,"width":2400,"depth":500},
+        "cabinet:2":{"wall":"right","offset":1000,"width":1400,"depth":400}
+      },
+      "stair:LLanding":{
+        "note":"The first flight climbs to the left, along the shop window. At the landing in the corner you turn right.",
+        "label":"L, landing",
+        "x":[0,1],
+        "y":[0,1],
+        "up":"left",
+        "shape":"l",
+        "turn":"right",
+        "window":{"wall":"bottom","offset":300,"width":2300,"tall":"ceiling"},
+        "opening:1":{"wall":"right","offset":900,"width":2400},
+        "opening:2":{"wall":"top","offset":900,"width":2000},
+        "armchair:1":{"wall":"bottom","offset":950,"padding":950,"width":700,"depth":750},
+        "table":{"wall":"bottom","offset":1700,"padding":1050,"width":450,"depth":450,"type":"coffee"},
+        "armchair:2":{"wall":"bottom","offset":2200,"padding":950,"width":700,"depth":750}
+      },
+      "stair:LWinders":{
+        "note":"The same L turning left, with three winder steps in the corner instead of a landing.",
+        "label":"L, winders",
+        "x":[3,4],
+        "y":[0,1],
+        "up":"right",
+        "shape":"l",
+        "turn":"left",
+        "winders":true,
+        "window":{"wall":"bottom","offset":300,"width":2300,"tall":"ceiling"},
+        "opening:1":{"wall":"left","offset":900,"width":2400},
+        "opening:2":{"wall":"top","offset":0,"width":2000},
+        "cabinet":{"wall":"right","offset":950,"padding":950,"width":2200,"depth":450}
+      },
+      "stair:CLanding":{
+        "note":"Two turns to the right, a landing at each, so you step off facing the way you came from.",
+        "label":"C, landings",
+        "x":[0,1],
+        "y":[2,3],
+        "up":"top",
+        "shape":"c",
+        "turn":"right",
+        "opening":{"wall":"bottom","offset":900,"width":1100}
+      },
+      "stair:CWinders":{
+        "note":"The same C turning left on winders, with flights 1000 wide; without \"width\" they are 900.",
+        "label":"C, winders",
+        "x":[3,4],
+        "y":[2,3],
+        "up":"top",
+        "shape":"c",
+        "turn":"left",
+        "winders":true,
+        "width":1000,
+        "opening":{"wall":"bottom","offset":1000,"width":900}
+      },
+      "stair:UWinders":{
+        "note":"The smallest rectangle of the six: two flights side by side and six winders across the end.",
+        "label":"U, winders",
+        "x":[4,5],
+        "y":[2,3],
+        "up":"top",
+        "shape":"u",
+        "turn":"left",
+        "winders":true,
+        "opening":{"wall":"bottom","offset":0,"width":950}
+      },
+      "stair:ULast":{
+        "note":"\"last\" makes the second flight the shorter one. The floor in front of it is a landing upstairs, and open to the hall below.",
+        "label":"U, short",
+        "x":[4,5],
+        "y":[0,1],
+        "up":"bottom",
+        "shape":"u",
+        "turn":"right",
+        "last":1400,
+        "opening":{"wall":"top","offset":0,"width":950}
+      },
+      "terrace:Forecourt":{
+        "x":[1,3],
+        "y":["Forecourt",0],
+        "steps":{"wall":"bottom"},
+        "plant:1":{"wall":"top","offset":150,"padding":50,"width":700,"type":"palm"},
+        "plant:2":{"wall":"top","offset":3850,"padding":50,"width":700,"type":"palm"}
+      },
+      "opening:Reception-Hall":{"between":["Reception","Hall"],"width":3900,"at":"center"},
+      "door:Hall-WC":{"between":["Hall","WC"],"width":900,"hinge":"right","opening":"outward"},
+      "door:Hall-Store":{"between":["Hall","Store"],"width":900,"at":"end","hinge":"left"},
+      "opening:Reception-LLanding":{
+        "note":"The way onto a stair is an opening across the end of its first flight. Upstairs another one, across the end of the last flight, leads off it.",
+        "between":["Reception","LLanding"],
+        "width":800
+      },
+      "opening:Reception-LWinders":{"between":["Reception","LWinders"],"width":800},
+      "opening:Hall-CLanding":{"between":["Hall","CLanding"],"width":800},
+      "opening:Hall-CWinders":{"between":["Hall","CWinders"],"width":900,"at":"end"},
+      "opening:Hall-UWinders":{"between":["Hall","UWinders"],"width":800,"at":"end"},
+      "opening:Hall-ULast":{"between":["Hall","ULast"],"width":800,"at":"end"}
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "level":1,
+      "height":3000,
+      "room:Gallery":{
+        "type":"circulation",
+        "x":[0,5],
+        "y":[1,2],
+        "window:1":{"wall":"left","offset":500,"width":1400},
+        "window:2":{"wall":"right","offset":500,"width":1400},
+        "opening:CLanding":{"wall":"top","offset":2050,"width":800},
+        "cabinet":{"wall":"bottom","offset":4200,"width":2700,"depth":400},
+        "armchair:1":{"wall":"top","offset":3400,"padding":50,"width":700,"depth":750},
+        "table":{"wall":"top","offset":4150,"padding":150,"width":450,"depth":450,"type":"coffee"},
+        "armchair:2":{"wall":"top","offset":4650,"padding":50,"width":700,"depth":750},
+        "plant:1":{"wall":"top","offset":50,"padding":50,"width":700},
+        "plant:2":{"wall":"top","offset":9000,"padding":50,"width":700},
+        "bench":{"wall":"right","offset":300,"width":1800,"depth":450}
+      },
+      "room:Meeting":{
+        "label":"Meeting room",
+        "x":[1,3],
+        "y":[0,1],
+        "window":{"wall":"bottom","offset":200,"width":3500,"tall":true},
+        "table":{"wall":"bottom","offset":1050,"padding":900,"width":1800,"depth":900},
+        "cabinet":{"wall":"top","offset":2400,"width":1500,"depth":400}
+      },
+      "room:Office":{
+        "type":"office",
+        "x":[1,3],
+        "y":[2,3],
+        "window":{"wall":"top","offset":700,"width":2500},
+        "desk:1":{"wall":"top","offset":700,"width":1400,"depth":700},
+        "desk:2":{"wall":"top","offset":2100,"width":1400,"depth":700},
+        "cabinet":{"wall":"left","offset":0,"width":1600,"depth":400}
+      },
+      "void:LeftWell":{
+        "note":"No floor inside this L upstairs, so from the gallery you look down on the steps, over a railing. The other L and the two Cs have such a well too.",
+        "label":"Void",
+        "x":["LeftFlight",1],
+        "y":["FrontFlight",1]
+      },
+      "void:RightWell":{"label":"Void","x":[3,"RightFlight"],"y":["FrontFlight",1]},
+      "void:CLandingWell":{
+        "note":"It parts the wall between the C and the gallery in two equal pieces, and \"between\" would take the left one, at the foot. So the opening at the head is written in the gallery: opening:CLanding.",
+        "label":"Void",
+        "x":["LeftFlight","CLandingRight"],
+        "y":[2,"CLandingBack"]
+      },
+      "void:CWindersWell":{"label":"Void","x":["CWindersLeft","CWindersRight"],"y":[2,"CWindersBack"]},
+      "door:Gallery-Meeting":{"between":["Gallery","Meeting"],"width":900,"hinge":"left","glass":true},
+      "door:Gallery-Office":{"between":["Gallery","Office"],"width":900,"at":"end","hinge":"left"},
+      "opening:Gallery-LLanding":{"between":["Gallery","LLanding"],"width":800},
+      "opening:Gallery-LWinders":{"between":["Gallery","LWinders"],"width":800,"at":"end"},
+      "opening:Gallery-CWinders":{"between":["Gallery","CWinders"],"width":900},
+      "opening:Gallery-UWinders":{"between":["Gallery","UWinders"],"width":800},
+      "opening:Gallery-ULast":{"between":["Gallery","ULast"],"width":800},
+      "opening:Gallery-CLandingWell":{"between":["Gallery","CLandingWell"],"width":1000,"at":"center"},
+      "opening:Gallery-CWindersWell":{"between":["Gallery","CWindersWell"],"width":800,"at":"center"},
+      "opening:Gallery-LeftWell":{"between":["Gallery","LeftWell"],"width":1950,"at":"center"},
+      "opening:Gallery-RightWell":{"between":["Gallery","RightWell"],"width":1950,"at":"center"},
+      "window:LLanding":{"wall":"LLanding.bottom","offset":300,"width":2300},
+      "window:LWinders":{"wall":"LWinders.bottom","offset":300,"width":2300},
+      "window:ULast":{"wall":"ULast.bottom","offset":450,"width":1000},
+      "window:CLanding":{"wall":"CLanding.top","offset":700,"width":1500},
+      "window:CWinders":{"wall":"CWinders.top","offset":700,"width":1500},
+      "window:UWinders":{"wall":"UWinders.top","offset":450,"width":1000},
+      "roof":{"type":"hip","pitch":25}
+    }
+  }
+}

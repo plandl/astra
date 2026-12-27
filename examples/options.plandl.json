@@ -1,0 +1,160 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"One house, several ways to build and furnish it. An object whose key ends in :group:option is in the plan only when that option is picked, with all that stands in it. Every other object is always there.",
+    "grid":{"lines_x":[4700,6300,9800],"lines_y":[2900,5500,6500,7000,10200,12000]},
+    "group:Second_room":{
+      "note":"Radio buttons: exactly one option is picked, at first the default.",
+      "default":"Child"
+    },
+    "group:Kitchen":{
+      "note":"Open has an island and a wide opening to the living room; Closed has a table and a pair of glass doors. Each has a cupboard of its own on the left wall.",
+      "label":"Kitchen and living room",
+      "default":"Open"
+    },
+    "group:Outside":{
+      "note":"Checkboxes: any of the options, or none. The default is a list.",
+      "pick":"any",
+      "default":["Porch","Back_terrace"]
+    },
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[2,5],
+      "door":{
+        "note":"The front door is on the wall of the hall, so it stays with a porch in front of it or without.",
+        "wall":"top",
+        "offset":400,
+        "width":1000,
+        "hinge":"right"
+      },
+      "hooks":{"wall":"left","offset":2300,"width":1200},
+      "shoe_bench":{"wall":"left","offset":2300,"width":1200},
+      "mirror":{"wall":"right","offset":2650,"width":500,"tall":true}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[0,1],
+      "y":[4,5],
+      "window":{"wall":"top","offset":2000,"width":1600},
+      "washer":{"wall":"top","offset":0,"width":600},
+      "cabinet:1":{"wall":"top","offset":600,"width":600},
+      "oven":{"wall":"top","offset":1200,"width":600},
+      "hood":{"wall":"top","offset":1200,"width":600},
+      "cabinet:2":{"wall":"top","offset":1800,"width":1600},
+      "sink":{"wall":"top","offset":2500,"width":800},
+      "dishwasher":{"wall":"top","offset":3400,"width":600},
+      "fridge":{"wall":"top","offset":4000,"width":600},
+      "island:1:Kitchen:Open":{"wall":"top","offset":1700,"padding":1700,"width":1600,"stools":"front"},
+      "cabinet:3:Kitchen:Open":{"wall":"left","offset":0,"width":1400},
+      "cabinet:3:Kitchen:Closed":{"wall":"left","offset":0,"width":1400,"depth":350},
+      "table:1:Kitchen:Closed":{"wall":"bottom","offset":1450,"width":1200,"depth":700,"chairs":["front","start","end"]}
+    },
+    "room:Living":{
+      "type":"living",
+      "label":"Living room",
+      "x":[0,1],
+      "y":[1,4],
+      "window:1":{"wall":"left","offset":1300,"width":1400},
+      "window:2":{"wall":"bottom","offset":2500,"width":2000,"tall":true},
+      "door:1:Outside:Back_terrace":{
+        "note":"Set into the tall window, which is there with the terrace or without.",
+        "wall":"bottom",
+        "offset":2500,
+        "width":1000,
+        "hinge":"right",
+        "glass":true
+      },
+      "sofa":{"wall":"bottom","offset":0,"width":2300,"chaise":"start"},
+      "table:1":{"wall":"bottom","offset":1200,"padding":1200,"width":750,"shape":"round","type":"coffee"},
+      "tv_stand":{"wall":"top","offset":300,"width":1400},
+      "table:2":{"wall":"right","offset":1250,"padding":800,"width":1400,"depth":800,"chairs":["front","back"]}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[1,2],
+      "window":{"wall":"bottom","offset":950,"width":500},
+      "sink":{"wall":"left","offset":1700,"width":700,"depth":450},
+      "mirror":{"wall":"left","offset":1700,"width":700},
+      "toilet":{"wall":"right","offset":1080,"width":520},
+      "shower":{"wall":"bottom","offset":0,"width":900}
+    },
+    "room:Bedroom":{
+      "type":"bedroom",
+      "label":"Main bedroom",
+      "x":[2,3],
+      "y":[3,5],
+      "window":{"wall":"top","offset":1200,"width":1400,"curtains":true},
+      "bed":{"wall":"right","offset":1000,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"left","offset":1400,"width":2200}
+    },
+    "room:Room2:Second_room:Child":{
+      "note":"The second room is written once in each option, always under the name Room2.",
+      "type":"bedroom",
+      "label":"Child's room",
+      "x":[2,3],
+      "y":[1,3],
+      "bed":{"wall":"left","offset":0,"width":900},
+      "desk":{"wall":"right","offset":600,"width":1200},
+      "cabinet":{"wall":"left","offset":1100,"width":1400,"depth":400}
+    },
+    "room:Room2:Second_room:Guest":{
+      "type":"bedroom",
+      "label":"Guest room",
+      "x":[2,3],
+      "y":[1,3],
+      "bed":{"wall":"left","offset":500,"width":1600,"nightstands":"both"},
+      "armchair":{"wall":"right","offset":400,"width":800,"depth":800}
+    },
+    "room:Room2:Second_room:Office":{
+      "type":"office",
+      "label":"Office",
+      "x":[2,3],
+      "y":[1,3],
+      "window":{"wall":"bottom","offset":300,"width":1400},
+      "desk":{"wall":"bottom","offset":200,"width":1600,"depth":700},
+      "sofa":{"wall":"right","offset":150,"width":2000},
+      "cabinet":{"wall":"left","offset":1300,"width":1200,"depth":350}
+    },
+    "window:1":{
+      "note":"In all three versions of the second room, so written once, in the plan, on a wall of Room2.",
+      "wall":"Room2.right",
+      "offset":600,
+      "width":1400
+    },
+    "wardrobe:1":{"wall":"Room2.top","offset":1800,"width":1600,"depth":600},
+    "terrace:Porch:Outside:Porch":{
+      "x":[1,2],
+      "y":[5,6],
+      "bench":{"wall":"left","offset":300,"width":1200,"depth":400},
+      "steps":{"wall":"top"}
+    },
+    "terrace:Terrace:Outside:Back_terrace":{
+      "x":[0,2],
+      "y":[0,1],
+      "lounger:1":{"wall":"top","offset":300,"width":700},
+      "lounger:2":{"wall":"top","offset":1500,"width":700},
+      "table":{"wall":"top","offset":5000,"padding":1000,"width":1400,"chairs":["front","back"]},
+      "steps":{"wall":"bottom","offset":2600,"width":1600}
+    },
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"start","hinge":"left"},
+    "door:Hall-Room2":{"between":["Hall","Room2"],"width":800,"at":"end","hinge":"right"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":700,"at":"end","type":"pocket"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1200,"at":"center"},
+    "opening:Living-Kitchen:Kitchen:Open":{"between":["Living","Kitchen"],"width":2700,"at":"end"},
+    "door:Living-Kitchen:Kitchen:Closed":{
+      "between":["Living","Kitchen"],
+      "width":1200,
+      "at":"end",
+      "leaves":2,
+      "glass":true
+    },
+    "roof:1":{"type":"gable","pitch":30},
+    "roof:2:Outside:Porch:Outside:Porch_roof":{
+      "note":"Two options in one key: the porch roof is there only when both are picked, as it needs the porch.",
+      "over":"Porch",
+      "type":"gable"
+    }
+  }
+}

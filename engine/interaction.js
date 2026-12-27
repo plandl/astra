@@ -40,6 +40,7 @@ import {
   STEP_UP,
   WalkWorld,
 } from "../node_modules/@plandl/3d/dist/walk.js";
+import { arc, threshold } from "./course.js";
 import { flyoverAt } from "../node_modules/@plandl/3d/dist/flyover.js";
 import {
   HANDOVER,
@@ -70,8 +71,8 @@ const CAR_LAMPS = {
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
 const VIEW_FOV = 40;
 const WALK_FOV = 70;
-const VIEW_FLIGHT = 700;
-const WALK_FLIGHT = 1000;
+const VIEW_FLIGHT = 1450;
+const WALK_FLIGHT = 2200;
 const MIRROR_LIMIT = { desktop: 2, phone: 1 };
 const MIRROR_RESOLUTION = { desktop: 0.75, phone: 0.5 };
 /** How far away a mirror still reflects, and how far above or below the eyes it may hang, m. */
@@ -305,7 +306,7 @@ export class Interaction {
     );
   }
   /**
-   * Walks into the model on a storey (index, lowest first): the camera goes to eye height in its biggest room, every
+   * Walks from the entrance on first entry, or to the 2D point selected by the user. Once inside, every
    * storey and the roof are shown, and doors stand open. On a site, `plan` names the placed plan to walk into (its PLAN
    * line's NAME), on its ground floor when it has no such storey; without it, while walking, you stay in the house you
    * are in, and otherwise go into the biggest room among the houses. While walking, the camera flies to the new
@@ -316,6 +317,16 @@ export class Interaction {
    */
   startWalk(storey = this.model?.groundStorey ?? 0, plan, at) {
     if (!this.model) return false;
+    if (!this.walking && !at) {
+      const spot = new WalkWorld(this.model).entrance();
+      if (spot)
+        return this.walkTo(
+          this.walkWorld(this.model),
+          spot,
+          spot.house,
+          threshold(this.model, spot),
+        );
+    }
     const ground = this.model.groundStorey ?? 0;
     const world = this.walkWorld(this.model);
     const current = this.walking;
@@ -353,7 +364,7 @@ export class Interaction {
     return this.walkTo(world, walker, plan ?? house);
   }
   /** Puts the walker down in `world` (in placed plan `house`, on a site), flying there from the view or the walk now. */
-  walkTo(world, walker, house) {
+  walkTo(world, walker, house, entry) {
     if (!this.model) return false;
     const current = this.walking;
     if (current) cancelAnimationFrame(current.loop);
@@ -378,6 +389,10 @@ export class Interaction {
       walking.switching = false;
       this.set(this.options);
       this.place();
+      if (entry && !reducedMotion()) {
+        walking.target = entry;
+        this.walkLoop();
+      }
     };
     if (current) {
       // Already inside: fly to the other storey, up and over the roofs to another house, or straight there with
@@ -459,16 +474,40 @@ export class Interaction {
     );
     const instant = duration <= 0 || reducedMotion();
     const start = performance.now();
+    const { min, max } = this.model.bounds;
+    const focus = new Vector3(
+      (min.x + max.x) / 2000,
+      (min.y + max.y) / 2000,
+      0,
+    );
+    const path = arc(from.position, to.position, focus, max.z / 1000);
+    const a = poseOf(from),
+      b = poseOf({ ...to, quaternion: turned });
+    const yaw = Math.atan2(
+      Math.sin(b.heading - a.heading),
+      Math.cos(b.heading - a.heading),
+    );
     const course = (now) => {
-      const t = instant
-        ? 1
-        : Math.min(1, Math.max(0, (now - start) / duration));
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      return {
-        position: from.position.clone().lerp(to.position, eased),
-        quaternion: from.quaternion.clone().slerp(turned, eased),
-        fov: from.fov + (to.fov - from.fov) * eased,
-      };
+      if (instant || now >= start + duration)
+        return { ...to, quaternion: turned };
+      const t = Math.max(0, (now - start) / duration);
+      const f = t * t * (3 - 2 * t);
+      const position = path(f);
+      const levelPitch = a.pitch + (b.pitch - a.pitch) * f;
+      const aimPitch = Math.atan2(
+        1.5 - position.z,
+        Math.hypot(position.x - focus.x, position.y - focus.y),
+      );
+      const pose = cameraAt(
+        {
+          ...position,
+          heading: a.heading + yaw * f,
+          pitch:
+            levelPitch + (aimPitch - levelPitch) * Math.sin(Math.PI * f) ** 2,
+        },
+        this.camera.up,
+      );
+      return { ...pose, fov: from.fov + (to.fov - from.fov) * f };
     };
     this.follow(course, instant ? start : start + duration, () => {
       if (!this.walking) {

@@ -1,0 +1,216 @@
+import * as T from "three";
+import { treeType } from "@plandl/core/geometry";
+
+export function treeSpecs(plan, model) {
+  const byId = new Map(model.solids.map((s) => [s.id, s]));
+  const trees = [];
+  for (const item of plan.furniture) {
+    if (item.type !== "TREE") continue;
+    const id = (item.prefix ?? "") + "furniture@" + item.location.line;
+    const crown = byId.get(id),
+      base = byId.get(id + ":trunk");
+    if (!base || !crown) continue;
+    const xs = crown.footprint.map((p) => p.x),
+      ys = crown.footprint.map((p) => p.y);
+    trees.push({
+      id,
+      x: (Math.min(...xs) + Math.max(...xs)) / 2000,
+      y: (Math.min(...ys) + Math.max(...ys)) / 2000,
+      z: base.bottom / 1000,
+      r: (Math.max(...xs) - Math.min(...xs)) / 2000,
+      h: (crown.top - base.bottom) / 1000,
+      base: (crown.bottom - base.bottom) / 1000,
+      type: treeType(item),
+    });
+  }
+  return trees;
+}
+
+// The alpha mask is a spray of individual leaves. Mipmaps keep the distant
+// silhouette soft and the same cutout also casts the sun shadow.
+function spray(needle) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext("2d");
+  function stem(x, y, u, v, width) {
+    c.strokeStyle = "#8c8963";
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(u, v);
+    c.stroke();
+  }
+  stem(128, 256, 128, 12, 4);
+  for (let i = 0; i < 16; i++) {
+    const sign = i % 2 ? 1 : -1,
+      y = 246 - 14 * i,
+      w = (0.37 + 0.63 * Math.sin(i * 0.21)) * 92 * sign;
+    stem(128, y, 128 + w, y - 45, 2);
+    for (let j = 1; j <= 15; j++) {
+      const t = j / 16;
+      c.fillStyle = ["#c2d091", "#f7f6c0", "#abb784", "#e4ebbb"][j % 4];
+      c.beginPath();
+      c.ellipse(
+        128 + t * w,
+        y - 45 * t,
+        needle ? 2.4 : 7,
+        needle ? 18 : 14,
+        sign * (j % 2 ? 0.22 : 1.4),
+        0,
+        2 * Math.PI,
+      );
+      c.fill();
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
+const up = new T.Vector3(0, 0, 1);
+export function grove(trees, style, context = false) {
+  const group = new T.Group(),
+    batches = new Map(),
+    dummy = new T.Object3D();
+  function add(key, p, q, w, h, color, roll = 0) {
+    const dir = q.clone().sub(p);
+    dummy.position.lerpVectors(p, q, 0.5);
+    dummy.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+    dummy.rotateZ(roll);
+    dummy.scale.set(w, h, dir.length());
+    dummy.updateMatrix();
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push([dummy.matrix.clone(), new T.Color(color)]);
+  }
+  for (const { x, y, z, h, r, base, type } of trees) {
+    let seed = Math.round(x * 99991 + y * 3347 + h * 359);
+    const rand = () =>
+      (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+    const birch = type === "BIRCH",
+      pine = type === "CONIFER",
+      palm = type === "PALM";
+    const bark = birch ? 0xded9c8 : palm ? 0x937054 : 0x604935;
+    const green = pine
+      ? 0x38604c
+      : palm
+        ? 0x659140
+        : birch
+          ? 0x94b858
+          : type === "FRUIT"
+            ? 0x699448
+            : style === "Country"
+              ? 0x7b993f
+              : style === "Modern"
+                ? 0x578247
+                : 0x417354;
+    const at = (a, d, v) =>
+      new T.Vector3(x + Math.cos(a) * d, y + Math.sin(a) * d, z + v);
+    const stem = (p, q, d) => add("wood", p, q, d, d, bark);
+    const thick = Math.min(0.21, h * (birch ? 0.013 : 0.023));
+    const depth = h - base;
+    const trunk = at(0, 0, base + (palm ? depth * 0.42 : 0));
+    stem(at(0, 0, 0), trunk, thick);
+    if (!palm) stem(trunk, at(0, 0, h - 0.12), thick * 0.53);
+    const n = pine ? 76 : palm ? 20 : 24;
+    for (let i = 0; i < n; i++) {
+      const t = i / n,
+        a = i * 2.4 + rand() * 0.48;
+      const reach = pine
+        ? (1 - t) * 0.97
+        : palm
+          ? 1 - 0.66 * t
+          : Math.sqrt(1 - (2 * t - 1) ** 2) * 0.83;
+      const origin = at(
+        0,
+        0,
+        base + depth * (palm ? 0.42 : pine ? t : t * 0.74),
+      );
+      const tip = at(
+        a,
+        r * reach * (0.74 + rand() * 0.24),
+        base +
+          depth * (pine ? t * 0.92 : palm ? 0.1 + t * 0.85 : 0.14 + t * 0.69),
+      );
+      const elbow = origin.clone().lerp(tip, 0.48);
+      elbow.z += (palm ? 0.31 : pine ? -0.025 : 0.045) * depth;
+      stem(origin, elbow, thick * (pine ? 0.18 : 0.34));
+      stem(elbow, tip, thick * 0.16);
+      const count = pine ? 9 : palm ? 10 : context ? 8 : 24;
+      for (let j = 0; j < count; j++) {
+        const k = j / count,
+          b = a + rand() * 2.6 - 1.3;
+        const start = elbow.clone().lerp(tip, k);
+        const size = pine
+          ? Math.min(r * 0.8, depth * 0.2) * (1 - t * 0.69)
+          : palm
+            ? r * 0.27
+            : Math.min(r * 0.55, depth * 0.37);
+        const end = start
+          .clone()
+          .add(
+            new T.Vector3(
+              Math.cos(b),
+              Math.sin(b),
+              pine ? 0.65 : palm ? -0.28 : rand() * 1.85 - 0.45,
+            ).multiplyScalar(size * (0.45 + 0.55 * rand())),
+          );
+        const radial = Math.hypot(end.x - x, end.y - y);
+        if (radial > r) {
+          end.x = x + ((end.x - x) * r) / radial;
+          end.y = y + ((end.y - y) * r) / radial;
+        }
+        end.z = T.MathUtils.clamp(end.z, z + base, z + h);
+        if (j % 4 === 0 && !pine && !palm) stem(start, end, thick * 0.079);
+        const tint = new T.Color(green).multiplyScalar(
+          (0.65 + rand() * 0.63) * (0.75 + t * 0.5),
+        );
+        add(
+          pine ? "needles" : palm ? "fronds" : "leaves",
+          start,
+          end,
+          size * (context ? 1.2 : 0.83),
+          1,
+          tint,
+          rand() * Math.PI,
+        );
+      }
+    }
+  }
+  for (const [key, items] of batches) {
+    const wood = key === "wood";
+    const geo = wood
+      ? new T.CylinderGeometry(0.48, 1, 1, 7).rotateX(Math.PI / 2)
+      : new T.PlaneGeometry().rotateX(Math.PI / 2);
+    const mat = new T.MeshStandardMaterial(
+      wood
+        ? { roughness: 1 }
+        : {
+            map: spray(key !== "leaves"),
+            side: T.DoubleSide,
+            alphaTest: 0.34,
+            roughness: 1,
+            emissive: 0x101907,
+          },
+    );
+    const mesh = new T.InstancedMesh(geo, mat, items.length);
+    mesh.name = key;
+    items.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color);
+    });
+    mesh.castShadow = !context;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  group.season = (s) => {
+    for (const m of group.children) {
+      if (m.name === "leaves") {
+        m.visible = s.leaves > 0.03;
+        m.material.alphaTest = 0.34 + 0.56 * (1 - s.leaves);
+        m.material.color
+          .set(0xffffff)
+          .lerp(new T.Color(0xff9137).multiplyScalar(1.8), s.turn);
+      }
+    }
+  };
+  return group;
+}

@@ -25,7 +25,11 @@ Choose a finish and click **Build in 3D** for the exterior or **3D** for a cutaw
 - **Art Deco** uses limestone, slate, stepped trim and brass accents.
 - **Country** combines brick, terracotta roof tiles, divided windows and green shutters.
 
-Switch finishes in 3D to compare them from the same viewpoint. Use **Walk** to explore indoors, **Sun** to study shadows and **Compare** to open the [original PlanDL viewer](http://127.0.0.1:4317/?original) in a separate tab.
+Use the plan selector for the published examples or a self-contained local JSON file. The file stays in session storage in this tab. The bundled three-house site includes its hash references. Custom files must include their building plans.
+
+**Standard** and **Studio** reload the same tab with the current viewer state. Compare the camera, floor, options and sun settings. Studio remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate individually or use **Gates** for all of them.
+
+The demo has the full assembly sequence. Other plans crossfade between the drawing and the model. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
 ## Night and lights
 

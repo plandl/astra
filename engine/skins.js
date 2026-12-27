@@ -1,3 +1,5 @@
+import { poolMap, poolColors } from "./pool.js";
+import { gardenColors } from "./garden.js";
 import { designs, finishes } from "./styles.js";
 import * as T from "three";
 import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
@@ -78,11 +80,13 @@ export class SkinLibrary {
   constructor(season) {
     for (const [key, spec] of Object.entries(LOOKS)) {
       const map =
-        key === "outer-wall"
-          ? boards(false)
-          : key === "roof-tile"
-            ? boards(true)
-            : (textureFor(key) ?? null);
+        key === "water" || key === "deck"
+          ? poolMap(key === "water")
+          : key === "outer-wall"
+            ? boards(false)
+            : key === "roof-tile"
+              ? boards(true)
+              : (textureFor(key) ?? null);
       const transparent = SEE_THROUGH.has(key);
       const mat = new T.MeshStandardMaterial({
         name: key,
@@ -101,6 +105,13 @@ export class SkinLibrary {
         vertexColors: !!PLANT_ROLES[key],
       });
       if (!NO_SNOW.has(key)) addSnow(mat, season, { grass: key === "lawn" });
+      if (key === "water") {
+        mat.bumpMap = map;
+        mat.bumpScale = 0.024;
+        mat.roughness = 0.17;
+        mat.metalness = 0.09;
+        mat.opacity = 0.93;
+      }
       if (key === "pane") mat.emissive.set("#ffbc72");
       if (key === "lens" || key === "brake")
         mat.emissive.set(key === "lens" ? "#eef4ff" : "#ff2a12");
@@ -118,7 +129,11 @@ export class SkinLibrary {
     const design = designs[name];
     if (!this.styles.has(name)) this.styles.set(name, finishes(name));
     this.apply(this.styles.get(name));
-    for (const [key, color] of Object.entries(design.colors))
+    for (const [key, color] of Object.entries({
+      ...gardenColors(name),
+      ...poolColors(name),
+      ...design.colors,
+    }))
       this.materials.get(key).color.set(color);
     for (const key of ["metal", "dark", "floor"]) {
       const mat = this.materials.get(key);

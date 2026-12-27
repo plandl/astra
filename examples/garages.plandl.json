@@ -1,0 +1,110 @@
+{
+  "version":"1.0",
+  "plot:Yard":{
+    "note":"A paved yard on the road. On a plot the floor of a building is level with the ground, so cars drive straight in. From the garage doors to the road it is 6 m: room to back out and turn.",
+    "points":[[0,0],[17100,0],[17100,17400],[0,17400]],
+    "fence:1":{"edge":1,"type":"open","beyond":"road"},
+    "gate:Left":{"edge":1,"offset":3900,"width":3000},
+    "gate:Right":{"edge":1,"offset":10550,"width":3000},
+    "building:Garages":{"plan":"Garages","at":[1500,1500],"entrance":"left","surround":1500},
+    "path":{"from":"Left","to":"Garages"}
+  },
+  "plan:Garages":{
+    "note":"The garage building of a country house: three garages, each with a different type of garage door, and a workshop and a store behind them. The dashed box at each garage door is where it lies when it is open.",
+    "grid":{"lines_x":[3600,7000,13400],"lines_y":[6500,9200]},
+    "gridline:Front":{"y":-4500,"from":0},
+    "room:Garage1":{
+      "note":"\"type\":\"garage\" is a room where a car parks. It is at least 3.2 x 6 m inside and has a garage door to the outside or to a terrace.",
+      "label":"Garage 1",
+      "type":"garage",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"left","offset":2600,"width":1200},
+      "car":{
+        "note":"A car stands with its nose to its wall and drives in from the other side. It keeps 700 mm free across its nose and beside its doors. The \"padding\" is a little more here, so that the floor at the workshop door is free too.",
+        "wall":"top",
+        "offset":750,
+        "padding":850,
+        "width":2000
+      }
+    },
+    "room:Garage2":{
+      "label":"Garage 2",
+      "type":"garage",
+      "x":[1,2],
+      "y":[0,1],
+      "cabinet":{"wall":"top","offset":1200,"width":2100,"depth":400},
+      "car":{
+        "note":"A small car: \"depth\" is its length, 5000 when it is not written.",
+        "wall":"top",
+        "offset":800,
+        "padding":1200,
+        "width":1700,
+        "depth":4200
+      }
+    },
+    "room:Double":{
+      "label":"Double garage",
+      "type":"garage",
+      "x":[2,3],
+      "y":[0,1],
+      "window":{"wall":"right","offset":2600,"width":1200},
+      "car:1":{"wall":"top","offset":900,"padding":850,"width":2000},
+      "car:2":{"wall":"top","offset":3600,"padding":850,"width":1800,"depth":4700}
+    },
+    "room:Workshop":{
+      "type":"utility",
+      "x":[0,2],
+      "y":[1,2],
+      "window":{"wall":"top","offset":1000,"width":2400},
+      "cabinet:1":{
+        "note":"The workbench, with a sink set into it.",
+        "wall":"top",
+        "offset":1000,
+        "width":4800
+      },
+      "sink":{"wall":"top","offset":5100,"width":600},
+      "wall_cabinet":{"wall":"top","offset":3600,"width":1400},
+      "cabinet:2":{"wall":"bottom","offset":0,"width":2400,"depth":400},
+      "cabinet:3":{"wall":"bottom","offset":4700,"width":2200,"depth":400}
+    },
+    "room:Store":{
+      "note":"Cupboards for tyres and garden tools. Bicycles stand along the right wall, next to the double door: PlanDL has no kind for them.",
+      "type":"storage",
+      "x":[2,3],
+      "y":[1,2],
+      "cabinet:1":{"wall":"top","offset":0,"width":4000,"depth":500},
+      "cabinet:2":{"wall":"bottom","offset":1200,"width":2800,"depth":500},
+      "shoe_bench":{"wall":"bottom","offset":4200,"width":1200},
+      "hooks":{"wall":"bottom","offset":4200,"width":1200}
+    },
+    "terrace:Forecourt":{"x":[0,3],"y":["Front",0]},
+    "door:Forecourt-Garage1":{
+      "between":["Forecourt","Garage1"],
+      "width":2500,
+      "at":"center",
+      "type":"sectional"
+    },
+    "door:Forecourt-Garage2":{
+      "note":"Slats that roll up onto a drum over the opening, so the box is only 300 mm deep.",
+      "between":["Forecourt","Garage2"],
+      "width":2400,
+      "at":"center",
+      "type":"roller"
+    },
+    "door:Forecourt-Double":{
+      "note":"One panel that tilts up. Its lower edge swings out as it opens, so part of the box is over the forecourt.",
+      "between":["Forecourt","Double"],
+      "width":4800,
+      "at":"center",
+      "type":"tilt"
+    },
+    "door:outside-Workshop":{"between":["outside","Workshop"],"side":"left","width":900,"at":"center"},
+    "door:outside-Store":{"between":["outside","Store"],"side":"top","width":1500,"at":"end","leaves":2},
+    "door:Garage1-Workshop":{"between":["Garage1","Workshop"],"width":900,"at":"end"},
+    "door:Garage2-Workshop":{"between":["Garage2","Workshop"],"width":900,"at":"start"},
+    "door:Double-Store":{"between":["Double","Store"],"width":900,"at":"start"},
+    "door:Workshop-Store":{"between":["Workshop","Store"],"width":900,"at":"center","hinge":"right"},
+    "roof":{"type":"flat"}
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Six glass doors: the entrance, two inside and three to the terraces. From the front door you see through the hall and the living room to the garden.",
+    "grid":{"lines_x":[3000,4200,6300,8600,11800],"lines_y":[2500,5400,9400,12000]},
+    "room:Hall":{
+      "note":"A glass wall with the front door in it. \"tall\":\"ceiling\" takes the glass up to the ceiling, so it goes on over the door as well as on both sides of it.",
+      "type":"circulation",
+      "x":[1,3],
+      "y":[1,2],
+      "window":{"wall":"bottom","offset":700,"width":2400,"tall":"ceiling"},
+      "door":{"wall":"bottom","offset":1400,"width":1000,"hinge":"right","glass":true},
+      "hooks":{"wall":"right","offset":400,"width":1200},
+      "shoe_bench":{"wall":"right","offset":400,"width":1200},
+      "cabinet":{"wall":"left","offset":500,"width":1200,"depth":350},
+      "mirror":{"wall":"left","offset":700,"width":800},
+      "plant":{"wall":"left","offset":0,"width":400,"type":"upright"}
+    },
+    "room:Study":{
+      "note":"No window: a glass door in an outer wall counts as daylight, so this pair is enough.",
+      "type":"office",
+      "x":[0,1],
+      "y":[1,2],
+      "door":{"wall":"bottom","offset":1100,"width":1400,"leaves":2,"opening":"outward","glass":true},
+      "desk":{"wall":"left","offset":0,"width":1300},
+      "sofa":{"wall":"top","offset":200,"width":1800},
+      "cabinet":{"wall":"right","offset":650,"width":1200,"depth":350}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[3,4],
+      "y":[1,2],
+      "window":{"wall":"bottom","offset":600,"width":700},
+      "sink":{"wall":"left","offset":500,"width":800,"depth":450},
+      "mirror":{"wall":"left","offset":500,"width":800},
+      "washer":{"wall":"right","offset":0,"width":600},
+      "toilet":{"wall":"right","offset":950,"width":520},
+      "shower":{"wall":"right","offset":1900,"width":900}
+    },
+    "room:Bedroom":{
+      "note":"A balcony door: it takes one end of a window with a sill, and the sill goes on beside it.",
+      "type":"bedroom",
+      "x":[0,2],
+      "y":[2,3],
+      "window":{"wall":"top","offset":700,"width":2600,"curtains":true},
+      "door":{"wall":"top","offset":2400,"width":900,"hinge":"right","glass":true},
+      "bed":{"wall":"left","offset":1150,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"right","offset":900,"width":2200,"depth":600},
+      "cabinet":{"wall":"bottom","offset":1400,"width":1200,"depth":450}
+    },
+    "room:Living":{
+      "note":"A patio door: a glass leaf in one end of a tall window, which slides along the fixed glass beside it.",
+      "label":"Living room",
+      "type":"living",
+      "x":[2,4],
+      "y":[2,3],
+      "window":{"wall":"top","offset":200,"width":3700,"tall":true,"curtains":true},
+      "door":{"wall":"top","offset":200,"width":1800,"type":"sliding","slide":"end","glass":true},
+      "tv_stand":{"wall":"left","offset":1700,"width":1400},
+      "sofa":{"wall":"right","offset":1450,"padding":50,"width":2200},
+      "table":{"wall":"right","offset":2000,"padding":1300,"width":1100,"type":"coffee"},
+      "cabinet":{"wall":"bottom","offset":2100,"width":1300,"depth":350}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[4,5],
+      "y":[1,3],
+      "window:1":{"wall":"bottom","offset":800,"width":1700},
+      "window:2":{"wall":"right","offset":4300,"width":1600},
+      "window:3":{"wall":"top","offset":700,"width":1700},
+      "cabinet:1":{"wall":"bottom","offset":0,"width":900},
+      "sink":{"wall":"bottom","offset":900,"width":800},
+      "dishwasher":{"wall":"bottom","offset":1700,"width":600},
+      "cabinet:2":{"wall":"bottom","offset":2300,"width":800},
+      "cabinet:3":{"wall":"right","offset":600,"width":1500},
+      "cabinet:4":{"wall":"left","offset":600,"width":600},
+      "oven":{"wall":"left","offset":1200,"width":600},
+      "hood":{"wall":"left","offset":1200,"width":600},
+      "cabinet:5":{"wall":"left","offset":1800,"width":400},
+      "fridge":{"wall":"left","offset":2200,"width":600},
+      "table":{"wall":"right","offset":4300,"padding":1100,"width":1600,"chairs":["front","back"]},
+      "plant":{"wall":"right","offset":6100,"padding":50,"width":600}
+    },
+    "door:Hall-Living":{"between":["Hall","Living"],"width":1500,"at":"start","leaves":2,"glass":true},
+    "door:Hall-Study":{"between":["Hall","Study"],"width":800,"at":"end","type":"pocket","slide":"start","glass":true},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end","hinge":"left"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"start"},
+    "terrace:Terrace":{
+      "x":[0,4],
+      "y":[3,4],
+      "lounger:1":{"wall":"bottom","offset":900,"padding":200,"width":700},
+      "lounger:2":{"wall":"bottom","offset":2100,"padding":200,"width":700},
+      "planter:1":{"wall":"top","offset":4150,"width":300,"depth":1500},
+      "table":{"wall":"top","offset":6800,"padding":700,"width":1400,"chairs":["front","back"]},
+      "planter:2":{"wall":"right","offset":600,"padding":50,"width":1500}
+    },
+    "terrace:FrontTerrace":{
+      "label":"Front terrace",
+      "x":[0,1],
+      "y":[0,1],
+      "table":{"wall":"bottom","offset":1150,"padding":300,"width":700,"shape":"round","chairs":["start","end"]},
+      "planter":{"wall":"right","offset":400,"padding":50,"width":1500}
+    },
+    "roof":{"type":"gable","pitch":30}
+  }
+}

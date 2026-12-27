@@ -1,0 +1,22 @@
+// Millimetres, in the published examples' coordinate systems. The same
+// cameras are applied to both renderers and all three styles.
+export const reviews = {
+  pool: ["sauna-pool-garage", [17700, 26600, 4200], [12800, 22200, 0]],
+  loungers: ["sauna-pool-garage", [16700, 21000, 1480], [14400, 18500, 360]],
+  trees: ["garden-plants", [6500, 1200, 2450], [3950, 8500, 3200]],
+  gate: ["garden-plants", [10800, -4300, 1600], [9150, 0, 1060]],
+  canopy: ["garden-plants", [20400, 1500, 2400], [15400, 10300, 3400]],
+  entrance: ["", [5000, -4500, 1550], [4800, 1500, 1350]],
+  dining: ["", [6100, 7350, 1500], [7640, 9300, 840], "top", "Ground"],
+};
+export function reviewState(key) {
+  if (!Object.hasOwn(reviews, key)) return;
+  const [, position, target, look = "outside", storey] = reviews[key];
+  const point = ([x, y, z]) => ({ x, y, z });
+  return {
+    mode: "3d",
+    look,
+    storey,
+    camera: { position: point(position), target: point(target), fov: 56 },
+  };
+}

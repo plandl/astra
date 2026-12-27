@@ -1,0 +1,134 @@
+{
+  "version":"1.0",
+  "plot:Garden":{
+    "note":"A garden for summer days: a pool, a hot tub and a small pool house. Garden furniture stands on the land, \"at\" the point where its middle is, or along a \"wall\": a fence, a path, or a side of a building or a pool.",
+    "label":"Pool garden",
+    "points":[[0,0],[21000,0],[21000,18500],[0,18500]],
+    "beyond":"neighbour",
+    "fence:1":{"edge":1,"beyond":"road"},
+    "gate:Front":{"edge":1,"width":1200},
+    "building:PoolHouse":{
+      "note":"\"entrance\" leads the path to the terrace, not to the door of the store on the left.",
+      "plan":"PoolHouse",
+      "label":"Pool house",
+      "at":[3000,10400],
+      "entrance":"bottom",
+      "surround":900
+    },
+    "path:1":{"from":"Front","to":"PoolHouse"},
+    "pool:Pool":{
+      "note":"\"width\" and \"depth\" are the water. The \"deck\" round it is part of the pool, and no furniture stands on it. \"surround\" is more paving outside the deck: the loungers stand there. Placed \"from\" the pool house, the pool moves with it.",
+      "width":7000,
+      "depth":3000,
+      "from":"PoolHouse.bottom_left",
+      "anchor":"top_left",
+      "at":[0,-1200],
+      "entrance":"top",
+      "deck":1500,
+      "surround":2000,
+      "steps":"end"
+    },
+    "path:2":{"from":"PoolHouse","to":"Pool"},
+    "pool:Tub":{
+      "note":"A hot tub is a small pool. It has no \"steps\", so it has a ladder, and no \"deck\", so its deck is 1.2 m wide.",
+      "label":"Hot tub",
+      "width":2000,
+      "depth":2000,
+      "at":[16000,13200],
+      "entrance":"left"
+    },
+    "path:3":{"from":"PoolHouse","to":"Tub","width":1000},
+    "lounger:1":{
+      "note":"Not turned, its head is at the bottom of the drawing and its foot at the top. Turned 270 degrees clockwise, the foot points left, to the water.",
+      "at":[14000,7700],
+      "width":700,
+      "rotate":270
+    },
+    "lounger:2":{"at":[14000,6200],"width":700,"rotate":270},
+    "lounger:3":{"at":[14000,4700],"width":700,"rotate":270},
+    "lounger:4":{
+      "note":"Along a side of the pool, a lounger has its head to the water. 180 degrees turn it round.",
+      "wall":"Pool.bottom",
+      "offset":3900,
+      "padding":50,
+      "width":700,
+      "rotate":180
+    },
+    "lounger:5":{"wall":"Pool.bottom","offset":5400,"padding":50,"width":700,"rotate":180},
+    "table:1":{"at":[12300,14500],"width":1800,"depth":900,"chairs":["front","back","start","end"],"flowers":true},
+    "barbecue:1":{
+      "note":"900 mm wide or more, a barbecue is a gas grill with side shelves. This one stands 3.3 m from the pool house, its front turned to the table.",
+      "at":[13700,17000],
+      "width":1400,
+      "rotate":180
+    },
+    "barbecue:2":{
+      "note":"Under 900 mm wide, a barbecue is a round kettle grill. This one is for the small table beside the tree.",
+      "at":[19700,7500],
+      "width":600
+    },
+    "table:2":{"at":[17800,6900],"width":1200,"depth":800,"chairs":["front","back"]},
+    "tree":{"at":[18200,3700],"width":4500},
+    "bench":{
+      "note":"In the shade of the tree, clear of its trunk, turned to the pool.",
+      "at":[17000,4300],
+      "width":1600,
+      "rotate":300
+    },
+    "flowers:1":{"wall":"edge1","offset":4000,"padding":100,"width":11000,"depth":900},
+    "flowers:2":{"wall":"edge4","offset":4500,"padding":100,"width":12500,"depth":700}
+  },
+  "plan:PoolHouse":{
+    "note":"A pool house, not a home: no bedroom, and no cooktop because the barbecue is outside. The shower room has a door to the terrace too, so nobody crosses the lounge with wet feet. The store is for cushions and pool things.",
+    "grid":{"lines_x":[1800,6000],"lines_y":[2500,4700,6400]},
+    "room:Lounge":{
+      "type":"living",
+      "x":[1,2],
+      "y":[1,3],
+      "window:1":{"wall":"bottom","offset":100,"width":2500,"tall":true},
+      "window:2":{"wall":"right","offset":2000,"width":1000},
+      "sofa":{"wall":"top","offset":0,"width":2400,"corner":"start"},
+      "table":{"wall":"top","offset":1250,"padding":1300,"width":900,"type":"coffee"},
+      "armchair":{"wall":"right","offset":200,"padding":100,"width":800},
+      "dishwasher":{"wall":"right","offset":1400,"width":600},
+      "cabinet":{"wall":"right","offset":2000,"width":1200},
+      "sink":{"wall":"right","offset":2150,"width":600},
+      "fridge":{"wall":"right","offset":3200,"width":600}
+    },
+    "room:Shower":{
+      "label":"Shower room",
+      "type":"bathroom",
+      "x":[0,1],
+      "y":[1,2],
+      "window":{"wall":"left","offset":600,"width":500},
+      "shower":{"wall":"top","offset":0,"width":900},
+      "toilet":{"wall":"top","offset":1040,"width":520},
+      "sink":{"wall":"left","offset":0,"width":500,"depth":400}
+    },
+    "room:Store":{
+      "type":"storage",
+      "x":[0,1],
+      "y":[2,3],
+      "wardrobe":{"wall":"top","offset":0,"width":1700,"depth":600}
+    },
+    "terrace:Terrace":{
+      "x":[0,2],
+      "y":[0,1],
+      "sofa":{"wall":"top","offset":4850,"padding":50,"width":1800,"corner":"end","return":1800},
+      "table":{"wall":"top","offset":4700,"padding":1300,"width":700,"type":"coffee","shape":"round"},
+      "bench":{"wall":"top","offset":100,"width":1000,"depth":400},
+      "hooks":{"wall":"top","offset":100,"width":1000}
+    },
+    "door:Terrace-Lounge":{
+      "between":["Terrace","Lounge"],
+      "width":1250,
+      "at":"start",
+      "type":"sliding",
+      "glass":true
+    },
+    "door:Terrace-Shower":{"between":["Terrace","Shower"],"width":800,"at":"end","opening":"outward"},
+    "door:Lounge-Shower":{"between":["Lounge","Shower"],"width":800,"type":"sliding","opening":"outward"},
+    "door:outside-Store":{"between":["outside","Store"],"side":"left","width":800,"opening":"outward"},
+    "roof":{"type":"flat","covers":["Terrace"]}
+  }
+}

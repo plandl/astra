@@ -1,0 +1,116 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A one-bedroom cottage with a window for each kind of room. A window is glass in an outer wall that nobody walks through. To go in or out, set a door into it, as in the hall and the living room.",
+    "grid":{"lines_x":[4300,6100,8000],"lines_y":[2300,3600,7600,10600]},
+    "room:Hall":{
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,2],
+      "window":{
+        "note":"The front door, \"door:outside-Hall\", lies inside this tall window, so it is set into it. The door is solid; the glass beside it lights the hall.",
+        "wall":"bottom",
+        "offset":100,
+        "width":1500,
+        "tall":true
+      },
+      "hooks":{"wall":"left","offset":1100,"width":1000},
+      "shoe_bench":{"wall":"left","offset":1100,"width":1000}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{
+        "note":"A window with a sill, centred over the sink. Base units may stand under it; the fridge, the hood and the wall cabinets stay beside it.",
+        "wall":"bottom",
+        "offset":2000,
+        "width":1600
+      },
+      "fridge":{"wall":"bottom","offset":0,"width":600},
+      "cabinet:1":{"wall":"bottom","offset":600,"width":600},
+      "wall_cabinet:1":{"wall":"bottom","offset":600,"width":600},
+      "oven":{"wall":"bottom","offset":1200,"width":600},
+      "hood":{"wall":"bottom","offset":1200,"width":600},
+      "cabinet:2":{"wall":"bottom","offset":1800,"width":600},
+      "sink":{"wall":"bottom","offset":2400,"width":800},
+      "dishwasher":{"wall":"bottom","offset":3200,"width":600},
+      "cabinet:3":{"wall":"bottom","offset":3800,"width":400},
+      "wall_cabinet:2":{"wall":"bottom","offset":3600,"width":600},
+      "cabinet:4":{"wall":"top","offset":0,"width":2400,"depth":350}
+    },
+    "room:Living":{
+      "note":"\"window:3\" is a wall of glass: \"tall\":\"ceiling\" is glass from the floor to the ceiling. The door lies inside it on the same wall, so it is set into the glass.",
+      "label":"Living room",
+      "type":"living",
+      "x":[0,1],
+      "y":[1,3],
+      "window:1":{"wall":"left","offset":700,"width":1200},
+      "window:2":{
+        "note":"\"curtains\":true hangs curtains that reach 150mm into the room and 200mm past each side of the glass. The sofa's \"padding\" keeps it out of them.",
+        "wall":"left",
+        "offset":2950,
+        "width":1600,
+        "curtains":true
+      },
+      "window:3":{"wall":"top","offset":500,"width":3200,"tall":"ceiling"},
+      "door":{"wall":"top","offset":2700,"width":1000,"hinge":"right","opening":"outward","glass":true},
+      "table:1":{"wall":"bottom","offset":0,"padding":900,"width":1400,"depth":800,"chairs":["front","back","end"]},
+      "sofa":{"wall":"left","offset":2700,"padding":200,"width":2100},
+      "table:2":{"wall":"left","offset":3150,"padding":1450,"width":1200,"type":"coffee"},
+      "tv_stand":{"wall":"right","offset":3000,"width":1500},
+      "cabinet":{"wall":"right","offset":1500,"width":1200,"depth":350}
+    },
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[1,3],
+      "y":[2,3],
+      "window:1":{
+        "note":"\"tall\":true takes the glass down to the floor. Its top stays level with the doors.",
+        "wall":"top",
+        "offset":1100,
+        "width":1600,
+        "tall":true,
+        "curtains":true
+      },
+      "window:2":{
+        "note":"A desk is low, so it may stand under a window; its \"padding\" leaves the curtains their 150mm. Tall furniture, such as the wardrobe, stays out of the 600mm in front of one.",
+        "wall":"right",
+        "offset":2700,
+        "width":1000,
+        "curtains":true
+      },
+      "bed":{"wall":"bottom","offset":1400,"width":1600,"nightstands":"both"},
+      "desk":{"wall":"right","offset":2600,"padding":150,"width":1200,"depth":500},
+      "wardrobe":{"wall":"left","offset":1500,"width":1800,"depth":600}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[2,3],
+      "y":[0,2],
+      "window":{
+        "note":"Only its width is small: the sill and the head are as high as the kitchen window's. The bath is low, so it may stand under it.",
+        "wall":"bottom",
+        "offset":600,
+        "width":600
+      },
+      "bathtub":{"wall":"bottom","offset":0,"width":1800},
+      "toilet":{"wall":"right","offset":1000,"width":520},
+      "sink":{"wall":"right","offset":1750,"width":700,"depth":450},
+      "mirror":{"wall":"right","offset":1750,"width":700},
+      "washer":{"wall":"right","offset":2850,"width":600}
+    },
+    "terrace:Terrace":{
+      "x":[0,1],
+      "y":[3,4],
+      "table":{"wall":"bottom","offset":800,"padding":1000,"width":1400,"chairs":["front","back"]},
+      "lounger":{"wall":"bottom","offset":4200,"padding":1050,"width":700}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"start"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"start"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1000,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"end"},
+    "roof":{"type":"hip","pitch":30}
+  }
+}

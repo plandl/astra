@@ -1,0 +1,217 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A house for four on two storeys. They share one grid, so a wall upstairs lies on the same line as a wall below. The house starts at x line 1: x line 0 is the edge of the balcony.",
+    "grid":{"lines_x":[1400,2600,6200,7400,11000],"lines_y":[1200,3000,4000,5000,6000,7600,9800]},
+    "storey:Ground":{
+      "note":"A storey holds everything on its floor. \"level\" 0 is at the ground, \"height\" is from this floor to the one above.",
+      "label":"Ground floor",
+      "level":0,
+      "height":2800,
+      "room:Hall":{
+        "type":"circulation",
+        "x":[1,3],
+        "y":[1,2],
+        "merge":["StairFoot"],
+        "window":{"wall":"left","offset":400,"width":900},
+        "hooks":{"wall":"bottom","offset":3200,"width":1200},
+        "shoe_bench":{"wall":"bottom","offset":3200,"width":1200},
+        "mirror":{"wall":"top","offset":3000,"width":500,"tall":true}
+      },
+      "room:StairFoot":{
+        "note":"Merged into the hall: the floor before the stair's foot.",
+        "type":"circulation",
+        "x":[1,2],
+        "y":[2,3]
+      },
+      "stair:Stair":{
+        "note":"Written once, in the storey it starts from. It takes the same cells on both storeys: the steps here, the stairwell above. \"up\" is the way you walk going up, so the foot is at the left end and the head at the right.",
+        "x":[2,3],
+        "y":[2,3],
+        "up":"right"
+      },
+      "room:WC":{
+        "label":"WC",
+        "type":"wc",
+        "x":[1,2],
+        "y":[3,5],
+        "window":{"wall":"left","offset":1200,"width":500},
+        "sink":{"wall":"left","offset":450,"width":450,"depth":300},
+        "toilet":{"wall":"top","offset":420,"width":520}
+      },
+      "room:Living":{
+        "label":"Living room",
+        "type":"living",
+        "x":[3,5],
+        "y":[0,4],
+        "window:1":{"wall":"bottom","offset":1500,"width":2800,"tall":"ceiling"},
+        "window:2":{"wall":"right","offset":3500,"width":900},
+        "sofa":{"wall":"left","offset":1200,"padding":1150,"width":2400},
+        "table":{"wall":"left","offset":1800,"padding":2400,"width":1200,"type":"coffee"},
+        "tv_stand":{"wall":"right","offset":1500,"width":1800},
+        "armchair":{"wall":"bottom","offset":2450,"padding":250,"width":850},
+        "cabinet":{"wall":"top","offset":2700,"width":2000,"depth":350}
+      },
+      "room:Kitchen":{
+        "type":"kitchen",
+        "x":[3,5],
+        "y":[4,6],
+        "window":{"wall":"top","offset":2300,"width":1600},
+        "fridge":{"wall":"right","offset":0,"width":600},
+        "cabinet:1":{"wall":"right","offset":600,"width":1900},
+        "cabinet:2":{"wall":"top","offset":3500,"width":600},
+        "sink":{"wall":"top","offset":2700,"width":800},
+        "dishwasher":{"wall":"top","offset":2100,"width":600},
+        "cabinet:3":{"wall":"top","offset":1500,"width":600},
+        "oven":{"wall":"top","offset":900,"width":600},
+        "hood":{"wall":"top","offset":900,"width":600},
+        "cabinet:4":{"wall":"top","offset":0,"width":900}
+      },
+      "room:Dining":{
+        "label":"Dining room",
+        "type":"dining",
+        "x":[2,3],
+        "y":[3,6],
+        "table":{"wall":"left","offset":300,"padding":1200,"width":2000,"chairs":["front","back"]}
+      },
+      "room:Pantry":{
+        "type":"storage",
+        "x":[1,2],
+        "y":[5,6],
+        "cabinet":{"wall":"top","offset":0,"width":1100}
+      },
+      "terrace:Porch":{
+        "x":[1,3],
+        "y":[0,1],
+        "steps":{"wall":"bottom"},
+        "bench":{"wall":"top","offset":3450,"width":1200,"depth":450}
+      },
+      "terrace:Terrace":{
+        "x":[2,4],
+        "y":[6,7],
+        "steps":{"wall":"top"},
+        "table":{"wall":"right","offset":400,"padding":700,"width":1400,"depth":800,"chairs":["front","back"]}
+      },
+      "door:Porch-Hall":{"between":["Porch","Hall"],"width":1000,"at":"center"},
+      "door:Hall-WC":{"between":["Hall","WC"],"width":800,"at":"end"},
+      "door:Dining-Pantry":{"between":["Dining","Pantry"],"width":700,"opening":"outward"},
+      "door:Terrace-Dining":{
+        "between":["Terrace","Dining"],
+        "width":1600,
+        "at":"center",
+        "leaves":2,
+        "opening":"outward",
+        "glass":true
+      },
+      "opening:Hall-Stair":{
+        "note":"At the foot. The hall also runs along the stair, so \"side\" names the wall: the stair's left end.",
+        "between":["Hall","Stair"],
+        "side":"left",
+        "width":900
+      },
+      "opening:Hall-Living":{"between":["Hall","Living"],"width":1400,"at":"center"},
+      "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":2300,"at":"start"},
+      "opening:Kitchen-Dining":{"between":["Kitchen","Dining"],"width":1600,"at":"center"}
+    },
+    "storey:Upper":{
+      "label":"First floor",
+      "level":1,
+      "height":2700,
+      "room:Gallery":{
+        "type":"circulation",
+        "x":[3,4],
+        "y":[0,5],
+        "window":{"wall":"bottom","offset":100,"width":900},
+        "desk":{"wall":"bottom","offset":0,"width":1100}
+      },
+      "void:LivingVoid":{
+        "note":"No floor here: this part of the living room is two storeys high. The void's windows are the high windows of the living room.",
+        "label":"Double height",
+        "x":[4,5],
+        "y":[0,4],
+        "window:1":{"wall":"bottom","offset":300,"width":2800},
+        "window:2":{"wall":"right","offset":3500,"width":900}
+      },
+      "room:Bedroom2":{
+        "note":"\"overhang\":true says it is meant to reach past the storey below: 1.2 m, over the porch.",
+        "label":"Bedroom 2",
+        "type":"bedroom",
+        "x":[1,3],
+        "y":[0,2],
+        "overhang":true,
+        "window:1":{"wall":"bottom","offset":2300,"width":1600},
+        "window:2":{"wall":"left","offset":1000,"width":900},
+        "bed:1":{"wall":"left","offset":0,"width":900,"nightstands":"end"},
+        "bed:2":{"wall":"left","offset":2000,"width":900},
+        "desk":{"wall":"bottom","offset":2400,"width":1400},
+        "wardrobe":{"wall":"top","offset":2150,"width":1600}
+      },
+      "room:MainBedroom":{
+        "label":"Main bedroom",
+        "type":"bedroom",
+        "x":[1,3],
+        "y":[3,6],
+        "merge":["Niche"],
+        "window":{"wall":"top","offset":1650,"width":1600},
+        "bed":{"wall":"bottom","offset":1600,"width":1600,"nightstands":"both"},
+        "wardrobe":{"wall":"right","offset":2750,"width":1700,"depth":600},
+        "desk":{"wall":"left","offset":1900,"width":1000,"type":"vanity"}
+      },
+      "room:Niche":{
+        "note":"Merged into the main bedroom: a wardrobe over the stair's foot.",
+        "type":"bedroom",
+        "x":[1,2],
+        "y":[2,3],
+        "wardrobe":{"wall":"bottom","offset":0,"width":1100}
+      },
+      "terrace:Balcony":{
+        "note":"A terrace upstairs is a balcony. Nothing stands under it: the house alone holds one up to 1.5 m deep.",
+        "x":[0,1],
+        "y":[3,6],
+        "table":{"wall":"right","offset":900,"padding":350,"width":700,"shape":"round","chairs":["start","end"]}
+      },
+      "room:Bath":{
+        "label":"Bathroom",
+        "type":"bathroom",
+        "x":[4,5],
+        "y":[4,6],
+        "window":{"wall":"top","offset":2200,"width":900},
+        "bathtub":{"wall":"top","offset":1800,"width":1700},
+        "shower":{"wall":"top","offset":0,"width":900},
+        "sink":{"wall":"right","offset":800,"width":800,"depth":450},
+        "mirror":{"wall":"right","offset":800,"width":800},
+        "toilet":{"wall":"right","offset":130,"width":520},
+        "cabinet":{"wall":"bottom","offset":1000,"width":1200,"depth":350}
+      },
+      "room:Laundry":{
+        "type":"utility",
+        "x":[3,4],
+        "y":[5,6],
+        "washer":{"wall":"top","offset":500,"width":600},
+        "cabinet":{"wall":"top","offset":0,"width":500}
+      },
+      "door:Gallery-Bedroom2":{"between":["Gallery","Bedroom2"],"width":800,"at":"end"},
+      "door:Gallery-MainBedroom":{"between":["Gallery","MainBedroom"],"width":800},
+      "door:Gallery-Bath":{"between":["Gallery","Bath"],"width":800,"at":"center"},
+      "door:Gallery-Laundry":{"between":["Gallery","Laundry"],"width":800,"at":"center","opening":"outward"},
+      "door:Balcony-MainBedroom":{
+        "between":["Balcony","MainBedroom"],
+        "width":1400,
+        "at":"end",
+        "leaves":2,
+        "glass":true
+      },
+      "opening:Gallery-Stair":{
+        "note":"The same stair, at its head.",
+        "between":["Gallery","Stair"],
+        "width":900
+      },
+      "opening:Gallery-LivingVoid":{
+        "note":"The gallery is open to the living room for its whole length. An opening onto a void goes up to the ceiling and has a railing across it.",
+        "between":["Gallery","LivingVoid"],
+        "width":4900
+      },
+      "roof":{"type":"gable","pitch":35}
+    }
+  }
+}

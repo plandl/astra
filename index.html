@@ -390,16 +390,90 @@
         max-height: calc(100dvh - 145px);
       }
     }
+    .brand[hidden] {
+      display: none;
+    }
+    #plans {
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: 600 13px system-ui;
+      max-width: 135px;
+      cursor: pointer;
+      field-sizing: content;
+    }
+    @media (min-width: 1150px) and (max-width: 1380px) {
+      .brand {
+        padding: 10px 7px;
+      }
+      #plans {
+        max-width: 100px;
+      }
+      .plandl-view-caption {
+        width: 63%;
+        left: 49%;
+      }
+    }
+    @media (max-width: 640px) {
+      .brand {
+        display: flex;
+        padding: 8px;
+      }
+      .brand svg,
+      #replay {
+        display: none;
+      }
+      #plans {
+        max-width: 90px;
+      }
+      .tools button,
+      #lighting button {
+        font-size: 12px;
+        padding: 6px 4px;
+      }
+      header {
+        gap: 3px;
+      }
+    }
+    @media (max-height: 580px) {
+      .brand svg {
+        display: none;
+      }
+      #plans {
+        max-width: 86px;
+      }
+    }
+    #original {
+      display: inline-block;
+    }
+    @media (max-width: 520px) {
+      #plans {
+        max-width: 65px;
+      }
+      .tools button,
+      #lighting button {
+        font-size: 11px;
+        padding: 5px 2px;
+      }
+      .tools,
+      #lighting {
+        gap: 1px;
+        padding: 4px;
+      }
+    }
   </style>
   <div id="scene"></div>
   <header>
     <div class="brand panel">
       <svg viewBox="0 0 24 24">
         <path d="M2 10 12 3l10 7v10H2zM8 20v-8l7-5M15 20v-7l-6-5" /></svg
-      >PlanDL
+      ><select id="plans" aria-label="PlanDL examples"></select>
+      <input type="file" id="file" accept=".json" hidden />
     </div>
     <div class="panel" id="lighting" hidden>
-      <button id="night" aria-pressed="false">☾ Night</button>
+      <button id="gate" hidden title="Open or close the plot gates">
+        Gates</button
+      ><button id="night" aria-pressed="false">☾ Night</button>
       <button id="lights" aria-expanded="false" aria-controls="rooms">
         Lights
       </button>

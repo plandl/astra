@@ -1,3 +1,5 @@
+import { recline } from "./lounger.js";
+import { fenceParts } from "./garden.js";
 import { furnitureParts } from "./furniture.js";
 import { BufferGeometry, Float32BufferAttribute, Mesh } from "three";
 import {
@@ -15,14 +17,17 @@ export function batches(model, style) {
   const groups = new Map();
   for (const [index, s] of model.solids.entries()) {
     if (s.open && s.parts && s.grip) continue;
+    const fence = s.id.startsWith("fence:");
     function layer(material) {
-      const phase = s.ceiling
-        ? "roof"
-        : ["furniture", "curtain", "mat"].includes(s.kind)
-          ? "furnish"
-          : s.kind === "slab"
-            ? "base"
-            : "shell";
+      const phase = fence
+        ? "fence"
+        : s.ceiling
+          ? "roof"
+          : ["furniture", "curtain", "mat"].includes(s.kind)
+            ? "furnish"
+            : s.kind === "slab"
+              ? "base"
+              : "shell";
       const key = [s.storey, phase, material].join("/");
       if (!groups.has(key))
         groups.set(key, {
@@ -37,7 +42,12 @@ export function batches(model, style) {
         });
       return groups.get(key);
     }
-    if (s.parts) {
+    if (fence && s.kind === "railing" && style && s.footprint.length === 4) {
+      for (const p of fenceParts(s, style)) {
+        const sink = layer(p.material);
+        prism(p.footprint, p.bottom, p.top, { caps: sink, sides: sink });
+      }
+    } else if (s.parts) {
       for (const [j, p] of furnitureParts(s, style).entries()) {
         const group = layer(p.material),
           start = group.positions.length;
@@ -49,6 +59,7 @@ export function batches(model, style) {
           group,
           Math.floor(hash(index, j) * 100000),
         );
+        if (p.hinge) recline(group, start, p.hinge);
         if (!PLANT_ROLES[p.material]) continue;
         const t = p.plant;
         const attr = t
@@ -77,10 +88,20 @@ export function batches(model, style) {
         if (s.inside && !s.outdoors?.some(near)) return layer(s.inside);
         return layer(s.sides ?? s.material);
       };
+      const discard = { positions: [], normals: [] };
+      if (s.regions) {
+        for (const [key, polys] of Object.entries(s.regions))
+          for (const poly of polys)
+            prism(poly, s.bottom, s.top, {
+              caps: discard,
+              sides: discard,
+              top: layer(key === "tiles" ? "tile" : "floor"),
+            });
+      }
       prism(s.footprint, s.bottom, s.top, {
         caps: layer(s.material),
         sides: side,
-        top: s.finish ? layer(s.finish) : undefined,
+        top: s.regions ? discard : s.finish ? layer(s.finish) : undefined,
         bottom: s.under ? layer(s.under) : undefined,
       });
     }

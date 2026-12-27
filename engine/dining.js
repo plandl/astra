@@ -298,11 +298,11 @@ function textile(style) {
 
 // PlanDL appends its vase and stems to the tabletop solid. Use that vase
 // as the placement marker, keeping the compiler model intact for comparison.
-export function diningModel(model, plan) {
+export function diningModel(model, plan, rugs = true) {
   const tables = new Map(
     plan.furniture
       .filter((f) => f.type === "TABLE")
-      .map((f) => ["furniture@" + f.location.line, f]),
+      .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f]),
   );
   const decor = [];
   const solids = model.solids.map((s) => {
@@ -327,6 +327,7 @@ export function diningModel(model, plan) {
       });
     }
     if (
+      rugs &&
       table.room === "Living" &&
       table.storey === "Ground" &&
       table.depth >= 700
@@ -355,7 +356,13 @@ export function diningModel(model, plan) {
   return { ...model, solids, decor };
 }
 
-export function diningDecor(style, matrix, lighting, decor) {
+export function diningDecor(
+  style,
+  matrix,
+  lighting,
+  decor,
+  galleryEnabled = true,
+) {
   const root = new T.Group(),
     gallery = new T.Group(),
     materials = new Map();
@@ -400,42 +407,43 @@ export function diningDecor(style, matrix, lighting, decor) {
     roughness: 0.38,
   });
   const mount = mat("mat", cream);
-  for (const [i, [x, y, w]] of [
-    [0.052, 8.37, 0.78],
-    [0.052, 9.38, 0.78],
-    [0.745, 10.748, 0.56],
-  ].entries()) {
-    const frame = new T.Group();
-    frame.position.set(x, y, 1.56);
-    frame.rotation.z = i === 2 ? 0 : Math.PI / 2;
-    gallery.add(frame);
-    const h = w * 1.375;
-    put(
-      frame,
-      new T.BoxGeometry(w + 0.06, 0.043, h + 0.06),
-      trim,
-      0,
-      -0.023,
-      0,
-    );
-    put(
-      frame,
-      new T.BoxGeometry(w + 0.018, 0.01, h + 0.018),
-      mount,
-      0,
-      -0.046,
-      0,
-    );
-    const canvas = put(
-      frame,
-      new T.PlaneGeometry(w, h),
-      mat("art" + i, "white", { map: print(style, i) }),
-      0,
-      -0.052,
-      0,
-    );
-    canvas.rotation.x = Math.PI / 2;
-  }
+  if (galleryEnabled)
+    for (const [i, [x, y, w]] of [
+      [0.052, 8.37, 0.78],
+      [0.052, 9.38, 0.78],
+      [0.745, 10.748, 0.56],
+    ].entries()) {
+      const frame = new T.Group();
+      frame.position.set(x, y, 1.56);
+      frame.rotation.z = i === 2 ? 0 : Math.PI / 2;
+      gallery.add(frame);
+      const h = w * 1.375;
+      put(
+        frame,
+        new T.BoxGeometry(w + 0.06, 0.043, h + 0.06),
+        trim,
+        0,
+        -0.023,
+        0,
+      );
+      put(
+        frame,
+        new T.BoxGeometry(w + 0.018, 0.01, h + 0.018),
+        mount,
+        0,
+        -0.046,
+        0,
+      );
+      const canvas = put(
+        frame,
+        new T.PlaneGeometry(w, h),
+        mat("art" + i, "white", { map: print(style, i) }),
+        0,
+        -0.052,
+        0,
+      );
+      canvas.rotation.x = Math.PI / 2;
+    }
   for (const item of decor.filter((d) => d.type === "bouquet")) {
     const bunch = new T.Group();
     root.add(bunch);

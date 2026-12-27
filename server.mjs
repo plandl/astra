@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { build } from "esbuild";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -8,6 +9,18 @@ const bundle = await build({
   write: false,
   platform: "browser",
   minify: true,
+  plugins: [
+    {
+      name: "resolved-plan",
+      setup(b) {
+        b.onResolve({ filter: /^@plandl\/3d$/ }, (args) =>
+          args.importer.endsWith("/@plandl/viewer/dist/stage.js")
+            ? { path: resolve("engine/scene.js") }
+            : undefined,
+        );
+      },
+    },
+  ],
 });
 const routes = new Map([
   ["/", ["text/html; charset=utf-8", await readFile("index.html")]],

@@ -1,0 +1,27 @@
+# PlanDL rendering guide
+
+The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/addons.txt) define the geometry. The [examples](https://plandl.org/examples/) exercise it. Studio takes its solids from the same PlanDL 0.15.3 scene as Standard. Rotation, floor heights, table shapes, clearances, stairs, window openings, garden placements and routes belong to the plan. A finish may change the shape of visible upholstery or trim without moving an object.
+
+| Element | Standard scene | Modern | Art Deco | Country |
+| --- | --- | --- | --- | --- |
+| Exterior wall and roof | Wall faces, pitches and tiled slopes | Vertical cedar and standing seam | Limestone and slate | Brick and clay tile |
+| Doors and windows | Openings, frames, leaves and glazing | Slim dark frames | Deep green and gold trim | Cream trim and green doors |
+| Room trim | Wall solids and openings | Light baseboard and plain walls | Stepped cornice and framed living room panels | Beadboard in living rooms and circulation spaces |
+| Kitchen floor | Can share a continuous floor slab | Ceramic tile | Geometric ceramic tile | Ceramic tile |
+| Floors and stairs | Slabs, steps and landings | Pale timber | Dark wood | Honey wood |
+| Dining table | Shape, supports and optional flowers | Dark accents | Brass accents | Timber |
+| Dining chairs | Seat, legs and back | Rounded upholstered shell | Fluted reclined back | Framed back |
+| Beds and seating | Mattress, linen and cushions | Slim profile | Fluted upholstery | Slatted headboard and softer edges |
+| Bathroom | Fixture-specific parts | Clean rounded profiles | Stepped details | Traditional profiles |
+| Terrace loungers | Raised block at head | Continuous pad | Three seat sections and brass frame | Five sections and wood frame |
+| Pool | Recess, water, stone rim and steps | Pale paving and blue water | Green coping and turquoise water | Warm paving and sand coping |
+| Fences | Segments, posts and gate gaps | Horizontal rails | Accented balusters | Close pickets |
+| Trees | Trunk and seasonal crown parts | Cool greens | Deep greens | Warm greens |
+| Bushes, flowers and paths | Native forms and routes | Cool paving, pale blooms | Warm stone, pink blooms | Clay paving, purple blooms |
+| Plot edges | Material strips | Flat-roof neighbours | Deep green pitched roofs | Red pitched roofs |
+| Garage, car and carport | Vehicle and roof parts | Blue-grey paint | Deep green paint | Red paint |
+| Other furniture, options and sites | Compiler forms and chosen variants | Modern material palette | Deco material palette | Country material palette |
+
+A tree keeps its species, location, nominal spread and height. Road markings, paving joints, crops, woodland and neighbouring houses illustrate the declared surroundings. These distant objects have no collision or sun-study authority. Their designs are illustrative. Raised and curved terrain, decorative borders and arbitrary external plan retrieval are outside this viewer's scope.
+
+The sample alone has a fixed garden, exterior ornaments, wall gallery and dining rug. Table bouquets follow the flowers flag. Half rooms skip the rectangular trim pass. Unrecognised fixture layouts keep native parts. The matrix describes design intent and the implemented families, not an assertion that every possible variant has a bespoke model.

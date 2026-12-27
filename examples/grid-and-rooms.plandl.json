@@ -1,0 +1,117 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"Grid and rooms: every wall stands on a grid line, and every room is a rectangle of the cells between the lines. The lines run x: 0, 3400, 4800, 9200 and y: 0, 2900, 4800, 8200, in millimetres from line 0, and are numbered 0 to 3 each way. Laundry and Pantry are two more x lines, and Terrace one more y line, with names.",
+    "grid":{"lines_x":[3400,4800,9200],"lines_y":[2900,4800,8200]},
+    "gridline:Laundry":{
+      "note":"A line with a name takes no number, so it can be added to a finished plan. This one is 2200 before x line 3, at 7000.",
+      "x":-2200,
+      "from":3
+    },
+    "gridline:Pantry":{
+      "note":"1100 after the line Laundry, at 8100. When Laundry moves, this one moves with it, and the laundry keeps its width.",
+      "x":1100,
+      "from":"Laundry"
+    },
+    "gridline:Terrace":{
+      "note":"A y line, 2500 past the last one, at 10700.",
+      "y":2500,
+      "from":3
+    },
+    "room:Hall":{
+      "note":"\"x\" and \"y\" are line numbers, not lengths: from x line 1 to 2, and from y line 0 to 2, past line 1. y runs up the drawing.",
+      "type":"circulation",
+      "x":[1,2],
+      "y":[0,2],
+      "hooks":{"wall":"left","offset":1300,"width":1200},
+      "shoe_bench":{"wall":"left","offset":1300,"width":1200}
+    },
+    "room:MainBedroom":{
+      "note":"The doors use the name, MainBedroom; the drawing shows the \"label\". \"type\" tells plandl check what the room needs.",
+      "label":"Main bedroom",
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[0,2],
+      "window":{"wall":"bottom","offset":500,"width":1500},
+      "bed":{"wall":"left","offset":1200,"width":1600,"nightstands":"both"},
+      "wardrobe":{"wall":"top","offset":0,"width":2400},
+      "desk":{"wall":"bottom","offset":2300,"width":1000,"type":"vanity"}
+    },
+    "room:Bedroom2":{
+      "label":"Bedroom 2",
+      "type":"bedroom",
+      "x":[2,3],
+      "y":[0,1],
+      "window:1":{"wall":"bottom","offset":200,"width":1800},
+      "window:2":{"wall":"right","offset":1000,"width":800},
+      "bed:1":{"wall":"right","offset":0,"width":900,"nightstands":"end"},
+      "bed:2":{"wall":"right","offset":1900,"width":900,"nightstands":"start"},
+      "desk:1":{"wall":"bottom","offset":50,"width":1000},
+      "desk:2":{"wall":"bottom","offset":1150,"width":1000},
+      "wardrobe":{"wall":"top","offset":900,"width":1400}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[2,"Laundry"],
+      "y":[1,2],
+      "sink":{"wall":"top","offset":0,"width":500},
+      "toilet":{"wall":"top","offset":640,"width":520},
+      "bathtub":{"wall":"right","offset":0,"width":1800}
+    },
+    "room:Laundry":{
+      "type":"utility",
+      "x":["Laundry","Pantry"],
+      "y":[1,2],
+      "washer":{"wall":"bottom","offset":0,"width":600},
+      "cabinet":{"wall":"bottom","offset":600,"width":400}
+    },
+    "room:Pantry":{
+      "type":"storage",
+      "x":["Pantry",3],
+      "y":[1,2],
+      "cabinet:1":{"wall":"bottom","offset":0,"width":1000,"depth":400},
+      "wall_cabinet":{"wall":"bottom","offset":0,"width":1000},
+      "cabinet:2":{"wall":"left","offset":400,"width":1300,"depth":250}
+    },
+    "room:Living":{
+      "label":"Living room",
+      "type":"living",
+      "x":[0,2],
+      "y":[2,3],
+      "window":{"wall":"left","offset":900,"width":1600},
+      "door":{"wall":"top","offset":2950,"width":1500,"leaves":2,"opening":"outward","glass":true},
+      "sofa":{"wall":"bottom","offset":900,"width":2200},
+      "table":{"wall":"bottom","offset":1400,"padding":1250,"width":1200,"type":"coffee"},
+      "armchair":{"wall":"left","offset":1250,"width":850},
+      "tv_stand":{"wall":"top","offset":1200,"width":1600}
+    },
+    "room:Kitchen":{
+      "type":"kitchen",
+      "x":[2,3],
+      "y":[2,3],
+      "window":{"wall":"top","offset":1900,"width":1400},
+      "dishwasher":{"wall":"top","offset":1500,"width":600},
+      "sink":{"wall":"top","offset":2100,"width":1000},
+      "cabinet:1":{"wall":"top","offset":3100,"width":1200},
+      "cabinet:2":{"wall":"right","offset":2300,"width":400},
+      "oven":{"wall":"right","offset":1700,"width":600},
+      "hood":{"wall":"right","offset":1700,"width":600},
+      "cabinet:3":{"wall":"right","offset":1400,"width":300},
+      "fridge":{"wall":"right","offset":800,"width":600},
+      "table":{"wall":"left","offset":0,"padding":750,"width":1400,"depth":800,"chairs":["front","back"]}
+    },
+    "terrace:Terrace":{
+      "x":[0,2],
+      "y":[3,"Terrace"],
+      "table":{"wall":"bottom","offset":450,"padding":900,"width":1400,"chairs":["front","back"]}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"at":"center","hinge":"right"},
+    "door:Hall-MainBedroom":{"between":["Hall","MainBedroom"],"width":800,"at":"end","hinge":"left"},
+    "door:Hall-Bedroom2":{"between":["Hall","Bedroom2"],"width":800,"at":"end","hinge":"right"},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"hinge":"left"},
+    "opening:Hall-Living":{"between":["Hall","Living"],"width":1100,"at":"center"},
+    "opening:Living-Kitchen":{"between":["Living","Kitchen"],"width":1200,"at":"end"},
+    "door:Kitchen-Laundry":{"between":["Kitchen","Laundry"],"width":700,"at":"center","hinge":"left"},
+    "door:Pantry-Kitchen":{"between":["Pantry","Kitchen"],"width":700,"at":"end","hinge":"left"}
+  }
+}

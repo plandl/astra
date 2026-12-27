@@ -1,0 +1,18 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "grid":{"lines_x":[3700,5000,7200],"lines_y":[3400,7400]},
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:Bedroom":{
+      "type":"bedroom",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":1000,"width":1400}
+    },
+    "room:Living":{"type":"living","label":"Living room","x":[0,2],"y":[1,2]},
+    "room:Kitchen":{"type":"kitchen","x":[2,3],"y":[1,2]},
+    "room:Bathroom":{"type":"bathroom","x":[2,3],"y":[0,1]},
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"}
+  }
+}

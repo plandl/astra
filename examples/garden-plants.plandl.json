@@ -1,0 +1,138 @@
+{
+  "version":"1.0",
+  "note":"A garden of 20 x 16 m between a footpath and a forest, with a garden room to sit in. Every type of tree and bush grows here, each where it is of use. Start at the gate in the bottom fence.",
+  "plot:Garden":{
+    "points":[[0,0],[20000,0],[20000,16000],[0,16000]],
+    "beyond":"neighbour",
+    "fence:1":{"edge":1,"type":"open","beyond":"footpath"},
+    "fence:3":{
+      "note":"The back fence is open, so the forest beyond it shows through the birches, and from the window behind the sofa.",
+      "edge":3,
+      "type":"open",
+      "beyond":"forest"
+    },
+    "gate:Gate":{"edge":1},
+    "path:Walk":{"from":"Gate","to":"GardenRoom"},
+    "building:GardenRoom":{"plan":"GardenRoom","label":"Garden room","at":[6500,7200]},
+    "tree:1":{
+      "note":"A tree stands \"at\" the middle of its trunk, and \"width\" is its crown from side to side. Without a \"type\" it is \"deciduous\": here the shade over the garden table.",
+      "at":[16600,5900],
+      "width":6000
+    },
+    "tree:2":{
+      "note":"A conifer is green all year, so it fills this corner in winter too.",
+      "at":[3300,14100],
+      "width":3000,
+      "type":"conifer"
+    },
+    "tree:3":{
+      "note":"Three birches as a group. Crowns may overlap, trunks may not.",
+      "at":[15400,14000],
+      "width":3000,
+      "type":"birch"
+    },
+    "tree:4":{"at":[17900,14300],"width":3000,"type":"birch"},
+    "tree:5":{"at":[17800,11500],"width":3000,"type":"birch"},
+    "tree:6":{
+      "note":"Two fruit trees in a row, with a bench under one of them.",
+      "at":[3700,8200],
+      "width":3200,
+      "type":"fruit"
+    },
+    "tree:7":{"at":[3700,4300],"width":3200,"type":"fruit"},
+    "tree:8":{
+      "note":"A palm beside the terrace, for mild places. It keeps its leaves in winter.",
+      "at":[13300,8500],
+      "width":3000,
+      "type":"palm"
+    },
+    "bush:1":{
+      "note":"A bush can stand \"at\" a point, its middle. This one is under the birches.",
+      "at":[16200,12300],
+      "width":1200
+    },
+    "bush:2":{
+      "note":"Or it stands along something, as furniture does along a wall. These two are along the right side of the building, one on each side of the window, and move with it.",
+      "wall":"GardenRoom.right",
+      "offset":2950,
+      "padding":200,
+      "width":1000
+    },
+    "bush:3":{"wall":"GardenRoom.right","offset":5550,"padding":200,"width":1000},
+    "bush:4":{
+      "note":"Along the path: \"left\" and \"right\" are as you walk it from the gate.",
+      "wall":"Walk.left",
+      "offset":1700,
+      "padding":200,
+      "width":1000,
+      "type":"flowering"
+    },
+    "bush:5":{"wall":"Walk.left","offset":3500,"padding":200,"width":1000,"type":"flowering"},
+    "bush:6":{"wall":"Walk.left","offset":5300,"padding":200,"width":1000,"type":"flowering"},
+    "bush:7":{"wall":"Walk.right","offset":1700,"padding":200,"width":1000,"type":"flowering"},
+    "bush:8":{"wall":"Walk.right","offset":3500,"padding":200,"width":1000,"type":"flowering"},
+    "bush:9":{"wall":"Walk.right","offset":5300,"padding":200,"width":1000,"type":"flowering"},
+    "bush:10":{
+      "note":"A hedge is a row of bushes that touch: each \"offset\" is the one before plus the \"width\". \"edge4\" is the left fence, counted from the top corner down.",
+      "wall":"edge4",
+      "offset":500,
+      "padding":250,
+      "width":1500,
+      "type":"evergreen"
+    },
+    "bush:11":{"wall":"edge4","offset":2000,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:12":{"wall":"edge4","offset":3500,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:13":{"wall":"edge4","offset":5000,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:14":{"wall":"edge4","offset":6500,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:15":{"wall":"edge4","offset":8000,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:16":{"wall":"edge4","offset":9500,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:17":{"wall":"edge4","offset":11000,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:18":{"wall":"edge4","offset":12500,"padding":250,"width":1500,"type":"evergreen"},
+    "bush:19":{"wall":"edge4","offset":14000,"padding":250,"width":1500,"type":"evergreen"},
+    "flowers:1":{
+      "note":"A flower bed \"at\" a point, turned 45 degrees clockwise about it, so that it lies across the corner with the birches.",
+      "at":[15300,11000],
+      "width":4000,
+      "depth":1000,
+      "rotate":45
+    },
+    "flowers:2":{
+      "note":"A border along the footpath, in two parts, with the gate between them.",
+      "wall":"edge1",
+      "offset":2200,
+      "padding":300,
+      "width":5800,
+      "depth":1000
+    },
+    "flowers:3":{"wall":"edge1","offset":10300,"padding":300,"width":9200,"depth":1000},
+    "table":{"at":[16600,4150],"width":1800,"depth":900,"chairs":["front","back","start","end"]},
+    "bench":{"at":[4500,4300],"width":1500,"rotate":90}
+  },
+  "plan:GardenRoom":{
+    "grid":{"lines_x":[4600],"lines_y":[2850,6550]},
+    "room:Sitting":{
+      "type":"living",
+      "label":"Sitting room",
+      "x":[0,1],
+      "y":[1,2],
+      "window:1":{"wall":"bottom","offset":750,"width":3000,"tall":true},
+      "door":{"wall":"bottom","offset":1450,"width":1600,"leaves":2,"glass":true,"opening":"outward"},
+      "window:2":{"wall":"left","offset":800,"width":1600},
+      "window:3":{"wall":"right","offset":900,"width":1200},
+      "window:4":{"wall":"top","offset":1250,"width":2000},
+      "sofa":{"wall":"top","offset":1150,"width":2200},
+      "table":{"wall":"top","offset":1650,"padding":1300,"width":1200,"type":"coffee"},
+      "armchair":{"wall":"right","offset":1300,"padding":100,"width":850},
+      "desk":{"wall":"left","offset":900,"width":1400},
+      "wardrobe":{"wall":"top","offset":0,"width":1000,"depth":600}
+    },
+    "terrace:Terrace":{
+      "x":[0,1],
+      "y":[0,1],
+      "table":{"wall":"left","offset":800,"padding":300,"width":900,"shape":"round","chairs":["start","end"]},
+      "lounger:1":{"wall":"top","offset":3700,"padding":500,"width":700},
+      "lounger:2":{"wall":"top","offset":4500,"padding":500,"width":700}
+    },
+    "roof":{"type":"gable","pitch":30,"gables":["Sitting.top","Sitting.bottom"]}
+  }
+}

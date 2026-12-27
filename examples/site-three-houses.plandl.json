@@ -1,0 +1,80 @@
+{
+  "version":"1.0",
+  "plot:Site":{
+    "note":"Three houses round a shared garden, built to two plans kept in files of their own. Compare the two porch houses: they name one plan by one hash, and the second is mirrored.",
+    "points":[[0,0],[36000,0],[36000,26000],[0,26000]],
+    "beyond":"neighbour",
+    "north":180,
+    "fence:1":{"edge":1,"type":"open","beyond":"road"},
+    "fence:3":{"edge":3,"type":"open","beyond":"forest"},
+    "gate:Front":{
+      "note":"One gate for the three front doors, fixed halfway between the two porches.",
+      "edge":1,
+      "offset":12000,
+      "width":1200
+    },
+    "gate:Drive":{"edge":1,"width":5500},
+    "building:PorchHouse1":{
+      "note":"Placed as its plan is written, with the porch at the bottom, towards the road.",
+      "hash":"2jgP63QqhEjBobiEzuGyhngCFanCzi3HouasqhaB2t4f",
+      "label":"Porch house 1",
+      "width":8200,
+      "depth":12300,
+      "at":[2400,4000]
+    },
+    "building:PorchHouse2":{
+      "note":"The same plan flipped left to right, so its side windows look away from the first house. It is placed by its top left corner, 4m from the first house, so that the backs of the two houses stay in line whatever plan either of them gets.",
+      "hash":"2jgP63QqhEjBobiEzuGyhngCFanCzi3HouasqhaB2t4f",
+      "label":"Porch house 2",
+      "width":8200,
+      "depth":12300,
+      "from":"PorchHouse1.top_right",
+      "anchor":"top_left",
+      "at":[4000,0],
+      "mirror":true
+    },
+    "carport:Carport":{
+      "note":"The three houses share it. It is wide enough for two cars side by side, and its roof is as steep as the roofs of the houses. The paving round it, 1m wide, joins the path to the garden house.",
+      "label":"Shared carport",
+      "width":6500,
+      "depth":6000,
+      "at":[26800,4000],
+      "surround":1000,
+      "roof":{"type":"hip","pitch":30}
+    },
+    "building:GardenHouse":{
+      "note":"Its plan has the front door at the bottom and the terrace at the left. A quarter turn clockwise brings the door to the path and the terrace to the garden. It stands 2m behind the carport, where its front door is past the back wall of the second porch house.",
+      "hash":"pRJPFuphFLkhLZRqqRKEMTWrQjSeTGE2RM23mmLrabQ",
+      "label":"Garden house",
+      "width":6900,
+      "depth":11600,
+      "from":"Carport.top_left",
+      "at":[-400,2000],
+      "rotate":90
+    },
+    "path:1":{"from":"Front","to":"PorchHouse1"},
+    "path:2":{"from":"Front","to":"PorchHouse2"},
+    "path:3":{"from":"Front","to":"GardenHouse"},
+    "path:Driveway":{"from":"Drive","to":"Carport","width":5500},
+    "table":{"at":[13000,21000],"width":2400,"depth":1000,"chairs":["front","back","start","end"],"flowers":true},
+    "barbecue":{"at":[17300,21000],"width":1400},
+    "bench":{"at":[9000,21000],"width":1800,"rotate":90},
+    "tree:1":{"at":[7000,21500],"width":5000},
+    "tree:2":{"at":[22500,21500],"width":3500,"type":"fruit"},
+    "tree:3":{"at":[2000,2000],"width":3000,"type":"birch"},
+    "flowers:1":{"wall":"edge3","offset":18500,"padding":300,"width":9000,"depth":1000},
+    "flowers:2":{"wall":"GardenHouse.bottom","offset":900,"width":5100,"depth":800},
+    "bush:1":{"wall":"edge1","offset":10300,"padding":1000,"width":1200,"type":"flowering"},
+    "bush:2":{"wall":"edge1","offset":13700,"padding":1000,"width":1200,"type":"flowering"},
+    "bush:3":{
+      "note":"Three evergreen bushes between the second porch house and the garden house. They are placed along the wall of the house, so they move with it.",
+      "wall":"PorchHouse2.right",
+      "offset":6900,
+      "padding":900,
+      "width":1200,
+      "type":"evergreen"
+    },
+    "bush:4":{"wall":"PorchHouse2.right","offset":8200,"padding":900,"width":1200,"type":"evergreen"},
+    "bush:5":{"wall":"PorchHouse2.right","offset":9500,"padding":900,"width":1200,"type":"evergreen"}
+  }
+}

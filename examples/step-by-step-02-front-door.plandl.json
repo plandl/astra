@@ -1,0 +1,10 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "grid":{"lines_x":[3700,5000],"lines_y":[3400]},
+    "room:Hall":{"type":"circulation","x":[1,2],"y":[0,1]},
+    "room:Bedroom":{"type":"bedroom","x":[0,1],"y":[0,1]},
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800,"at":"end"}
+  }
+}

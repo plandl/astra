@@ -1,3 +1,4 @@
+import { loungerParts } from "./lounger.js";
 import { bathroomParts } from "./bathroom.js";
 // Recut the visible parts only. The compiler's footprints, clearances and
 // walk collision model stay unchanged. Work along the long axis after rotation.
@@ -163,6 +164,7 @@ function diningChair(s, deco, country) {
 export function furnitureParts(s, style) {
   const parts = s.parts;
   if (!parts || s.kind !== "furniture" || !style) return parts;
+  if (s.lounger) return loungerParts(s, style);
   if (s.bathFixture) return bathroomParts(s, style);
   const deco = style === "Art Deco",
     country = style === "Country";

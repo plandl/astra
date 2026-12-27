@@ -1,0 +1,122 @@
+{
+  "version":"1.0",
+  "plan:House":{
+    "note":"A one-bedroom house with three compound spaces made with \"merge\": the living room and its open kitchen, the bedroom and its walk-in wardrobe, and a terrace that turns the corner of the house.",
+    "grid":{"lines_x":[1500,3600,5200,9000],"lines_y":[2400,3700,5900,7700,9800]},
+    "room:Hall":{
+      "type":"circulation",
+      "x":[2,3],
+      "y":[0,2],
+      "hooks":{"wall":"right","offset":1100,"width":1200},
+      "shoe_bench":{"wall":"right","offset":1100,"width":1200},
+      "mirror":{"wall":"right","offset":2600,"width":500,"tall":true}
+    },
+    "room:Bathroom":{
+      "type":"bathroom",
+      "x":[1,2],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":600,"width":700},
+      "shower":{"wall":"left","offset":1100,"width":1200},
+      "toilet":{"wall":"left","offset":320,"width":520},
+      "washer":{"wall":"right","offset":0,"width":600},
+      "sink":{"wall":"right","offset":650,"width":600,"depth":450},
+      "mirror":{"wall":"right","offset":650,"width":600}
+    },
+    "room:Bedroom":{
+      "note":"\"merge\" lists the members. No wall is drawn between the two rectangles, and the area counts both.",
+      "type":"bedroom",
+      "x":[0,2],
+      "y":[1,3],
+      "merge":["WalkIn"],
+      "window":{"wall":"top","offset":900,"width":1600,"curtains":true},
+      "bed":{
+        "note":"\"left\" is the walk-in's left wall first, 2350mm of it, and then the bedroom's own. The bed starts 950mm into that.",
+        "wall":"left",
+        "offset":3300,
+        "width":1600,
+        "nightstands":"both"
+      },
+      "desk":{"wall":"right","offset":4550,"width":1200,"depth":500}
+    },
+    "room:WalkIn":{
+      "note":"A member keeps its own type, and its own walls, with offsets from its own corner.",
+      "label":"Walk-in wardrobe",
+      "type":"storage",
+      "x":[0,1],
+      "y":[0,1],
+      "window":{"wall":"bottom","offset":750,"width":500},
+      "wardrobe":{"wall":"left","offset":0,"width":2300,"depth":600},
+      "mirror":{"wall":"right","offset":1000,"width":500,"tall":true}
+    },
+    "room:Living":{
+      "label":"Living room",
+      "type":"living",
+      "x":[2,4],
+      "y":[2,4],
+      "merge":["Kitchen"],
+      "window:1":{"wall":"top","offset":2100,"width":1800,"tall":true},
+      "window:2":{"wall":"left","offset":5900,"width":1000},
+      "door":{"wall":"top","offset":400,"width":1400,"leaves":2,"opening":"outward","glass":true},
+      "sofa":{
+        "note":"\"left\" is the kitchen's left wall first, 3650mm of it, and then the living room's own, from the corner at the end of the hall. The sofa starts 750mm past that corner.",
+        "wall":"left",
+        "offset":4400,
+        "padding":1200,
+        "width":2200
+      },
+      "table":{"wall":"left","offset":4900,"padding":2500,"width":1200,"type":"coffee"},
+      "cabinet":{"wall":"left","offset":4500,"width":1300,"depth":300,"clearance":700},
+      "armchair":{"wall":"top","offset":3500,"padding":200,"width":850,"rotate":35},
+      "tv_stand":{"wall":"right","offset":4750,"width":1600}
+    },
+    "room:Kitchen":{
+      "note":"It is still checked as a kitchen: a window, a sink, an oven, a fridge.",
+      "type":"kitchen",
+      "x":[3,4],
+      "y":[0,2],
+      "window:1":{"wall":"bottom","offset":700,"width":1200},
+      "window:2":{"wall":"right","offset":1900,"width":1200},
+      "fridge":{"wall":"bottom","offset":0,"width":600},
+      "cabinet:1":{"wall":"bottom","offset":600,"width":400},
+      "sink":{"wall":"bottom","offset":1000,"width":600},
+      "dishwasher":{"wall":"bottom","offset":1600,"width":600},
+      "cabinet:2":{"wall":"bottom","offset":2200,"width":500},
+      "oven":{"wall":"bottom","offset":2700,"width":600},
+      "cabinet:3":{"wall":"bottom","offset":3300,"width":400},
+      "wall_cabinet:1":{"wall":"bottom","offset":1900,"width":800},
+      "hood":{"wall":"bottom","offset":2700,"width":600},
+      "wall_cabinet:2":{"wall":"bottom","offset":3300,"width":400},
+      "table":{"wall":"bottom","offset":1150,"padding":2000,"width":1400,"chairs":["front","back"]}
+    },
+    "door:outside-Hall":{"between":["outside","Hall"],"side":"bottom","width":1000,"steps":2},
+    "door:Hall-Bathroom":{"between":["Hall","Bathroom"],"width":800,"at":"end"},
+    "door:Hall-Bedroom":{"between":["Hall","Bedroom"],"width":800},
+    "opening:Hall-Living":{
+      "note":"The hall meets the living room at its end and the kitchen along its side. \"side\" picks the end; without it the opening goes in the longer wall, the kitchen's.",
+      "between":["Hall","Living"],
+      "side":"bottom",
+      "width":1200,
+      "at":"center"
+    },
+    "terrace:Terrace":{
+      "x":[0,4],
+      "y":[4,5],
+      "merge":["Nook"],
+      "lounger:1":{"wall":"bottom","offset":7850,"width":700},
+      "lounger:2":{"wall":"bottom","offset":8850,"width":700}
+    },
+    "terrace:Nook":{
+      "x":[0,2],
+      "y":[3,4],
+      "table":{
+        "note":"Written from the bedroom's wall, it stands across the line between the two members.",
+        "wall":"bottom",
+        "offset":1100,
+        "padding":1200,
+        "width":1400,
+        "chairs":["front","back"]
+      }
+    },
+    "roof":{"type":"gable","pitch":30}
+  }
+}
