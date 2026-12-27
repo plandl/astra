@@ -25,22 +25,74 @@ input {
   cursor: pointer;
   max-width: 145px;
 }
-body.basic .astra-weather,
+.astra-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.astra-picker > .plandl-caret {
+  position: absolute;
+  inset-inline-end: 7px;
+  pointer-events: none;
+}
+.plandl-sun-popover .astra-picker {
+  flex: 1;
+}
+.brand .astra-picker > .plandl-caret {
+  inset-inline-end: 0;
+}
+.astra-picker #plans {
+  padding: 0 20px 0 0;
+  text-overflow: ellipsis;
+}
+header .plandl-caret,
+.plandl-controls .plandl-caret {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+.plandl-controls :is(.plandl-storey-button, .plandl-options-button),
+.plandl-sun-panel details.plandl-sun-pop > summary {
+  gap: 4px;
+  padding-inline: 8px 6px;
+}
+.astra-picker > select {
+  appearance: none;
+  margin: 0;
+}
+body.basic .astra-picker:has(.astra-weather),
 #scene[data-sun-collapsed] :is(.plandl-sun-panel, .plandl-north),
-.plandl-controls[data-mode="2d"] .astra-weather {
+.plandl-controls[data-mode="2d"] .astra-picker:has(.astra-weather) {
   display: none;
 }
-.plandl-sun-panel :is(.astra-weather, .astra-reset) {
+.plandl-sun-panel :is(.astra-weather, .astra-reset),
+.plandl-sun-panel details.plandl-sun-pop > summary {
   flex: none;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
   color: var(--plandl-color-ink);
-  background: var(--plandl-color-paper-2);
+  background: var(--plandl-color-paper);
   border: 1px solid var(--plandl-color-rule-2);
-  border-radius: var(--plandl-radius-pill);
-  min-height: 32px;
-  padding: 0 6px;
+  border-radius: var(--plandl-radius-input);
+  min-height: 36px;
+}
+.plandl-sun-panel .astra-picker > select {
+  padding-inline: 8px 26px;
+  line-height: 1.3;
+}
+.plandl-sun-panel .astra-weather {
+  field-sizing: content;
+}
+.plandl-sun-panel :is(summary, select, .astra-reset):hover {
+  background: var(--plandl-color-paper-2);
+}
+.plandl-sun-panel details.plandl-sun-pop[open] > summary,
+.plandl-sun-panel :is(.astra-weather:open) {
+  background: var(--plandl-color-accent-wash);
+  border-color: var(--plandl-color-accent);
+  color: var(--plandl-color-accent-deep);
 }
 .plandl-sun-panel .astra-reset {
   display: inline-flex;
@@ -48,6 +100,7 @@ body.basic .astra-weather,
   justify-content: center;
   gap: 4px;
   min-width: 34px;
+  padding: 0 6px;
 }
 .plandl-sun-panel .astra-reset:is(:hover, :focus-visible) {
   color: var(--plandl-color-accent-deep);
@@ -70,14 +123,29 @@ body.basic .astra-weather,
 [data-layout="rows"] > .plandl-sun-panel:has(.astra-weather) {
   column-gap: 6px;
 }
-[data-layout="rows"]
+body:not(.basic)
+  [data-layout="rows"][data-mode="3d"]
   > .plandl-sun-panel:has(.astra-weather)
   details.plandl-sun-pop {
-  max-width: calc(100% - 215px);
+  max-width: calc(100% - 209px);
 }
-[data-layout="rows"] .astra-weather {
+[data-layout="rows"] .astra-picker:has(.astra-weather) {
   order: 4;
+  flex: none;
+}
+:is([data-layout="rows"], [data-layout="rail"]) .astra-weather {
   min-height: 38px;
+}
+@media (max-width: 420px) {
+  .plandl-sun-panel details.plandl-sun-pop > summary {
+    padding-inline: 5px 3px;
+  }
+  .plandl-sun-panel .astra-picker > .astra-weather {
+    padding-inline: 5px 23px;
+  }
+  .plandl-sun-panel .astra-picker:has(.astra-weather) > .plandl-caret {
+    inset-inline-end: 4px;
+  }
 }
 .tools {
   position: relative;
@@ -100,10 +168,10 @@ body.basic .astra-weather,
 #demo-menu summary:hover {
   background: var(--color-accent-wash);
 }
-#demo-menu summary svg {
-  flex: none;
-}
-#demo-menu[open] summary svg {
+#demo-menu[open] summary .plandl-caret,
+.plandl-sun-pop[open] summary .plandl-caret,
+.plandl-controls [aria-expanded="true"] > .plandl-caret,
+.astra-picker > :is(select:open) + .plandl-caret {
   transform: rotate(180deg);
 }
 #demos {
@@ -374,9 +442,15 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
   }
 }
 
-/* The viewer disables its drawing tools in every 3D view. Give their
-   space to the storey picker on narrow screens, including during demos. */
-@media (max-width: 960px) {
+/* The toolbar can be narrow even on laptops when it shares a row with
+   House and Demos. Let Storey use the disabled drawing buttons' space. */
+.plandl-view-bar {
+  container-type: inline-size;
+}
+@container (max-width: 820px) {
+  .plandl-controls[data-layout="line"] .plandl-mode button {
+    padding-inline: 6px;
+  }
   .plandl-controls[data-mode="3d"]
     :is(
       .plandl-show:not(:has(input:enabled)),

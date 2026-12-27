@@ -9,6 +9,21 @@ import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
 
 const $ = (s) => document.querySelector(s);
+
+// Keep the browser's select and focus behaviour, including the native
+// phone picker, with the same chevron as Storey and Options.
+function stylePickers(panel) {
+  const caret = $(".plandl-storey-button .plandl-caret");
+  $("#demo-menu summary").append(caret.cloneNode(true));
+  panel.querySelector(".plandl-sun-caret").replaceWith(caret.cloneNode(true));
+  for (const select of [$("#plans"), ...panel.querySelectorAll("select")]) {
+    const wrap = document.createElement("span");
+    wrap.className = "astra-picker";
+    select.before(wrap);
+    wrap.append(select, caret.cloneNode(true));
+  }
+}
+
 const actions = {
   unfold: ["Paper to house", "Fold walls and raise the roof"],
   tour: ["Guided tour", "Fly in and visit every room"],
@@ -113,6 +128,7 @@ export function showcase({
   reset.setAttribute("aria-label", reset.title);
   reset.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6"/><path d="M3.5 10a9 9 0 1 1 2 8"/></svg><span>Reset</span>`;
   panel.append(weather, reset);
+  stylePickers(panel);
   let endSnow;
   const previewing = () => ["day", "seasons", "weather"].includes(current);
   function rememberClock() {
