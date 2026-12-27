@@ -80,6 +80,7 @@ export function assemble(v, layout, overlay, backwards) {
     }
     groups.get(key).parent.add(node);
   }
+  group(0, "furnish", v.dining);
   for (const b of v.buckets) group(b.storey, b.phase, b.mesh);
   for (const door of v.doors) {
     group(door.solid.storey, "shell", door.leaf);

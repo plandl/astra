@@ -92,6 +92,10 @@ export function lightingUniforms(materials) {
     floorShadow: { value: null },
     windowGain: { value: 0 },
   };
+  lightMaterials(materials, u);
+  return u;
+}
+export function lightMaterials(materials, u) {
   for (const [name, m] of materials) {
     const before = m.onBeforeCompile.bind(m),
       cache = m.customProgramCacheKey.bind(m);
@@ -152,7 +156,6 @@ export function lightingUniforms(materials) {
         );
     };
   }
-  return u;
 }
 
 export function buildFixtures(v, plan) {

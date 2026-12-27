@@ -1,3 +1,5 @@
+import { bathroomModel } from "./bathroom.js";
+import { diningDecor } from "./dining.js";
 import { bakeShadows } from "./shadows.js";
 import {
   skyLight,
@@ -199,6 +201,8 @@ export class Studio extends Interaction {
       );
     if (this.detail) {
       this.clearOrnaments();
+      this.dining = diningDecor(name, this.site.matrix, this.lighting);
+      this.scene.add(this.dining);
       this.ornaments = ornaments(this.site.local, name);
       this.ornaments.applyMatrix4(this.site.matrix);
       this.scene.add(this.ornaments);
@@ -207,6 +211,8 @@ export class Studio extends Interaction {
     this.render();
   }
   clearOrnaments() {
+    this.dining?.dispose();
+    this.dining = null;
     if (!this.ornaments) return;
     this.ornaments.removeFromParent();
     for (const mesh of this.ornaments.children) {
@@ -259,6 +265,7 @@ export class Studio extends Interaction {
   show(model, options = this.options, reset = false) {
     const first = !this.model;
     this.clearModel();
+    if (this.plan) model = bathroomModel(model, this.plan);
     this.model = model;
     this.masks.setCovers(
       coverGrid(

@@ -1,3 +1,4 @@
+import { bathroomParts } from "./bathroom.js";
 // Recut the visible parts only. The compiler's footprints, clearances and
 // walk collision model stay unchanged. Work along the long axis after rotation.
 function slice(part, a, b) {
@@ -53,6 +54,16 @@ function diningChair(s, deco, country) {
   const halfway = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const floor = s.bottom;
   const seat = s.parts[0];
+  // Stop the seat inside the backrest. Its rear face meets the rail below
+  // the seat and only starts wrapping forward above the cushion.
+  const cushion = seat.footprint.map((p, i) => {
+    if (i < 2) return p;
+    const front = seat.footprint[3 - i];
+    return {
+      x: p.x + (front.x - p.x) * 0.112,
+      y: p.y + (front.y - p.y) * 0.112,
+    };
+  });
   const fabric = country ? "linen" : "soft";
   const frame = deco ? "metal" : country ? "wood" : "dark";
   const parts = [
@@ -67,7 +78,13 @@ function diningChair(s, deco, country) {
       14,
     ),
     round(
-      { ...seat, material: fabric, bottom: floor + 378, top: floor + 465 },
+      {
+        ...seat,
+        footprint: cushion,
+        material: fabric,
+        bottom: floor + 378,
+        top: floor + 465,
+      },
       39,
     ),
   ];
@@ -86,37 +103,41 @@ function diningChair(s, deco, country) {
     [0, 0.08],
     [0.06, 0.025],
   ];
-  const height = deco ? 475 : country ? 435 : 385;
-  const panels = deco ? 7 : 1;
-  for (let index = 0; index < panels; index++) {
-    const steps = deco ? 6 : 24;
-    const sections = Array.from({ length: steps + 1 }, (_, i) => {
-      const t = i / steps,
-        v = 0.025 + (0.95 * (index + t)) / panels;
-      const side = (2 * v - 1) ** 2;
-      const curl = side * (country ? 0.075 : deco ? 0.165 : 0.225);
-      const edge = Math.max(0, 1 - Math.min(t, 1 - t) * (deco ? 4 : 18));
-      const ring = profile.map(([u, w]) => {
-        const depth =
-          0.746 + 0.085 * w - curl + 0.164 * u + 0.035 * edge * (1 - 2 * u);
-        const crown = (deco ? 0.19 : country ? 0.07 : 0.12) * side;
-        return [2 * depth - 1, 0.025 * edge + w * (1 - crown - 0.05 * edge)];
-      });
-      return { v, ring };
+  const height = deco ? 410 : country ? 435 : 385;
+  const steps = deco ? 60 : 24;
+  const sections = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps,
+      v = (15 + 420 * t) / 450;
+    const side = (2 * v - 1) ** 2;
+    const curl = side * (country ? 0.075 : deco ? 0.125 : 0.225);
+    const edge = Math.max(0, 1 - Math.min(t, 1 - t) * 18);
+    // Shallow channels in one continuous upholstered back.
+    const seam = deco ? 0.018 * Math.pow(Math.cos(5 * Math.PI * t), 12) : 0;
+    const ring = profile.map(([u, w]) => {
+      const rise = Math.max(0, (w - 0.2) / 0.8);
+      const depth =
+        0.8 +
+        0.166 * u +
+        0.029 * rise -
+        curl * rise +
+        (0.03 * edge + seam * Math.min(1, rise * 4)) * (1 - 2 * u);
+      const crown = (deco ? 0.085 : country ? 0.07 : 0.12) * side;
+      return [2 * depth - 1, 0.025 * edge + w * (1 - crown - 0.05 * edge)];
     });
-    parts.push({
-      material: fabric,
-      bottom: floor + 434,
-      top: floor + 434 + height,
-      footprint: [
-        halfway(frontLeft, backLeft),
-        backLeft,
-        backRight,
-        halfway(frontRight, backRight),
-      ],
-      form: { shape: "loft", sections },
-    });
-  }
+    return { v, ring };
+  });
+  parts.push({
+    material: fabric,
+    bottom: floor + 377,
+    top: floor + 434 + height,
+    footprint: [
+      halfway(frontLeft, backLeft),
+      backLeft,
+      backRight,
+      halfway(frontRight, backRight),
+    ],
+    form: { shape: "loft", sections },
+  });
   if (country) {
     const back = s.parts[5];
     for (const start of [0, 0.915])
@@ -138,6 +159,7 @@ function diningChair(s, deco, country) {
 export function furnitureParts(s, style) {
   const parts = s.parts;
   if (!parts || s.kind !== "furniture" || !style) return parts;
+  if (s.bathFixture) return bathroomParts(s, style);
   const deco = style === "Art Deco",
     country = style === "Country";
   if (

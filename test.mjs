@@ -246,7 +246,8 @@ test("all six dining chairs have padded seats and curved backs within the plan e
         ["soft", "linen"].includes(pad.material) && pad.top - pad.bottom >= 80,
       );
       const backs = parts.filter((p) => p.form?.shape === "loft");
-      assert.equal(backs.length, style === "Art Deco" ? 7 : 1);
+      assert.equal(backs.length, 1);
+      if (style === "Art Deco") assert.ok(backs[0].top - chair.bottom <= 850);
       for (const back of backs) {
         assert.ok(back.bottom < pad.top && back.top > pad.top + 340);
         for (const { v, ring } of back.form.sections) {
@@ -257,4 +258,63 @@ test("all six dining chairs have padded seats and curved backs within the plan e
         }
       }
     }
+});
+
+import { bathroomModel } from "./engine/bathroom.js";
+test("style changes each bathroom fixture's geometry and preserves kitchen fittings", () => {
+  const model = bathroomModel(home, sample);
+  const fixtures = model.solids.filter((s) => s.bathFixture);
+  assert.equal(fixtures.length, 9);
+  for (const s of fixtures) {
+    const shapes = Object.keys(designs).map((style) =>
+      furnitureParts(s, style).map(({ material, ...geometry }) => geometry),
+    );
+    assert.equal(
+      new Set(shapes.map((parts) => JSON.stringify(parts))).size,
+      3,
+      s.id,
+    );
+    for (const parts of shapes)
+      for (const p of parts)
+        assert.ok(
+          p.bottom >= home.storeys[s.storey].elevation && p.top > p.bottom,
+        );
+    if (s.bathFixture === "SHOWER")
+      for (const parts of shapes)
+        assert.equal(Math.max(...parts.map((p) => p.top)), s.parts[2].top);
+  }
+  const kitchen = model.solids.find((s) => s.id === "furniture@28");
+  for (const style of Object.keys(designs)) {
+    assert.equal(furnitureParts(kitchen, style)[0], kitchen.parts[0]);
+    for (const batch of batches({ solids: fixtures }, style)) {
+      assert.ok(
+        batch.positions.every(Number.isFinite) &&
+          batch.normals.every(Number.isFinite),
+      );
+    }
+  }
+});
+test("chair backs land on the frame with no seat overhang behind the upholstery", () => {
+  for (const s of home.solids.filter((s) => s.id.includes(":chair:"))) {
+    const [front, , , rear] = s.footprint;
+    const depth = (p) =>
+      ((p.x - front.x) * (rear.x - front.x) +
+        (p.y - front.y) * (rear.y - front.y)) /
+      450;
+    for (const style of Object.keys(designs)) {
+      const parts = furnitureParts(s, style);
+      const back = parts.find((p) => p.form?.shape === "loft");
+      const seat = parts.find((p) => p.top === s.bottom + 465);
+      const rail = parts.find((p) => p.top === s.bottom + 386);
+      assert.ok(back.bottom <= rail.top);
+      const ring = back.form.sections.find((s) => s.v === 0.5).ring;
+      const rearDepth = Math.max(
+        ...ring.filter(([, w]) => w < 0.2).map(([u]) => 225 * (1 + u)),
+      );
+      assert.ok(Math.max(...seat.footprint.map(depth)) < rearDepth);
+      assert.ok(
+        Math.abs(Math.max(...rail.footprint.map(depth)) - rearDepth) < 2,
+      );
+    }
+  }
 });
