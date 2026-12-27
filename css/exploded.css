@@ -5,12 +5,7 @@
   gap: 9px;
 }
 #layer-tools button:not([hidden]) {
-  background: #e5f3ec;
-  color: #154c40;
-  border: 0;
-  cursor: pointer;
-  font: 600 12px system-ui;
-  border-radius: 8px;
+  font-size: 12px;
   padding: 8px;
   white-space: nowrap;
 }
@@ -18,21 +13,7 @@
   display: none;
 }
 #explode {
-  display: flex;
-  align-items: center;
-  border: 0;
-  cursor: pointer;
-  font: 600 13px system-ui;
   white-space: nowrap;
-  background: #fff;
-  box-shadow:
-    0 4px 16px #17382e1a,
-    inset 0 0 0 1px #15544740;
-  color: #114c40;
-  height: 54px;
-  padding: 0 17px;
-  border-radius: 13px;
-  gap: 9px;
 }
 #explode svg {
   width: 21px;
@@ -41,16 +22,6 @@
   stroke-width: 1.65;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-#explode:hover {
-  background: #edf8f2;
-}
-body.exploded #explode {
-  background: #104f42;
-  color: white;
-}
-body.exploded #explode:hover {
-  background: #1b705e;
 }
 body.exploded #build,
 body.exploded .plandl-hint,
@@ -75,7 +46,7 @@ body.touring #layer-actions {
 }
 #layer-tools label {
   padding-left: 13px;
-  border-left: 1px solid #163f3629;
+  border-left: 1px solid var(--color-rule);
 }
 #layer-tools label > span {
   display: flex;
@@ -84,12 +55,12 @@ body.touring #layer-actions {
   font-weight: 550;
 }
 #layer-tools output {
-  color: #155447;
+  color: var(--color-accent);
   font-variant-numeric: tabular-nums;
 }
 #layer-spacing {
   display: block;
-  accent-color: #155447;
+  accent-color: var(--color-accent);
   cursor: ew-resize;
   width: clamp(125px, 11vw, 190px);
   height: 18px;
@@ -103,9 +74,10 @@ body.touring #layer-actions {
   z-index: 1;
 }
 .exploded-notes:not(:empty) {
-  --ink: #133e35;
-  --muted: #48675f;
-  --wire: #73968b;
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
+  --wire: var(--color-glyph-4);
+  --number: var(--color-accent);
   --paper: #f2f3ef;
 }
 .exploded-notes:not(:empty)::before {
@@ -126,9 +98,10 @@ body.touring #layer-actions {
   display: none;
 }
 .exploded-notes.night {
-  --ink: #f7f4e8;
-  --muted: #bbccc7;
-  --wire: #88aba2;
+  --ink: var(--color-graphite-ink);
+  --muted: var(--color-graphite-muted);
+  --wire: var(--color-accent-2);
+  --number: var(--color-accent-2);
   --paper: #15262e;
 }
 .layer-note {
@@ -155,6 +128,7 @@ body.touring #layer-actions {
   text-align: right;
 }
 .layer-note b {
+  color: var(--number);
   border: 1px solid var(--wire);
   border-radius: 50%;
   width: 29px;
@@ -181,11 +155,12 @@ body.touring #layer-actions {
   padding: 4px;
 }
 .layer-note:is(:hover, :focus-visible) {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
 }
-.layer-note:is(:hover, :focus-visible) small {
+.layer-note:is(:hover, :focus-visible) :is(b, small) {
   color: inherit;
+  border-color: currentColor;
 }
 .layer-note::before,
 .layer-note::after {
@@ -203,7 +178,7 @@ body.touring #layer-actions {
   transform: translate(-50%, -50%);
   width: 6px;
   height: 6px;
-  background: var(--ink);
+  background: var(--number);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--paper);
 }

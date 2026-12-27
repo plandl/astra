@@ -147,7 +147,7 @@
       font-weight: 400;
       margin-top: 2px;
     }
-    #build {
+    :is(#build, #explode) {
       font: 600 16px var(--font-display);
       background: var(--color-accent);
       color: white;
@@ -156,11 +156,11 @@
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-key-accent);
     }
-    #build:active {
+    :is(#build, #explode):active {
       box-shadow: var(--shadow-key-press);
       transform: translateY(2px);
     }
-    #build:hover {
+    :is(#build, #explode):hover {
       background: var(--color-accent-deep);
     }
     #build span {
