@@ -1,4 +1,4 @@
-import { poolMap, poolColors } from "./pool.js";
+import { animateWater, poolMap, poolColors } from "./pool.js";
 import { gardenColors } from "./garden.js";
 import { designs, finishes } from "./styles.js";
 import * as T from "three";
@@ -106,6 +106,7 @@ export class SkinLibrary {
       });
       if (!NO_SNOW.has(key)) addSnow(mat, season, { grass: key === "lawn" });
       if (key === "water") {
+        animateWater(mat);
         mat.bumpMap = map;
         mat.bumpScale = 0.024;
         mat.roughness = 0.17;

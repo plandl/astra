@@ -64,6 +64,8 @@ export class Studio extends Interaction {
   });
   buckets = [];
   shaded = occlusionFor("auto");
+  motion = matchMedia("(prefers-reduced-motion: reduce)");
+  resumeWaves = () => this.render();
   constructor(host) {
     super();
     this.canvas = document.createElement("canvas");
@@ -143,6 +145,8 @@ export class Studio extends Interaction {
       this.ground,
       this.festive.group,
     );
+    this.motion.addEventListener("change", this.resumeWaves);
+    document.addEventListener("visibilitychange", this.resumeWaves);
     this.bindControls();
     this.fit();
   }
@@ -153,6 +157,14 @@ export class Studio extends Interaction {
     for (const batch of batches(model, this.styleName)) {
       const { storey, ceiling, material, plants } = batch;
       const mesh = this.meshOf(material, batch);
+      if (material === "water")
+        mesh.onAfterRender = (_renderer, _scene, camera) => {
+          if (
+            camera === this.camera &&
+            mesh.material === this.materials.get("water")
+          )
+            this.poolVisible = true;
+        };
       const plant = plants.length
         ? new PlantMesh(
             mesh,
@@ -565,6 +577,9 @@ export class Studio extends Interaction {
     if (this.frame || this.closed) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
+      this.poolVisible = false;
+      const time = this.materials.get("water").userData.waveTime;
+      if (!this.motion.matches) time.value = performance.now() / 1000;
       this.assembly?.();
       this.context?.update(this.camera.position);
       this.sky.follow(this.camera.position);
@@ -576,10 +591,24 @@ export class Studio extends Interaction {
       } else this.renderer.render(this.scene, this.camera);
       this.onRender?.();
       this.afterFrame?.();
+      if (
+        this.poolVisible &&
+        !this.motion.matches &&
+        !document.hidden &&
+        !this.waveTimer
+      ) {
+        this.waveTimer = setTimeout(() => {
+          this.waveTimer = undefined;
+          if (this.canvas.getClientRects().length) this.render();
+        }, 35);
+      }
     });
   }
   dispose() {
     this.closed = true;
+    clearTimeout(this.waveTimer);
+    document.removeEventListener("visibilitychange", this.resumeWaves);
+    this.motion.removeEventListener("change", this.resumeWaves);
     for (const id of [
       this.frame,
       this.walking?.loop,

@@ -23,10 +23,7 @@ export function poolMap(water) {
         0.22 * Math.sin(23 * v - 9 * u);
       const light = Math.exp(-11 * ripple * ripple);
       const shade = water
-        ? 184 +
-          light * 28 +
-          8 * ripple +
-          (i % 16 === 0 || j % 16 === 0 ? 12 : 0)
+        ? 184 + light * 28 + 8 * ripple
         : i % 128 < 2 || j % 128 < 2
           ? 151
           : 222 + 8 * Math.sin(3 * u + v) + 5 * Math.sin(83 * x + 77 * y);
@@ -48,4 +45,47 @@ export function poolColors(style) {
         ? ["#e3d7ba", "#215353", "#38ccbf"]
         : ["#d4ad83", "#ffe0b3", "#66d1d3"];
   return { deck, coping, water };
+}
+
+// Two travelling waves displace the highlights and bump sampling together.
+// The submerged grout lines stay in the original UV frame.
+export function animateWater(material) {
+  const previous = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "|pool-waves";
+  const time = { value: 0 };
+  material.userData.waveTime = time;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
+    shader.uniforms.waveTime = time;
+    shader.vertexShader =
+      "varying vec2 basinUV;\n" +
+      shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nbasinUV=vMapUv;",
+      );
+    shader.fragmentShader =
+      "varying vec2 basinUV; uniform float waveTime;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `
+   vec2 drift = vec2(sin(dot(basinUV,vec2(9.,16.))+waveTime*1.18),
+                     cos(dot(basinUV,vec2(-15.,7.))-waveTime*.86));
+   vec2 swell = vec2(cos(27.*basinUV.y-waveTime*.64),sin(21.*basinUV.x+waveTime*.93));
+   vec2 rippleUV=basinUV+.009*drift+.004*swell;
+   vec2 gridDist=abs(fract(16.*basinUV+.5)-.5);
+   float grout=(1.-smoothstep(.005,.042,min(gridDist.x,gridDist.y)))*(1.-smoothstep(.02,.28,length(fwidth(16.*basinUV))));
+   vec3 waveSample=texture2D(map,rippleUV).rgb;
+   diffuseColor.rgb *= waveSample+.065*grout;
+  `,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+   normal=perturbNormalArb(-vViewPosition,normal,bumpScale*vec2(dFdx(waveSample.r),dFdy(waveSample.r)),faceDirection);
+   normal=normalize(normal+mat3(viewMatrix)*vec3(.023*drift+.014*swell,0.));
+  `,
+        );
+  };
 }
