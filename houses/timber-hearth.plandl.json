@@ -7,11 +7,11 @@
         0
       ],
       [
-        26700,
+        31525,
         0
       ],
       [
-        26700,
+        31525,
         38525
       ],
       [
@@ -33,7 +33,8 @@
     },
     "gate:Front": {
       "edge": 1,
-      "width": 1200
+      "width": 1200,
+      "offset": 9100
     },
     "gate:Drive": {
       "edge": 1,
@@ -43,7 +44,7 @@
     "building:House": {
       "plan": "House",
       "at": [
-        8200,
+        10613,
         6800
       ],
       "surround": 650
@@ -112,18 +113,20 @@
       "width": 1100
     },
     "flowers:1": {
-      "wall": "Walk.left",
-      "offset": 1000,
-      "width": 2800,
-      "depth": 650,
-      "padding": 320
+      "at": [
+        8455,
+        2400
+      ],
+      "width": 650,
+      "depth": 2800
     },
     "flowers:2": {
-      "wall": "Walk.right",
-      "offset": 1000,
-      "width": 2800,
-      "depth": 650,
-      "padding": 320
+      "at": [
+        10945,
+        2400
+      ],
+      "width": 650,
+      "depth": 2800
     },
     "flowers:3": {
       "wall": "edge3",
@@ -135,7 +138,7 @@
     "tree:1": {
       "type": "fruit",
       "at": [
-        24650,
+        29475,
         4200
       ],
       "width": 3400
@@ -143,7 +146,7 @@
     "tree:2": {
       "type": "fruit",
       "at": [
-        24500,
+        29325,
         35625
       ],
       "width": 3600
@@ -165,7 +168,7 @@
     },
     "bush:1": {
       "at": [
-        25250,
+        30075,
         25225
       ],
       "type": "flowering",
@@ -173,7 +176,7 @@
     },
     "bush:2": {
       "at": [
-        25250,
+        30075,
         23125
       ],
       "type": "evergreen",

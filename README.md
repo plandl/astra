@@ -40,9 +40,9 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 
 ## Rotate and mirror
 
-Open **More (…)** in either renderer. **Rotate 90°** turns the view clockwise. **Mirror** flips it left to right. Both work in 2D, 3D, Outside and Walk. In Walk you turn in place. The animations respect reduced motion.
+Open **More (…)** in Astra or Basic. **Rotate 90°** turns the house clockwise. **Mirror** reflects the house left to right on the plan. The house keeps its orientation when you change floor, switch renderer or toggle **Plot**. In Walk, a person indoors moves with the room. The animations respect reduced motion.
 
-The same orientation follows the house when you switch floors, change renderer or toggle **Plot**. Each floor stays on its own sheet with readable labels. The whole site turns together, including roads, gates and shadows. These controls leave the PlanDL file and surveyed north unchanged.
+Each gallery house has eight prebuilt placements on one fixed site. The gates, road, north, carport, pool, pavilion and planting stay in place. PlanDL routes paths to the new door and terrace and calculates sunlight for the new orientation. The build bundles the plot definitions with the viewer and writes all 80 complete PlanDL documents to `dist/plots/<house>/`. For an imported site the viewer tries the same turn on its main house and keeps the previous placement if PlanDL reports an error.
 
 ## Demos
 

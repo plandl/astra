@@ -1,430 +1,357 @@
-import { Vector3 } from "three";
+import { Group } from "three";
+import { orientPlan } from "@plandl/core";
+import { fadeFrame } from "./layer-controls.js";
+import { plotIndex, placedPlot } from "../houses.js";
 
-const zAxis = new Vector3(0, 0, 1);
-const rad = Math.PI / 180;
-const sign = (state) => (state?.mirror ? -1 : 1);
 const wrap = (x) => ((x % 360) + 360) % 360;
+const frame = () => new Promise(requestAnimationFrame);
 
-// A left/right reflection acts on the current view, not the original X
-// axis. M R(t) = R(-t) M. Keep the same convention as PlanDL's view state.
+// PlanDL mirrors first. Reflecting the current building therefore reverses
+// the previous turn, including when a user alternates the two commands.
 export function nextOrientation({ rotate, mirror }, command) {
   return command === "rotate"
     ? { rotate: wrap(rotate + 90), mirror }
     : { rotate: wrap(-rotate), mirror: !mirror };
 }
-export function sheetBearing(state, north) {
-  return wrap(state.rotate + sign(state) * north);
+export function mainHouse(plan) {
+  return (
+    plan?.plans?.find((p) => p.name === "House") ??
+    plan?.plans?.find((p) => p.plan.rooms.some((room) => room.type === "ROOM"))
+  );
 }
-export function worldBearing(state, bearing) {
-  return wrap(sign(state) * (bearing - state.rotate));
+
+// Each orientation starts with the original source, so a complete cycle
+// returns to the exact same plan. Plots keep the original house definition.
+export function orientedSource(source, state, plots, house) {
+  if (!plots && !state.rotate && !state.mirror) return source;
+  const doc = JSON.parse(source);
+  const key = Object.keys(doc).find((k) => k.startsWith("plot:"));
+  if (key) {
+    if (!house && !plots) throw Error("This plot has no house to turn.");
+    doc[key] = plots?.[plotIndex(state)] ?? placedPlot(doc[key], house, state);
+    return JSON.stringify(doc);
+  }
+  const turned = orientPlan(source, state.rotate / 90, state.mirror);
+  if (!turned) throw Error("PlanDL could not turn this house.");
+  return turned;
 }
-// The orbit is in plan coordinates, before the lens reflection.
-export function yawOf(state) {
-  return state ? sign(state) * state.rotate * rad : 0;
+
+const centre = ({ minX, maxX, minY, maxY }) => ({
+  x: (minX + maxX) / 2,
+  y: (minY + maxY) / 2,
+});
+export function pivot(scene) {
+  const house = mainHouse(scene.resolvedPlan);
+  if (house) return centre(house.bounds);
+  const { min, max } = scene.bounds;
+  return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
 }
-export function turnShot(shot, state) {
-  if (state?.rotate)
-    shot.position
-      .sub(shot.target)
-      .applyAxisAngle(zAxis, yawOf(state))
-      .add(shot.target);
-  return shot;
-}
-export function worldOffset(point, state) {
-  const a = yawOf(state),
-    x = point.x * sign(state),
-    y = point.y;
-  return {
-    x: x * Math.cos(a) - y * Math.sin(a),
-    y: x * Math.sin(a) + y * Math.cos(a),
-  };
+
+// A person in the building moves with its floor, including the current stair
+// tread. Someone standing in the garden keeps the same spot and bearing.
+export function turnWalker(walker, from, to, command) {
+  const x = walker.x - from.x,
+    y = walker.y - from.y;
+  return command === "rotate"
+    ? {
+        ...walker,
+        x: to.x + y,
+        y: to.y - x,
+        heading: walker.heading - Math.PI / 2,
+      }
+    : {
+        ...walker,
+        x: to.x - x,
+        y: to.y + y,
+        heading: Math.PI - walker.heading,
+      };
 }
 
 async function progress(duration, paint) {
-  if (!duration) {
-    paint(1);
-    return;
-  }
   const start = performance.now();
   paint(0);
   let t = 0;
   while (t < 1) {
-    const now = await new Promise(requestAnimationFrame);
-    t = Math.max(0, Math.min(1, (now - start) / duration));
+    t = Math.min(1, Math.max(0, ((await frame()) - start) / duration));
     paint(t * t * (3 - 2 * t));
   }
 }
 
-// Treat each heading as part of the paper rather than the building. Floor
-// order, text and dimensions stay readable, including on a reflected sheet.
-// Both the pointer mapper and sun layers still use the actual storey CTM.
-export function paperSize({ width, height, step, count, header }, rotate) {
-  const w = width - step * (count - 1),
-    h = height - header;
-  const [across, down] = rotate % 180 ? [h, w] : [w, h];
-  const stride = across + (step - w);
-  return {
-    width: across + stride * (count - 1),
-    height: header + down,
-    stride,
-    across,
-    down,
-  };
-}
-// Ask the SVG renderer to fit room names and areas against the floor,
-// furniture and doors in their displayed orientation. Its anchor goes back
-// into plan space for the drawing. Horizontal reflection preserves widths.
-export function roomLayout(request, placeLabel, state) {
-  if (!state.rotate) return placeLabel(request);
-  const yaw = yawOf(state);
-  const c = Math.round(Math.cos(yaw)),
-    s = Math.round(Math.sin(yaw));
-  const point = ({ x, y }) => ({ x: x * c + y * s, y: y * c - x * s });
-  function bounds({ minX, minY, maxX, maxY }) {
-    const a = point({ x: minX, y: minY }),
-      b = point({ x: maxX, y: maxY });
-    return {
-      minX: Math.min(a.x, b.x),
-      minY: Math.min(a.y, b.y),
-      maxX: Math.max(a.x, b.x),
-      maxY: Math.max(a.y, b.y),
-    };
-  }
-  const polygon = (shape) => shape.map(point);
-  const label = placeLabel({
-    ...request,
-    centre: point(request.centre),
-    members: request.members.map((m) => ({ ...m, bounds: bounds(m.bounds) })),
-    shapes: request.shapes.map(polygon),
-    walls: request.walls.map(polygon),
-    obstacles: request.obstacles.map((o) => ({
-      ...o,
-      box: bounds(o.box),
-      shape: polygon(o.shape),
-    })),
-  });
-  const { x, y } = label.at;
-  return { ...label, at: { x: x * c - y * s, y: y * c + x * s } };
-}
-
-function labels(group, state) {
-  const lines = [];
-  for (const text of group.querySelectorAll("text")) {
-    const x = Number(text.getAttribute("x")),
-      y = Number(text.getAttribute("y")),
-      size = Number(text.getAttribute("font-size"));
-    const dim = text.closest(".plandl-dimensions");
-    const prior = lines.at(-1);
-    if (
-      !dim &&
-      prior &&
-      !prior.dim &&
-      prior.x === x &&
-      y > prior.y &&
-      y - prior.y < 2 * prior.size &&
-      prior.text.parentNode === text.parentNode
-    ) {
-      prior.items.push(text);
-      prior.y = y;
-    } else lines.push({ text, items: [text], x, y, size, dim });
-  }
-  for (const { text, items, x, y, size, dim } of lines) {
-    // A room's anchor is the middle baseline of the name. Its area is a
-    // separate line below it. Other labels rotate around their centres.
-    const name = text.getAttribute("font-weight") === "600";
-    const lastName =
-      name && items.at(-1).getAttribute("font-weight") === "400"
-        ? items.at(-2)
-        : items.at(-1);
-    const cy = name
-      ? (Number(text.getAttribute("y")) + Number(lastName.getAttribute("y"))) /
-        2
-      : y - size * 0.34;
-    const axis = dim?.dataset.axis;
-    const sideways = !!(state.rotate % 180);
-    // A placed building's caption sits along its outer wall. Keep that
-    // baseline parallel to the wall just as for its dimension lines.
-    const caption =
-      text.parentNode === group && text.getAttribute("font-weight") === "700";
-    const vertical = axis ? (axis === "Y") !== sideways : caption && sideways;
-    for (const line of items) {
-      const original = line.transform.baseVal.consolidate()?.matrix;
-      const point = original
-        ? new DOMPoint(x, cy).matrixTransform(original)
-        : { x, y: cy };
-      line.setAttribute(
-        "transform",
-        `translate(${point.x} ${point.y}) scale(${sign(state)} 1) rotate(${-state.rotate - (vertical ? 90 : 0)}) translate(${-x} ${-cy})`,
-      );
+// Measure each storey separately. A site panel contains a translated group
+// per building. Rotate only the main house, leaving the pavilion and sheet
+// in place. For a standalone sheet leave the storey title outside the turn.
+function panels(stage) {
+  const svg = stage.drawing.querySelector(":scope > svg");
+  if (!svg) return [];
+  const house = mainHouse(stage.plan);
+  const result = [];
+  if (house) {
+    const at = centre(house.bounds);
+    const origin = stage.frameOf(svg);
+    for (const group of svg.querySelectorAll(".plandl-plan")) {
+      if (group.dataset.plan !== house.name) continue;
+      const bounds = origin ? null : group.getBBox();
+      const centre = origin
+        ? {
+            x: origin.x + at.x - house.offset.x,
+            y: origin.y - at.y + house.offset.y,
+          }
+        : { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      result.push({ group, centre });
+    }
+  } else {
+    const levels = [...svg.querySelectorAll(":scope > .plandl-storey")];
+    const { width, height } = svg.viewBox.baseVal;
+    const step =
+      levels.length > 1
+        ? levels[1].transform.baseVal.getItem(0).matrix.e
+        : width;
+    const x = (width - step * Math.max(0, levels.length - 1)) / 2;
+    for (const level of levels.length ? levels : [svg]) {
+      const title = level === svg ? null : level.querySelector(":scope > text");
+      const header = Number(title?.getAttribute("font-size") ?? 0) * 2;
+      result.push({ level, title, centre: { x, y: (height + header) / 2 } });
     }
   }
-}
-
-export function orientDrawing(svg, state) {
-  if (!svg) return;
-  let groups = [...svg.querySelectorAll(":scope > g.plandl-storey")];
-  if (!groups.length) {
-    const group = document.createElementNS(svg.namespaceURI, "g");
-    group.setAttribute("class", "plandl-storey");
-    for (const node of [...svg.children])
-      if (!node.matches("title,defs,rect[width='100%']")) group.append(node);
-    svg.append(group);
-    groups = [group];
-  }
-  const { width, height } = svg.viewBox.baseVal;
-  const offset = (group) => group?.transform.baseVal.getItem(0).matrix;
-  const first = groups[0];
-  const step = groups.length > 1 ? offset(groups[1]).e : width;
-  const title = first.hasAttribute("data-storey")
-    ? first.querySelector(":scope > text")
-    : null;
-  const lift = title ? offset(first).f : 0;
-  const header = lift || Number(title?.getAttribute("font-size") ?? 0) * 2;
-  const count = groups.length;
-  const paper = { width, height, step, count, header };
-  const {
-    width: w,
-    height: h,
-    across,
-    down,
-    stride,
-  } = paperSize(paper, state.rotate);
-  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.setAttribute("height", String(Math.round((1200 * h) / w)));
-  for (const [i, group] of groups.entries()) {
-    const label = title && group.querySelector(":scope > text");
-    if (label) {
-      label.setAttribute("transform", `translate(${stride * i} ${lift})`);
-      svg.append(label);
-    }
-    const cx = (width - step * (count - 1)) / 2,
-      cy = (height + header) / 2 - lift;
-    group.dataset.center = cx + "," + cy;
-    group.setAttribute(
-      "transform",
-      `translate(${stride * i + across / 2} ${header + down / 2}) rotate(${state.rotate}) scale(${sign(state)} 1) translate(${-cx} ${-cy})`,
-    );
-    if (state.rotate || state.mirror) labels(group, state);
-  }
-}
-
-function panels(drawing) {
-  return [...drawing.querySelectorAll("svg > .plandl-storey")].map((group) => {
-    const [x, y] = group.dataset.center.split(",").map(Number);
-    const m = group.getScreenCTM();
+  return result.map(({ group, level, title, centre }) => {
+    const m = (group ?? level).getScreenCTM();
     return {
       group,
-      point: new DOMPoint(x, y).matrixTransform(m),
+      level,
+      title,
+      centre,
+      point: new DOMPoint(centre.x, centre.y).matrixTransform(m),
       scale: Math.hypot(m.a, m.b),
     };
   });
 }
 
-// Interpolate in screen space so portrait plots turn around their own
-// centres as they refit, without spinning the toolbar or swapping floors.
-async function turnPaper(stage, command, render, duration) {
-  const from = panels(stage.drawing);
-  render();
-  if (!duration) return;
-  const to = panels(stage.drawing);
-  if (!to.length || to.length !== from.length) return;
-  const svg = to[0].group.ownerSVGElement,
-    inverse = svg.getScreenCTM().inverse();
-  for (const [i, item] of to.entries()) {
-    item.final = item.group.getAttribute("transform");
-    item.before = from[i].point.matrixTransform(inverse);
-    item.after = item.point.matrixTransform(inverse);
-  }
-  const texts = svg.querySelectorAll("text");
+async function turnPaper(stage, command, swap, duration) {
+  const from = panels(stage);
+  swap();
+  const to = panels(stage);
+  if (!to.length || from.length !== to.length) return;
+  const svg = stage.drawing.querySelector(":scope > svg");
   const overflow = svg.style.overflow;
   svg.style.overflow = "visible";
-  for (const text of texts)
-    text.animate(
-      [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.66 }, { opacity: 1 }],
-      { duration },
-    );
-  await progress(duration, (t) => {
-    const turn = command === "rotate";
-    const angle = turn ? -90 * (1 - t) : 0;
-    const flip = turn ? 1 : -Math.cos(Math.PI * t);
-    for (const [i, { group, before, after, scale, final }] of to.entries()) {
-      const x = before.x + (after.x - before.x) * t,
-        y = before.y + (after.y - before.y) * t;
-      const zoom =
-        ((from[i].scale / scale) * (1 - t) + t) *
-        (1 - (turn ? 0.18 : 0.06) * Math.sin(Math.PI * t));
-      group.setAttribute(
-        "transform",
-        t === 1
-          ? final
-          : `translate(${x} ${y}) rotate(${angle}) scale(${zoom * flip} ${zoom}) translate(${-after.x} ${-after.y}) ${final}`,
+  for (const [i, p] of to.entries()) {
+    if (p.level) {
+      p.group = document.createElementNS(svg.namespaceURI, "g");
+      for (const node of [...p.level.children])
+        if (node !== p.title && !node.matches("title,defs,rect[width='100%']"))
+          p.group.append(node);
+      p.level.append(p.group);
+    }
+    p.final = p.group.getAttribute("transform") ?? "";
+    p.before = from[i].point.matrixTransform(p.group.getScreenCTM().inverse());
+    for (const line of p.group.querySelectorAll("text"))
+      line.animate(
+        [
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: 0.63 },
+          { opacity: 1 },
+        ],
+        { duration },
       );
-    }
-  });
-  svg.style.overflow = overflow;
-}
-
-// Only the WebGL viewport is reflected. Convert its pointer and walking
-// inputs at the boundary, before OrbitControls, picking and walk gestures.
-export function mirrorKey(key) {
-  return (
-    {
-      ArrowLeft: "ArrowRight",
-      ArrowRight: "ArrowLeft",
-      a: "d",
-      d: "a",
-      A: "D",
-      D: "A",
-    }[key] ?? key
-  );
-}
-function mirrorControls(box, state) {
-  function reflect(e) {
-    if (!state.mirror || e.target.tagName !== "CANVAS") return;
-    if (e.type.startsWith("key")) {
-      const key = mirrorKey(e.key);
-      if (e.key !== key)
-        Object.defineProperty(e, "key", { value: key, configurable: true });
-      return;
-    }
-    const { left, right } = e.target.getBoundingClientRect();
-    const x = left + right - e.clientX;
-    Object.defineProperties(e, {
-      clientX: { value: x, configurable: true },
-      pageX: { value: x + (e.pageX - e.clientX), configurable: true },
-    });
   }
-  for (const type of [
-    "pointerdown",
-    "pointermove",
-    "pointerup",
-    "wheel",
-    "keydown",
-    "keyup",
-  ])
-    box.addEventListener(type, reflect, true);
-}
-
-async function quarterTurn(view, angle, duration) {
-  const walking = view.walking;
-  view.stopSpin();
-  view.cancelFlight();
-  if (walking) {
-    const start = walking.walker.heading;
-    walking.target = walking.nudge = walking.drag = undefined;
-    if (walking.arriving || walking.switching) {
-      // Take over an entrance flight without leaving the camera in the air.
-      walking.walker.heading = start + angle;
-      await new Promise((resolve) =>
-        view.fly({ ...view.eye(walking.walker), fov: 70 }, duration, resolve),
-      );
-      walking.arriving = walking.switching = false;
-      view.set(view.options);
-      view.place();
-      return;
-    }
-    await progress(duration, (t) => {
-      walking.walker.heading = start + t * angle;
-      view.place();
-    });
-    return;
-  }
-  const { controls, camera } = view;
-  const start = camera.position.clone().sub(controls.target);
-  // Refit only a previously fitted view. A manually zoomed or panned
-  // camera keeps its radius and target even on a long, narrow plot.
-  const end =
-    view.atRest && view.rest ? view.restAt(view.rest.view) : undefined;
-  const scale = end ? end.position.distanceTo(end.target) / start.length() : 1;
-  const enabled = controls.enabled;
-  controls.enabled = false;
   try {
     await progress(duration, (t) => {
-      camera.position
-        .copy(start)
-        .applyAxisAngle(zAxis, t * angle)
-        .multiplyScalar(1 + (scale - 1) * t)
-        .add(controls.target);
-      camera.lookAt(controls.target);
-      view.render();
+      const turn = command === "rotate";
+      for (const [i, { group, before, centre, scale, final }] of to.entries()) {
+        const x = before.x + (centre.x - before.x) * t,
+          y = before.y + (centre.y - before.y) * t;
+        const zoom =
+          ((from[i].scale / scale) * (1 - t) + t) *
+          (1 - (turn ? 0.18 : 0.05) * Math.sin(Math.PI * t));
+        const flip = turn ? 1 : -Math.cos(Math.PI * t);
+        group.setAttribute(
+          "transform",
+          final +
+            ` translate(${x} ${y}) rotate(${turn ? -90 * (1 - t) : 0}) scale(${flip * zoom} ${zoom}) translate(${-centre.x} ${-centre.y})`,
+        );
+      }
     });
-    controls.update();
   } finally {
-    controls.enabled = enabled;
+    for (const { level, group, final } of to) {
+      if (level) group.replaceWith(...group.childNodes);
+      else group.setAttribute("transform", final);
+    }
+    svg.style.overflow = overflow;
   }
 }
 
-export function presentation({ busy, start, finish, fail, reduced }) {
-  let host;
+// Temporary parents keep all local door hinges and fixture matrices intact.
+// Paving, garden, trees, neighbours and sky never enter this group.
+export function houseMotion(view, scene) {
+  const house = mainHouse(scene.resolvedPlan);
+  const { x, y } = pivot(scene);
+  const root = new Group(),
+    contents = new Group(),
+    moved = new Map();
+  root.position.set(x / 1000, y / 1000, 0);
+  contents.position.copy(root.position).negate();
+  root.add(contents);
+  view.scene.add(root);
+  const belongs = (solid) => !house || solid.id.startsWith(house.name + "/");
+  function add(node, parent = view.scene) {
+    if (node?.parent !== parent) return;
+    moved.set(node, node.parent);
+    contents.add(node);
+  }
+  for (const b of view.buckets) {
+    if (b.site || b.phase === "backdrop") continue;
+    if (house && b.pieces?.length && !belongs(b.pieces[0].solid)) continue;
+    add(b.mesh);
+  }
+  for (const d of view.doors)
+    if (belongs(d.solid)) {
+      add(d.leaf);
+      add(d.raised);
+    }
+  for (const f of view.fires)
+    if (belongs(f.solid)) {
+      add(f.flames);
+      add(f.light);
+    }
+  for (const l of view.lamps) {
+    add(l.group);
+    add(l.light);
+  }
+  for (const r of view.reflections) add(r.mesh);
+  for (const item of [
+    view.trim,
+    view.dining,
+    view.life?.root,
+    view.detail,
+    view.ornaments,
+    view.beams,
+    ...(view.porches ?? []),
+  ])
+    add(item);
+  for (const s of view.spills ?? []) add(s.mesh);
+  for (const { group, string } of view.festive?.shown ?? []) {
+    if (string.kind === "door" || string.kind === "eaves")
+      add(group, view.festive.group);
+  }
+  return {
+    pose(command, t) {
+      const turn = command === "rotate";
+      root.rotation.z = turn ? (-Math.PI / 2) * t : 0;
+      const scale = 1 - (turn ? 0.18 : 0.05) * Math.sin(Math.PI * t);
+      root.scale.set(turn ? scale : scale * Math.cos(Math.PI * t), scale, 1);
+    },
+    restore() {
+      for (const [node, parent] of moved) parent.add(node);
+      root.removeFromParent();
+      moved.clear();
+    },
+  };
+}
+
+async function turnModel(stage, command, swap, duration) {
+  const comparison = stage.viewer,
+    view = comparison.active;
+  const old = comparison.scene;
+  view.stopSpin();
+  view.cancelFlight();
+  view.roofTransition?.dispose();
+  const enabled = view.controls.enabled;
+  view.controls.enabled = false;
+  const motion = duration && !view.walking ? houseMotion(view, old) : null;
+  try {
+    if (motion)
+      await progress(duration, (t) => {
+        motion.pose(command, t);
+        view.render();
+      });
+    const update = () => {
+      motion?.restore();
+      comparison.turning = command;
+      try {
+        swap();
+      } finally {
+        comparison.turning = undefined;
+      }
+      // A standalone file's origin moves as its X and Y spans trade places.
+      if (!old.resolvedPlan.plot && !view.walking) {
+        const a = pivot(old),
+          b = pivot(comparison.scene);
+        const dx = (b.x - a.x) / 1000,
+          dy = (b.y - a.y) / 1000;
+        for (const point of [view.camera.position, view.controls.target]) {
+          point.x += dx;
+          point.y += dy;
+        }
+        view.controls.update();
+      }
+      view.render();
+    };
+    if (duration) {
+      view.render();
+      await frame();
+      await fadeFrame(stage.box.parentElement, view.canvas, async () => {
+        update();
+        await frame();
+      });
+    } else update();
+  } finally {
+    motion?.restore();
+    view.controls.enabled = enabled;
+    view.render();
+  }
+}
+
+export function presentation({
+  busy,
+  start,
+  finish,
+  fail,
+  reduced,
+  sourceFor,
+}) {
+  let host, initialHouse;
   return {
     get state() {
       return host?.orientation;
     },
     connect(viewer) {
       host = viewer;
-      const { stage, orientation } = viewer;
-      stage.presentation = this;
-      mirrorControls(stage.box, orientation);
-    },
-    roomLabel: (request, placeLabel) =>
-      roomLayout(request, placeLabel, host.orientation),
-    draw() {
-      const { stage, controls, orientation } = host;
-      orientDrawing(stage.drawing.querySelector(":scope > svg"), orientation);
-      controls.mirror.setAttribute("aria-pressed", String(orientation.mirror));
-      controls.mirror.title = "Reflect the entire view left to right";
-      controls.rotate.title = "Turn the entire view 90° clockwise";
-      stage.box.style.transform = orientation.mirror ? "scaleX(-1)" : "";
-    },
-    bearing(north) {
-      const { stage, orientation } = host;
-      return stage.threeD && stage.viewer
-        ? sign(orientation) * stage.viewer.northOnScreen(north)
-        : sheetBearing(orientation, north);
-    },
-    northAt(bearing) {
-      const { stage, orientation } = host;
-      return stage.threeD && stage.viewer
-        ? sign(orientation) * bearing - stage.viewer.northOnScreen(0)
-        : worldBearing(orientation, bearing);
+      host.controls.rotate.title = "Turn the house 90° clockwise";
+      host.controls.mirror.title = "Mirror the house left to right";
     },
     async change(command) {
-      const { stage, orientation, controls, render } = host;
       if (busy()) return;
+      const { stage, controls, orientation, element, render } = host;
       const action = controls[command];
       const menu = action.closest("details");
       if (menu) menu.open = false;
       action.setAttribute("aria-busy", "true");
-      const before = { ...orientation };
+      const before = { ...orientation },
+        previous = element.dataset.source;
       const next = nextOrientation(before, command);
-      const duration = reduced.matches ? 0 : command === "rotate" ? 640 : 520;
+      const duration = reduced.matches ? 0 : command === "rotate" ? 670 : 550;
+      const assign = (state, source) => {
+        Object.assign(orientation, state);
+        element.dataset.source = source;
+        controls.mirror.setAttribute("aria-pressed", String(state.mirror));
+        render();
+      };
       try {
         start();
-        Object.assign(orientation, next);
-        controls.mirror.setAttribute("aria-pressed", String(next.mirror));
-        const view = stage.viewer?.active;
-        view?.walking?.keys.clear();
-        if (!stage.threeD || !view)
-          await turnPaper(stage, command, render, duration);
-        else if (command === "rotate")
-          await quarterTurn(view, (sign(before) * Math.PI) / 2, duration);
-        else {
-          const start = before.mirror ? 180 : 0;
-          stage.box.style.transform = next.mirror ? "scaleX(-1)" : "";
-          if (duration)
-            await stage.box.animate(
-              [start, start + 180].map((a) => ({
-                transform: `perspective(2400px) rotateY(${a}deg)`,
-              })),
-              { duration, easing: "ease-in-out" },
-            ).finished;
-        }
-        stage.turnCompass();
+        await frame();
+        initialHouse ??= mainHouse(stage.plan);
+        const source = sourceFor(next, initialHouse);
+        const swap = () => assign(next, source);
+        this.swapping = true;
+        if (stage.threeD && stage.viewer)
+          await turnModel(stage, command, swap, duration);
+        else if (duration) await turnPaper(stage, command, swap, duration);
+        else swap();
       } catch (error) {
-        Object.assign(orientation, before);
-        render();
+        assign(before, previous);
         fail(error);
       } finally {
+        this.swapping = false;
         action.removeAttribute("aria-busy");
         finish();
       }

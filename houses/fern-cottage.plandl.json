@@ -12,11 +12,11 @@
       ],
       [
         27475,
-        27400
+        34475
       ],
       [
         0,
-        27400
+        34475
       ]
     ],
     "beyond": "neighbour",
@@ -33,7 +33,8 @@
     },
     "gate:Front": {
       "edge": 1,
-      "width": 1200
+      "width": 1200,
+      "offset": 9100
     },
     "gate:Drive": {
       "edge": 1,
@@ -44,7 +45,7 @@
       "plan": "House",
       "at": [
         8200,
-        6800
+        10338
       ],
       "surround": 650
     },
@@ -64,7 +65,7 @@
       "deck": 1400,
       "at": [
         9000,
-        17400
+        24475
       ],
       "entrance": "left"
     },
@@ -72,7 +73,7 @@
       "plan": "Pavilion",
       "at": [
         2400,
-        17600
+        24675
       ],
       "entrance": "right"
     },
@@ -107,18 +108,20 @@
       "width": 1100
     },
     "flowers:1": {
-      "wall": "Walk.left",
-      "offset": 1000,
-      "width": 2800,
-      "depth": 650,
-      "padding": 320
+      "at": [
+        8455,
+        2400
+      ],
+      "width": 650,
+      "depth": 2800
     },
     "flowers:2": {
-      "wall": "Walk.right",
-      "offset": 1000,
-      "width": 2800,
-      "depth": 650,
-      "padding": 320
+      "at": [
+        10945,
+        2400
+      ],
+      "width": 650,
+      "depth": 2800
     },
     "flowers:3": {
       "wall": "edge3",
@@ -139,14 +142,14 @@
       "type": "birch",
       "at": [
         25275,
-        24500
+        31575
       ],
       "width": 3600
     },
     "tree:3": {
       "at": [
         2600,
-        25050
+        32125
       ],
       "width": 3600
     },
@@ -154,14 +157,14 @@
       "type": "conifer",
       "at": [
         6800,
-        24740
+        31815
       ],
       "width": 4100
     },
     "bush:1": {
       "at": [
         26025,
-        14100
+        21175
       ],
       "type": "flowering",
       "width": 1600
@@ -169,7 +172,7 @@
     "bush:2": {
       "at": [
         26025,
-        12000
+        19075
       ],
       "type": "evergreen",
       "width": 1600

@@ -10,7 +10,11 @@ import { mountViewer } from "@plandl/viewer";
 import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
 import { PlanViewer3D } from "@plandl/3d/viewer";
 import { basicFireplaces } from "./engine/chimney.js";
-import { presentation, turnShot } from "./engine/orientation.js";
+import {
+  mainHouse,
+  orientedSource,
+  presentation,
+} from "./engine/orientation.js";
 import { Comparison } from "./engine/comparison.js";
 import { conditions } from "./engine/conditions.js";
 import {
@@ -48,6 +52,14 @@ const demo = !!review && !example && !custom && !reviewHouse;
 const selected =
   reviewHouse ?? catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
 const site = require("./houses/" + selected.id + ".plandl.json");
+const gardens = __GALLERY_PLOTS__[selected.id];
+function gallerySource(state, plot) {
+  return orientedSource(
+    houseSource(site, plot),
+    state,
+    plot ? gardens : undefined,
+  );
+}
 let onPlot = query.has("plot")
   ? query.get("plot") !== "0"
   : review === "christmas";
@@ -57,7 +69,7 @@ const source =
     ? JSON.stringify(require("./examples/" + example + ".plandl.json"))
     : demo
       ? JSON.stringify(house)
-      : houseSource(site, onPlot));
+      : gallerySource({ rotate: 0, mirror: false }, onPlot));
 const picker = $("#plans"),
   plot = $("#plot");
 for (const h of catalog) {
@@ -87,7 +99,7 @@ plot.onchange = async () => {
   try {
     await afterPaint();
     previousSheet = undefined;
-    await demos.swapPlot(houseSource(site, include));
+    await demos.swapPlot(gallerySource(orientation.state, include));
     onPlot = include;
     const url = new URL(location.href);
     if (include) url.searchParams.set("plot", "1");
@@ -192,6 +204,10 @@ let style = Object.hasOwn(designs, query.get("style"))
 
 const switches = new Map();
 const orientation = presentation({
+  sourceFor: (state, house) =>
+    custom || example || demo
+      ? orientedSource(source, state, null, house)
+      : gallerySource(state, onPlot),
   reduced,
   busy: () => moving || plot.disabled,
   start() {
@@ -214,36 +230,14 @@ const orientation = presentation({
     console.error(error);
   },
 });
-// Both Fit commands and the first camera after a floor-plan change use
-// the same bearing as the drawing, including when switching renderers.
-const oriented = (Renderer) =>
-  class extends Renderer {
-    get orientation() {
-      return orientation.state;
-    }
-    homeCamera() {
-      return turnShot(super.homeCamera(), this.orientation);
-    }
-    topCamera() {
-      const shot = super.topCamera();
-      if (this.orientation?.rotate % 180) {
-        const { min, max } = this.model.bounds;
-        const radius =
-          Math.max(max.y - min.y, (max.x - min.x) * this.camera.aspect) / 2000;
-        shot.position.z =
-          (radius / Math.tan((shot.fov * Math.PI) / 360) / this.camera.aspect) *
-            1.1 +
-          max.z / 1000;
-      }
-      return turnShot(shot, this.orientation);
-    }
-  };
-class Basic extends oriented(PlanViewer3D) {
+class Basic extends PlanViewer3D {
   show(model, options, resetCamera) {
+    const house = mainHouse(model.resolvedPlan);
+    this.sitePrefix = house ? house.name + "/" : undefined;
     super.show(basicFireplaces(model), options, resetCamera);
   }
 }
-class Demo extends oriented(Studio) {
+class Demo extends Studio {
   constructor(host, preparing = false) {
     super(host);
     if (!preparing) viewer = this;

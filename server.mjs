@@ -1,3 +1,4 @@
+import { galleryPlots } from "./gallery-plots.mjs";
 import { dirname, resolve } from "node:path";
 import { build } from "esbuild";
 import { createServer } from "node:http";
@@ -20,6 +21,11 @@ const routeWorker = await build({
 const bundle = await build({
   entryPoints: ["app.js"],
   define: {
+    __GALLERY_PLOTS__: JSON.stringify(
+      await galleryPlots(
+        process.argv.includes("--build") ? "dist/plots" : undefined,
+      ),
+    ),
     __ROUTE_WORKER__: JSON.stringify(
       versioned("./route-worker.js", routeWorker.outputFiles[0].contents),
     ),
@@ -124,8 +130,8 @@ const bundle = await build({
             return { contents, loader: "js" };
           },
         );
-        // Rotate the view, not the source: orientPlan intentionally rejects
-        // surveyed plots. Keep the native state, menus and redraw path.
+        // Change the placed house via its own PlanDL source. The stock
+        // handlers try to turn the surveyed plot, which PlanDL rejects.
         b.onLoad(
           { filter: /\/@plandl\/viewer\/dist\/mount\.js$/ },
           async ({ path }) => {
@@ -140,8 +146,8 @@ const bundle = await build({
                 "const source = written; ",
               )
               .replace(
-                "renderSvg(plan, {",
-                "renderSvg(plan, { roomLabel: options.presentation.roomLabel,",
+                "if (errors.length > 0) {",
+                "if (errors.length > 0) { if (options.presentation.swapping) throw Error(errors.map(diagnosticText).join(' '));",
               )
               .replace(
                 /    rotateButton\?\.addEventListener[\s\S]*?(?=    function state\(\))/,
@@ -158,17 +164,26 @@ const bundle = await build({
             return { contents, loader: "js" };
           },
         );
-        // Retain PlanDL's own line wrapping and furniture avoidance, but
-        // let the sheet supply the orientation used to measure free space.
+        // Keep Basic's house meshes separate from the site, as Astra's
+        // batches already do. This affects grouping only, not materials.
         b.onLoad(
-          { filter: /\/@plandl\/svg\/dist\/index\.js$/ },
+          { filter: /\/@plandl\/3d\/dist\/viewer\.js$/ },
           async ({ path }) => {
             const source = await readFile(path, "utf8");
-            const contents = source.replace(
-              "const label = placeLabel({ value: room.",
-              "const fit = options.roomLabel ? request => options.roomLabel(request, placeLabel) : placeLabel; const label = fit({ value: room.",
-            );
-            if (contents === source) throw Error("SVG room label hook changed");
+            const contents = source
+              .replace(
+                "const name = `${material}|${solid.storey}|",
+                "const site = !!this.sitePrefix && !solid.id.startsWith(this.sitePrefix); const name = `${site}|${material}|${solid.storey}|",
+              )
+              .replace(
+                "bucket = { material, storey: solid.storey,",
+                "bucket = { site, material, storey: solid.storey,",
+              );
+            if (
+              !contents.includes("bucket = { site,") ||
+              !contents.includes("!!this.sitePrefix")
+            )
+              throw Error("Basic mesh grouping changed");
             return { contents, loader: "js" };
           },
         );
@@ -193,18 +208,6 @@ const bundle = await build({
                   "controls.issues, ...controls.units",
                 )
                 .replace(
-                  "this.plan = plan;",
-                  "this.plan = plan; this.presentation.draw();",
-                )
-                .replace(
-                  'this.mode === "2d" || !this.viewer ? bearing : bearing - this.viewer.northOnScreen(0)',
-                  "this.presentation.northAt(bearing)",
-                )
-                .replace(
-                  "(three ? this.viewer.northOnScreen(north) : north).toFixed(1)",
-                  "this.presentation.bearing(north).toFixed(1)",
-                )
-                .replace(
                   light,
                   "if (this.sun || this.panel.element.astraClock.selected)",
                 )
@@ -215,12 +218,7 @@ const bundle = await build({
                     updateStudy(this.drawing, this.plan, this.panel.state())) return;
                 this.parts.redraw();`,
                 );
-            if (
-              !contents.includes("this.presentation.draw()") ||
-              !contents.includes("this.presentation.bearing(") ||
-              !contents.includes("this.presentation.northAt(") ||
-              contents.includes("controls.rotate, controls.mirror")
-            )
+            if (contents.includes("controls.rotate, controls.mirror"))
               throw Error("Viewer stage orientation hooks changed");
             return { contents, loader: "js" };
           },

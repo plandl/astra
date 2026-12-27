@@ -9,7 +9,6 @@ export async function fadeFrame(stage, canvas, change) {
   copy.height = canvas.height;
   copy.getContext("2d").drawImage(canvas, 0, 0);
   copy.className = "layer-dissolve";
-  copy.style.transform = canvas.closest(".plandl-3d")?.style.transform ?? "";
   copy.setAttribute("aria-hidden", "true");
   stage.append(copy);
   try {

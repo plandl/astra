@@ -1,4 +1,5 @@
 import { moveWalker } from "./tour-state.js";
+import { mainHouse, pivot, turnWalker } from "./orientation.js";
 
 // Keep a single PlanDL stage, including its drawing, options, sun clock and
 // controls. Build the second renderer only when it is requested. Both receive
@@ -41,13 +42,20 @@ export class Comparison {
       walk &&
       previous &&
       !!previous.resolvedPlan?.plot !== !!scene.resolvedPlan?.plot;
-    if (switchingPlot) {
-      const moved = moveWalker(
-        walk.walker,
-        previous,
-        scene,
-        walk.world.walking,
-      );
+    if (walk && previous && (this.turning || switchingPlot)) {
+      let moved;
+      if (this.turning) {
+        const house = mainHouse(previous.resolvedPlan);
+        const p = walk.walker;
+        const inside = !house || walk.world.planAt(p.x, p.y) === house.name;
+        moved = {
+          walker: inside
+            ? turnWalker(p, pivot(previous), pivot(scene), this.turning)
+            : p,
+        };
+      } else {
+        moved = moveWalker(walk.walker, previous, scene, walk.world.walking);
+      }
       if (moved) {
         view.cancelFlight();
         cancelAnimationFrame(walk.loop);
@@ -63,7 +71,7 @@ export class Comparison {
       }
     }
     this.active.show(scene, options);
-    if (switchingPlot && view.walking) {
+    if ((switchingPlot || this.turning) && view.walking) {
       view.place();
       view.canvas.focus({ preventScroll: true });
     }
