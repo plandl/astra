@@ -7,6 +7,11 @@ export const reviews = {
     [345, 6280, 860],
     "top",
   ],
+  neighbours: [
+    "sauna-pool-garage",
+    [26500, -20000, 29500],
+    [10000, 14000, 1200],
+  ],
   driveway: ["sauna-pool-garage", [5100, -5100, 1800], [4200, 0, 900]],
   pool: ["sauna-pool-garage", [17700, 26600, 4200], [12800, 22200, 0]],
   loungers: ["sauna-pool-garage", [16700, 21000, 1480], [14400, 18500, 360]],

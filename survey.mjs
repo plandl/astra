@@ -3,6 +3,8 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveSource } from "@plandl/core";
+import { area, clipConvex, convexPieces } from "@plandl/core/geometry";
+import { plotTrees } from "./engine/plot-trees.js";
 import { buildScene, WalkWorld } from "./engine/scene.js";
 import { fenceParts } from "./engine/garden.js";
 import { batches } from "./engine/geometry.js";
@@ -39,6 +41,7 @@ const finite = (data) => {
 for (const k of Object.keys(JSON.parse(read("index")))) {
   test(k + " in every style", () => {
     const [p, m] = scene(read(k + ".plandl"));
+    if (p.plot) checkPlanting(p, m);
     for (const l of layoutLights(p, m, frame)) finite(l.point.toArray());
     assert.equal(
       m.trees.length,
@@ -182,6 +185,104 @@ test("road fences and gates are 1.2 m, all other edges 1.8 m", () => {
         assert.deepEqual(right.hinge.pivot, gate.end);
       }
     }
+  }
+});
+
+// Check crowns against the actual lawn pieces cut around paths and buildings.
+function checkPlanting(plan, model) {
+  const sides = plotTrees(plan, model);
+  const specs = (edges) =>
+    edges.flatMap(({ trees, garden }) => [...trees, ...garden]);
+  assert.deepEqual(specs(sides), specs(plotTrees(plan, model)));
+  assert.ok(specs(sides).length <= 66);
+  const plot = convexPieces(plan.plot.points);
+  const lawn = model.solids
+    .filter((s) => s.id.startsWith("plot:"))
+    .map((s) => s.footprint);
+  const occupied = model.solids.flatMap((s) =>
+    s.id.startsWith("gate@")
+      ? [s.footprint, ...s.open.map((p) => p.footprint)]
+      : s.id.startsWith("furniture@")
+        ? [s.footprint]
+        : [],
+  );
+  for (const { edge, trees, garden } of sides) {
+    if (["ROAD", "FOOTPATH", "FIELD"].includes(edge.beyond))
+      assert.equal(trees.length, 0);
+    for (const t of [...garden, ...trees]) {
+      finite([t.x, t.y, t.z, t.r, t.h]);
+      const crown = Array.from({ length: 24 }, (_, i) => ({
+        x: 1000 * (t.x + t.r * Math.cos((i * Math.PI) / 12)),
+        y: 1000 * (t.y + t.r * Math.sin((i * Math.PI) / 12)),
+      }));
+      const overlap = (pieces) =>
+        pieces.reduce((sum, p) => sum + area(clipConvex(crown, p)), 0);
+      assert.ok(overlap(occupied) < 1);
+      if (garden.includes(t))
+        assert.ok(Math.abs(area(crown) - overlap(lawn)) < 1);
+      else assert.ok(overlap(plot) < 1);
+    }
+  }
+}
+
+test("neighbour planting fits the roofs and leaves full gardens alone", () => {
+  for (const key of ["sauna-pool-garage", "garden-plants", "garages"]) {
+    const [plan, model] = scene(read(key + ".plandl"));
+    const sides = plotTrees(plan, model);
+    assert.equal(
+      sides.some((s) => s.garden.length),
+      key === "sauna-pool-garage",
+    );
+    for (const { edge, houses, trees, at, dx, dy } of sides) {
+      if (edge.beyond !== "NEIGHBOUR") continue;
+      assert.ok(trees.length > houses.length);
+      for (const t of trees)
+        for (const u of houses) {
+          const { x, y } = at(u, 8);
+          const along = Math.abs((t.x - x) * dx + (t.y - y) * dy);
+          const across = Math.abs((t.y - y) * dx - (t.x - x) * dy);
+          assert.ok(
+            Math.hypot(Math.max(0, along - 3.8), Math.max(0, across - 3.05)) >
+              t.r,
+          );
+        }
+    }
+  }
+});
+
+test("large and concave plots share planting across their boundaries", () => {
+  for (const points of [
+    [
+      [0, 0],
+      [160000, 0],
+      [160000, 130000],
+      [0, 130000],
+    ],
+    [
+      [0, 0],
+      [36000, 0],
+      [36000, 23000],
+      [25000, 23000],
+      [25000, 8000],
+      [18000, 10000],
+      [18000, 22000],
+      [0, 22000],
+    ],
+  ]) {
+    const [plan, model] = scene(
+      JSON.stringify({
+        version: "1.0",
+        "plot:Site": {
+          points,
+          beyond: "neighbour",
+          "fence:1": { edge: 1, beyond: "road" },
+          "gate:Gate": { edge: 1, offset: 3000 },
+        },
+      }),
+    );
+    checkPlanting(plan, model);
+    const sides = plotTrees(plan, model);
+    assert.ok(sides[1].trees.length && sides.at(-1).trees.length);
   }
 });
 

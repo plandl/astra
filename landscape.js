@@ -12,7 +12,8 @@ import {
 } from "three";
 
 export function landscape(viewer) {
-  const garden = viewer.demoGarden ? null : planting(viewer.model);
+  const plot = viewer.plan?.plot;
+  const garden = viewer.demoGarden || plot ? null : planting(viewer.model);
   const group = new Group();
   const ground = viewer.model.ground / 1000;
   group.position.z = ground;
@@ -73,6 +74,20 @@ export function landscape(viewer) {
         rand() * 0.12 - 0.06,
       );
     }
+  }
+  if (plot) {
+    // Keep the simple pines well behind the detailed trees and neighbours.
+    // The plot itself gets no demo paths, beds or grass blades.
+    const { minX, maxX, minY, maxY } = plot.bounds;
+    const cx = (minX + maxX) / 2000,
+      cy = (minY + maxY) / 2000;
+    const radius = Math.hypot(maxX - minX, maxY - minY) / 2000;
+    for (let i = 0; i < 480; i++) {
+      const a = rand() * Math.PI * 2,
+        r = radius + 32 + rand() * 46;
+      tree(cx + r * Math.cos(a), cy + r * Math.sin(a), 3 + rand() * 8, false);
+    }
+    return finish(group, batches, viewer.masks.snowDepth);
   }
   const box = batch(new BoxGeometry());
   const leaf = batch(new DodecahedronGeometry(0.5, 0));

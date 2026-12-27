@@ -1,22 +1,19 @@
 import * as T from "three";
 import { grove } from "./trees.js";
+import { plotTrees } from "./plot-trees.js";
 
 // Work in each edge's tangent / outward frame, independent of winding.
-export function surroundings(plot, style) {
+export function surroundings(plan, style, model) {
   const group = new T.Group(),
     screens = [];
   const modern = style === "Modern",
     country = style === "Country";
-  for (const edge of plot?.edges ?? []) {
-    const { start, end, length, inward, beyond } = edge;
-    const l = length / 1000,
-      dx = (end.x - start.x) / length,
-      dy = (end.y - start.y) / length;
+  for (const { edge, l, dx, dy, at, houses, trees, garden } of plotTrees(
+    plan,
+    model,
+  )) {
+    const { start, inward, beyond } = edge;
     const angle = Math.atan2(dy, dx);
-    const at = (u, d) => ({
-      x: start.x / 1000 + dx * u - inward.x * d,
-      y: start.y / 1000 + dy * u - inward.y * d,
-    });
     const entries = [],
       obj = new T.Object3D();
     function box(u, d, z, w, b, h, color, pitch = 0) {
@@ -28,8 +25,11 @@ export function surroundings(plot, style) {
       entries.push([obj.matrix.clone(), new T.Color(color)]);
     }
     const tall = new T.Group();
+    const outside = grove(trees, style, "plot");
+    const inside = grove(garden, style, "plot");
+    tall.add(outside, inside);
     group.add(tall);
-    screens.push({ tall, start, inward });
+    screens.push({ tall, outside, inside, start, inward });
     if (beyond === "ROAD") {
       box(l / 2, 3, -0.139, l, 6, 0.25, 0x51565a);
       for (let i = 1.5; i < l - 1; i += 4)
@@ -61,32 +61,11 @@ export function surroundings(plot, style) {
           0.24,
           [0xb8ae5b, 0xafa551, 0xd2be67][i % 3],
         );
-    } else if (beyond === "FOREST") {
-      const trees = [];
-
-      for (let j = 0; j < 3; j++)
-        for (let i = 0; i < Math.floor(l / 3); i++) {
-          const f = Math.sin(33 * i + 78 * j);
-          const h = 6 + j * 2 + 2 * f;
-          trees.push({
-            ...at(
-              ((i + 0.5) * l) / Math.floor(l / 3) + 0.35 * f,
-              2.3 + 3.1 * j + 0.44 * f,
-            ),
-            z: -0.02,
-            h,
-            base: h * 0.25,
-            r: 1.6 + 0.4 * f,
-            type: (i + j) % 3 ? "CONIFER" : "DECIDUOUS",
-          });
-        }
-      tall.add(grove(trees, style, true));
     } else if (beyond === "NEIGHBOUR") {
       // The lawn is the extended PlanDL slab. Drawing a second lawn
       // here at the same elevation caused flickering along the fence.
-      for (let i = 0; i < Math.floor(l / 10); i++) {
-        const a = ((i + 0.5) * l) / Math.floor(l / 10),
-          d = 8;
+      for (const a of houses) {
+        const d = 8;
         box(a, d, 1.43, 7, 5.4, 3.34, country ? 0xb48263 : 0xe2d9be);
         if (modern) box(a, d, 3.2, 7.45, 5.9, 0.24, 0x455050);
         else {
@@ -148,11 +127,17 @@ export function surroundings(plot, style) {
       (beyond === "NEIGHBOUR" ? tall : group).add(mesh);
     }
   }
-  group.update = (p) => {
-    for (const { tall, start, inward } of screens) {
+  group.update = (p, exterior, shadows) => {
+    for (const { tall, outside, inside, start, inward } of screens) {
       const front =
         (p.x - start.x / 1000) * inward.x + (p.y - start.y / 1000) * inward.y;
-      tall.visible = front >= -1 || p.z < 3;
+      // Keep the side gardens in steep overviews. Open the foreground
+      // when orbiting low over the boundary, and keep cutaways literal.
+      tall.visible = front >= -1 || p.z < 3 || (exterior && p.z > -front * 2);
+      inside.visible = exterior;
+      for (const mesh of outside.children)
+        mesh.castShadow = exterior && shadows;
+      for (const mesh of inside.children) mesh.castShadow = exterior && shadows;
     }
   };
   return group;

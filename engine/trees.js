@@ -67,7 +67,8 @@ function spray(needle) {
   return texture;
 }
 const up = new T.Vector3(0, 0, 1);
-export function grove(trees, style, context = false) {
+export function grove(trees, style, context) {
+  const compact = context === "plot";
   const group = new T.Group(),
     batches = new Map(),
     dummy = new T.Object3D();
@@ -110,7 +111,9 @@ export function grove(trees, style, context = false) {
     const trunk = at(0, 0, base + (palm ? depth * 0.42 : 0));
     stem(at(0, 0, 0), trunk, thick);
     if (!palm) stem(trunk, at(0, 0, h - 0.12), thick * 0.53);
-    const n = pine ? 76 : palm ? 20 : 24;
+    // Plot trees share the demo's silhouette and leaf cards, with fewer
+    // branches and open-ended stems at neighbourhood distances.
+    const n = pine ? (compact ? 48 : 76) : palm ? 20 : 24;
     for (let i = 0; i < n; i++) {
       const t = i / n,
         a = i * 2.4 + rand() * 0.48;
@@ -178,7 +181,9 @@ export function grove(trees, style, context = false) {
   for (const [key, items] of batches) {
     const wood = key === "wood";
     const geo = wood
-      ? new T.CylinderGeometry(0.48, 1, 1, 7).rotateX(Math.PI / 2)
+      ? new T.CylinderGeometry(0.48, 1, 1, compact ? 5 : 7, 1, compact).rotateX(
+          Math.PI / 2,
+        )
       : new T.PlaneGeometry().rotateX(Math.PI / 2);
     const mat = new T.MeshStandardMaterial(
       wood

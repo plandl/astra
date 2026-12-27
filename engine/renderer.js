@@ -219,10 +219,10 @@ export class Studio extends Interaction {
       );
     if (this.model && this.site && this.plan) {
       this.clearOrnaments();
-      this.context = surroundings(this.plan.plot, name);
+      this.context = surroundings(this.plan, name, this.model);
       this.trees = grove(this.model.trees ?? [], name);
       if (this.garden) {
-        this.near = grove(this.garden.userData.near, name, true);
+        this.near = grove(this.garden.userData.near, name, "near");
         this.near.applyMatrix4(this.site.matrix);
         this.near.visible = this.garden.visible;
         this.scene.add(this.near);
@@ -380,7 +380,7 @@ export class Studio extends Interaction {
         this.scene.add(light);
         return light;
       });
-      if (!this.plan.plot && !this.plan.plans?.length) {
+      if (this.plan.plot || !this.plan.plans?.length) {
         this.garden = landscape(this);
         this.garden.applyMatrix4(this.site.matrix);
       }
@@ -461,7 +461,7 @@ export class Studio extends Interaction {
       this.garden.visible = whole;
       this.near.visible = whole;
       for (const m of this.garden.children) {
-        m.castShadow = !options.sun;
+        m.castShadow = !this.plan.plot && !options.sun;
         m.visible = !m.userData.grass || season.snow < 0.45;
         m.material.color
           .setRGB(1, 1, 1)
@@ -592,7 +592,11 @@ export class Studio extends Interaction {
       const time = this.materials.get("water").userData.waveTime;
       if (!this.motion.matches) time.value = performance.now() / 1000;
       this.assembly?.();
-      this.context?.update(this.camera.position);
+      this.context?.update(
+        this.camera.position,
+        this.garden?.visible,
+        !this.options?.sun,
+      );
       this.sky.follow(this.camera.position);
       this.aimMirrors();
       if (this.shaded && !this.assembly) {
