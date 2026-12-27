@@ -158,12 +158,18 @@ function checkWindowTrim(plan, model) {
   const windows = exteriorWindows(plan, model).filter((w) => !w.combined);
   const trim = reveals(windows);
   const instance = new Matrix4();
-  assert.equal(trim.count, windows.length * 4);
-  for (const [i, win] of windows.entries()) {
+  let index = 0;
+  for (const win of windows) {
+    const opening = plan.openings.find(
+      (o) => (o.prefix ?? "") + "window@" + o.location.line === win.id,
+    );
+    assert.equal(win.tall, !!opening.tall);
     const face = win.point(0, win.face);
     const normal = win.point(0, win.face + 1);
-    for (let j = 0; j < 4; j++) {
-      trim.getMatrixAt(i * 4 + j, instance);
+    for (let j = 0; j < (opening.tall ? 3 : 4); j++) {
+      trim.getMatrixAt(index++, instance);
+      const bottom = new Vector3(0, 0, -0.5).applyMatrix4(instance).z;
+      assert.equal(bottom < win.z - 0.00001, j === 3, win.id + " sill");
       // Local positive Y points inwards for the tangent used by reveals.
       const back = new Vector3(0, 0.5, 0).applyMatrix4(instance);
       const offset =
@@ -172,6 +178,7 @@ function checkWindowTrim(plan, model) {
       assert.ok(Math.abs(offset) < 0.00001, win.id + " trim offset " + offset);
     }
   }
+  assert.equal(trim.count, index);
   trim.geometry.dispose();
   trim.material.dispose();
   trim.dispose();

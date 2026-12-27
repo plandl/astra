@@ -74,6 +74,7 @@ export function exteriorWindows(plan, model) {
       face: o.faces.outside / 1000,
       glass: (o.faces.outside - o.faces.inside) / 2000,
       gap: gap / 1000,
+      tall: !!o.tall,
       combined: !!o.doors,
     });
   }
@@ -82,7 +83,7 @@ export function exteriorWindows(plan, model) {
 
 export function reveals(windows, material) {
   const transforms = [];
-  for (const { point, angle, width, h, z, face, combined } of windows) {
+  for (const { point, angle, width, h, z, face, tall, combined } of windows) {
     if (combined) continue;
     function bar(u, v, w, d, height) {
       // Seat the casing on the facade. Extending it back into the wall
@@ -98,7 +99,9 @@ export function reveals(windows, material) {
     for (const sign of [-1, 1])
       bar(sign * (width / 2 + 0.033), h / 2, 0.066, 0.1025, h);
     bar(0, h + 0.045, width + 0.19, 0.11, 0.09);
-    bar(0, -0.035, width + 0.23, 0.16, 0.07);
+    // Floor-height glazing already has a bottom rail. A projecting sill
+    // below that rail would put its top face flush with the terrace tiles.
+    if (!tall) bar(0, -0.035, width + 0.23, 0.16, 0.07);
   }
   const detail = new InstancedMesh(
     new BoxGeometry(),
