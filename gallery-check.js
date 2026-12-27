@@ -134,8 +134,12 @@ export async function check({
         if (mode === "weather" && v.weather.mode !== "storm")
           fail("missing storm");
         if (mode === "home" && demos.link !== "cat") fail("no cat close-up");
-        if (["weather", "home"].includes(mode) && !$("#player").hidden)
-          fail("duplicate demo controls");
+        if (["weather", "home", "miniature"].includes(mode)) {
+          if ($("footer .player:not([hidden])"))
+            fail("duplicate demo controls");
+          if (!$("#build[data-back]")?.getClientRects().length)
+            fail("missing Back button");
+        }
         for (style of Object.keys(designs)) {
           choose(style);
           if (mode === "unfold") {

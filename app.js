@@ -390,7 +390,9 @@ function sync() {
   sun.title = weather
     ? "Set time, date, location and weather"
     : "See sunlight at a chosen date, time and location";
-  $("#build").innerHTML = ["home", "weather"].includes(demos?.current)
+  const back = ["home", "weather", "miniature"].includes(demos?.current);
+  $("#build").toggleAttribute("data-back", back);
+  $("#build").innerHTML = back
     ? "<span>←</span> Back"
     : plan
       ? "3D Build <span>↗</span>"
@@ -567,7 +569,7 @@ function wireAstra() {
   });
   $("#build").onclick = async () => {
     if (moving) return;
-    if (["home", "weather"].includes(demos.current)) return demos.close();
+    if ($("#build").hasAttribute("data-back")) return demos.close();
     if (handle.state().mode === "2d") return demos.open("build");
     demos.close(false);
     return switchView("plan", false, $("#build"));

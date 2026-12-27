@@ -136,19 +136,16 @@ body.basic .astra-weather,
 }
 body:not(.exploded) #layer-actions,
 body[data-demo="unfold"] footer,
-body[data-demo]:not([data-demo="home"], [data-demo="weather"]) #build,
+body[data-demo] #build:not([data-back]),
 body[data-demo] .plandl-hint,
 .player[hidden],
 .player button[hidden] {
   display: none !important;
 }
-.player,
-.player div {
+.player {
   display: flex;
   align-items: center;
   gap: 3px;
-}
-.player {
   padding: 7px 9px;
   flex-wrap: wrap;
   justify-content: center;
@@ -157,11 +154,6 @@ body[data-demo] .plandl-hint,
   padding: 8px 10px;
   font-size: 12px;
 }
-.player button[aria-pressed="true"] {
-  background: var(--color-accent);
-  color: white;
-}
-.player strong,
 .player output,
 .player .index {
   font-weight: 600;
@@ -175,10 +167,6 @@ body[data-demo] .plandl-hint,
 }
 .player input {
   width: clamp(86px, 10vw, 180px);
-}
-.player .close {
-  font: 400 19px/1 var(--font-body);
-  padding: 5px 9px;
 }
 #tour .chapter {
   padding: 0 8px;
@@ -266,9 +254,6 @@ body.moving #assembly {
   .player button {
     padding: 6px;
   }
-  .player strong {
-    display: none;
-  }
   #demo-menu summary {
     padding: 6px;
     font-size: 12px;
@@ -302,11 +287,6 @@ body.moving #assembly {
   .player {
     max-width: 96vw;
     gap: 1px;
-  }
-  .player div {
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: 80vw;
   }
   .player output {
     font-size: 12px;

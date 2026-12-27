@@ -69,8 +69,7 @@ export function showcase({
   sync,
 }) {
   const menu = $("#demo-menu"),
-    grid = $("#demos"),
-    panel = $("#player");
+    grid = $("#demos");
   let current,
     link,
     orbit,
@@ -126,7 +125,6 @@ export function showcase({
     current = stop = link = orbit = undefined;
     delete document.body.dataset.demo;
     document.body.classList.remove("touring");
-    panel.hidden = true;
     sync();
   }
   function close(reset = true) {
@@ -143,23 +141,6 @@ export function showcase({
     if (!v.assembly) v.set(v.options);
     if (reset && ["home", "miniature", "weather", "seasons"].includes(mode))
       v.fly(shot("outside"), 0);
-  }
-  function showChoices(title, choices, initial) {
-    panel.hidden = false;
-    panel.querySelector("strong").textContent = title;
-    const buttons = panel.querySelector("div");
-    buttons.replaceChildren();
-    for (const [label, action] of choices) {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.onclick = () => {
-        for (const n of buttons.children)
-          n.setAttribute("aria-pressed", n === b);
-        action();
-      };
-      buttons.append(b);
-    }
-    buttons.children[initial]?.click();
   }
   function tour(v, resume) {
     document.body.classList.add("touring");
@@ -205,9 +186,6 @@ export function showcase({
       if (resume && approach && playing === stop && resume.approaching)
         resume.approach = approach;
       const v = view();
-      const chosen = panel.querySelector(
-        "button[aria-pressed=true]",
-      )?.textContent;
       if (mode) close(false);
       if (mode && v?.isWalking) v.stopWalk("top");
       handle.setSource(source);
@@ -219,10 +197,6 @@ export function showcase({
         tour(v, resume);
       } else if (mode) {
         await open(priorLink ?? mode);
-        if (chosen && !panel.hidden) {
-          const buttons = panel.querySelectorAll("div button");
-          [...buttons].find((b) => b.textContent === chosen)?.click();
-        }
       } else if (handle.state().mode === "3d" && !handle.state().walk) {
         if (v) v.fly(shot(handle.state().look), 0);
         else await handle.apply({ look: handle.state().look });
@@ -305,14 +279,7 @@ export function showcase({
           v.miniature = true;
           refresh();
           v.fly(v.restAt("home"), 0);
-          showChoices(
-            "Scale model",
-            [
-              ["Orbit", () => v.spin()],
-              ["Still", () => v.stopSpin()],
-            ],
-            v.motion.matches ? 1 : 0,
-          );
+          if (!v.motion.matches) v.spin();
         }
         if (mode === "weather") {
           orbit = exteriorDemo(v);
@@ -387,8 +354,6 @@ export function showcase({
     b.onclick = () => open(id);
     grid.append(b);
   }
-  for (const b of document.querySelectorAll("#player .close"))
-    b.onclick = () => close();
   function takeControl(e) {
     // Pointer drags, arrow keys and Escape belong to the north control.
     if (e.target.closest?.("#paste-plan,.plandl-north")) return;

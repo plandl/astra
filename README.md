@@ -21,7 +21,7 @@ The server listens on loopback. Voice input and live code generation are inactiv
 
 ## House gallery
 
-Choose a house in the upper left. **Plot** adds a landscaped site with a pool, loungers, a pavilion, a carport, a driveway and a pedestrian entrance. Clear the checkbox to see the same building with illustrative planting. The gallery starts at Barn Loft. The [catalogue](houses/index.json) records the original IDs from the PlanDL 100 Houses collection. Each [site file](houses/) contains its house and pavilion plans.
+Choose a house in the upper left. **Plot** adds a landscaped site with a pool, loungers, a pavilion, a carport, a driveway and a pedestrian entrance. Every carport has 1.2 m paved walks to the front door and the ground-floor terrace steps. PlanDL routes the walks and can combine sections where they meet. Clear the checkbox to see the same building with illustrative planting. The gallery starts at Barn Loft. The [catalogue](houses/index.json) records the original IDs from the PlanDL 100 Houses collection. Each [site file](houses/) contains its house and pavilion plans.
 
 | House | Area | Floors | Architectural feature |
 | --- | ---: | ---: | --- |
@@ -43,7 +43,7 @@ The [Demos menu](showcase.js) opens one presentation at a time. Use the close bu
 - **Paper to house** plays straight through as the walls fold up, furniture arrives, storeys stack and the garden grows. **3D Build** keeps the construction controls for pausing, seeking or skipping to the tour.
 - **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
 - **Exploded view** separates the foundation, walls, furnishings and roof. From a single layer, **Back** shows all layers. Press it again to reassemble the house and return to the previous view.
-- **Scale model** puts the house on a tabletop with selective focus and optional orbit.
+- **Scale model** orbits a tabletop miniature. Drag to take over the camera. Use **Back** or Escape to leave.
 - **Four seasons** circles the house as the calendar advances in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
 - **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Both calendar demos loop until paused or closed. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
 - Under **Weather**, choose **Fog**, **Rain** or **Storm** for an orbit around the house. Drag to take over the camera.
