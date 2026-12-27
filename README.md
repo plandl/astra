@@ -74,6 +74,8 @@ Astra assembles each plan from its drawing when motion is enabled. Switching bet
 
 Open **Time & Weather** in Astra 3D to set the date, time and location, or choose **Clear**, **Fog**, **Rain** or **Storm**. Move the clock past sunset to see the house at night. Choosing weather in a cutaway takes you outside. In 2D and Basic the daylight controls are called **Sun study**.
 
+**Play** repeats the selected day when the time slider is active. Select the date to loop through the year at a fixed time. **Pause** holds the current position. Moving the slider or closing the panel stops playback.
+
 In 2D, **Sun study** shows light through windows and approximate outdoor shadows from the declared buildings, trees and fences on a level plot. When the plot specifies `north`, the compass shows the bearing and **Fixed by plot**. Turn off **Plot** in a gallery house to try another orientation. For plans without a fixed bearing, drag the compass or use its arrow keys while a tour runs.
 
 Click a pendant, ceiling light or bedside lamp while walking. The 3D cutaway hides overhead fixtures and keeps their illumination. Bedside lamps remain visible and clickable. Manual switches persist through style and plot changes until the page reloads.

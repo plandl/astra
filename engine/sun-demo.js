@@ -20,7 +20,6 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup, clock) {
     if (signal.aborted) return;
     events.abort();
     delete panel.astraDay;
-    delete panel.astraLoop;
     pause();
     viewer.sunDemo = undefined;
     cleanup();
@@ -36,7 +35,6 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup, clock) {
   }
   if (wasClosed) toggle.click();
   if (clock) panel.astraDay = clock;
-  panel.astraLoop = axis;
   // Picking the other axis first clears a previously paused run, so replay
   // starts at the beginning even when this axis was already selected.
   find((axis === "time" ? "date" : "time") + "-pick").click();

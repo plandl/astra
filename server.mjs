@@ -41,17 +41,22 @@ const bundle = await build({
             const track = !year && element.astraDay?.(state().settings, paused, continuing);
             const from = track ? track.elapsed : year ? 1 : span.start;`,
             );
+            // The standard sliders repeat the selected day or the calendar.
+            // Include 31 December for a full day before wrapping to 1 January.
             extend(
               "const end = year ? 365 : span.end;",
-              "const end = track ? track.duration : year ? 365 : span.end;",
+              "const end = track ? track.duration : year ? 366 : span.end;",
             );
             extend(
-              "if (!paused || at < from",
-              "if (track || !paused || at < from",
+              "if (!paused || at < from || at >= end - 1)",
+              "if (track || !paused || at < from || at >= end)",
             );
             extend(
-              "Math.max(0, now - last) * rate",
-              "(track ? Math.min(200, Math.max(0, now - last)) / 1000 : Math.max(0, now - last) * rate)",
+              "at = Math.min(end, at + Math.max(0, now - last) * rate);",
+              `const dt = Math.max(0, now - last);
+            at = track
+                ? Math.min(end, at + Math.min(200, dt) / 1000)
+                : from + (at - from + dt * rate) % (end - from);`,
             );
             extend(
               "minutes = at;",
@@ -65,16 +70,25 @@ const bundle = await build({
               }
             } else minutes = at;`,
             );
+            // Only the cinematic clock needs a fresh sunrise and departure
+            // time per lap. Keep the button pressed through the handover.
             extend(
-              "apply();\n            if (!playing)",
-              `apply();
-            if (!playing && element.astraLoop === (year ? "date" : "time")) return start(true);
-            if (!playing)`,
+              `playing = at >= end ? 0 : requestAnimationFrame(frame);
+            apply();
+            if (!playing)
+                show();`,
+              `if (track && at >= end) {
+                apply();
+                return start(true);
+            }
+            playing = requestAnimationFrame(frame);
+            apply();`,
             );
             extend(
               " : dayTitle;",
-              ' : element.astraDay ? "Loop from dawn to dawn" : dayTitle;',
+              ' : element.astraDay ? "Loop from dawn to dawn" : dayTitle + " (loops)";',
             );
+            extend("Play the year at ", "Loop the year at ");
             return { contents, loader: "js" };
           },
         );
