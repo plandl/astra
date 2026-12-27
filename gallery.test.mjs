@@ -301,6 +301,13 @@ for (const h of catalog)
           assert.ok(model.solids.some((s) => s.material === "water"));
           assert.ok(model.solids.some((s) => s.material === "car"));
           assert.ok(model.trees.length >= 3);
+          const spruce = model.trees.find((t) => t.type === "CONIFER");
+          assert.ok(spruce);
+          const strand = model.festive.find((s) => s.kind === "tree");
+          assert.ok(strand?.bulbs.length > 0);
+          assert.equal(strand.star.x, Math.round(spruce.x * 1000));
+          assert.equal(strand.star.y, Math.round(spruce.y * 1000));
+          assert.ok(strand.star.z > (spruce.z + spruce.h) * 1000);
           const { axle, car } = driveway(plan, model);
           assert.equal(axle.tyres.length, 4);
           const carDoors = model.solids.filter((s) =>

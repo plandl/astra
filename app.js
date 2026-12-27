@@ -46,7 +46,9 @@ const demo = !!review && !example && !custom && !reviewHouse;
 const selected =
   reviewHouse ?? catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
 const site = require("./houses/" + selected.id + ".plandl.json");
-let onPlot = query.has("plot") && query.get("plot") !== "0";
+let onPlot = query.has("plot")
+  ? query.get("plot") !== "0"
+  : review === "christmas";
 const source =
   custom ??
   (example
@@ -553,6 +555,17 @@ compare.onclick = async (event) => {
 };
 const reviewShot = reviewState(review);
 if (reviewShot) {
+  if (review === "christmas" && reviewHouse) {
+    // Preview Christmas evening on the real clock without opening the
+    // strip over the star or saving a new date for subsequent visits.
+    const clock = $(".plandl-sun-panel").astraClock;
+    clock.selected = { dayOfYear: 359, minutes: 1020 };
+    clock.set(clock.selected);
+    if (innerWidth < innerHeight * 0.7) {
+      reviewShot.camera.target.x = 960;
+      reviewShot.camera.fov = 64;
+    }
+  }
   if (reviewHouse && onPlot) {
     const { plan } = resolveSource(source);
     const house = plan.plans.find((p) => p.name === "House");

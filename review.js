@@ -1,6 +1,14 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  christmas: [
+    "barn-loft",
+    [6450, -18150, 4270],
+    [2280, -3250, 4180],
+    "outside",
+    undefined,
+    56,
+  ],
   shower: [
     "shower-shapes",
     [1250, 5390, 1330],
@@ -37,6 +45,22 @@ export const reviews = {
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
   threshold: ["court-house", [1930, 1900, 1090], [2720, 1175, 85]],
   hearth: ["court-house", [2580, 8740, 1420], [4430, 8350, 870]],
+  cooker: [
+    "court-house",
+    [6380, 2030, 1510],
+    [8150, 1350, 1150],
+    "outside",
+    undefined,
+    66,
+  ],
+  sink: [
+    "court-house",
+    [5370, 1510, 1570],
+    [5900, 385, 925],
+    "outside",
+    undefined,
+    49,
+  ],
   worktop: [
     "barn-loft",
     [1290, 6870, 1560],

@@ -46,7 +46,7 @@ import {
   PlantMesh,
   addSnow,
 } from "../node_modules/@plandl/3d/dist/season-look.js";
-import { FestiveLights } from "../node_modules/@plandl/3d/dist/festive.js";
+import { SpruceLights } from "./festive.js";
 import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
 import { Interaction, glowTexture } from "./interaction.js";
 import { SkinLibrary } from "./skins.js";
@@ -148,7 +148,7 @@ export class Studio extends Interaction {
     this.beamMaterial = this.glowMaterial.clone();
     this.beamMaterial.side = T.DoubleSide;
     this.beamMaterial.color.set(0xeefaff);
-    this.festive = new FestiveLights(this.materials.get("evergreen"));
+    this.festive = new SpruceLights(this.materials.get("evergreen"));
     this.scene.add(
       this.fill,
       this.key,
@@ -241,6 +241,7 @@ export class Studio extends Interaction {
       bakeShadows(this);
     }
     this.library.style(name);
+    this.festive.style(name);
     this.life?.style(name);
     for (const l of this.lamps)
       l.trim.color.set(
@@ -460,6 +461,7 @@ export class Studio extends Interaction {
       lights?.length
         ? model.festive.filter((s) => s.kind !== "garden").concat(lights)
         : model.festive,
+      this.styleName,
     );
     if (this.walking) {
       const world = this.walkWorld(model),
@@ -723,13 +725,14 @@ export class Studio extends Interaction {
         sun: !!this.options?.sun,
       });
       const rain = this.model && this.weather.frame(this, time.value);
+      const twinkle = this.festive.frame(time.value, animate);
       if (this.roofTransition) this.roofTransition.draw(now);
       else this.drawScene();
       this.onRender?.();
       this.afterFrame?.();
       if (
         animate &&
-        (rain || this.poolVisible || active || street) &&
+        (rain || twinkle || this.poolVisible || active || street) &&
         !this.waveTimer
       ) {
         this.waveTimer = setTimeout(
