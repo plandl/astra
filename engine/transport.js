@@ -5,9 +5,6 @@ export function transport(viewer, draw, backwards, frame) {
   const end = outside ? 1 : 0.76;
   const duration = backwards ? 3300 : 8800;
   const panel = document.querySelector("#assembly");
-  const host = panel.parentElement;
-  // A native fullscreen stage only displays its own descendants.
-  document.querySelector(".plandl-stage-full")?.append(panel);
   const toggle = panel.querySelector(".play");
   const seek = panel.querySelector("input");
   const label = panel.querySelector("output");
@@ -106,6 +103,5 @@ export function transport(viewer, draw, backwards, frame) {
   }).finally(() => {
     events.abort();
     panel.hidden = true;
-    if (panel.parentElement !== host) host.append(panel);
   });
 }

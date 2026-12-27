@@ -169,15 +169,30 @@
     #scene .plandl-hint {
       top: 135px;
     }
-    #scene .plandl-stage-full .plandl-hint {
-      top: 10px;
-    }
-    body:has(.plandl-stage-full) :is(header, footer) {
-      display: none;
+    /* The Sun strip stays at the top in the full viewer. */
+    html.plandl-stage-full #scene .plandl-sun-popover {
+      top: calc(100% + 4px);
+      bottom: auto;
     }
     #scene .plandl-zoom,
     #scene .plandl-north {
       bottom: 22px;
+    }
+    #scene .plandl-north[aria-disabled="true"] {
+      cursor: default;
+      touch-action: auto;
+    }
+    .plot-north {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      padding: 6px 9px;
+      border-radius: var(--radius-card);
+      background: var(--color-plate);
+      color: var(--color-ink);
+      box-shadow: var(--shadow-card), 0 0 0 1px var(--color-rule);
+      font: 600 12px/1.3 var(--font-body);
+      white-space: nowrap;
     }
     #scene .sheet-copy {
       position: absolute !important;
@@ -192,8 +207,52 @@
     body.moving footer .styles {
       pointer-events: auto;
     }
-    body.moving #build {
-      opacity: 0.35;
+    :is(button:enabled, summary):active {
+      filter: brightness(0.88);
+      scale: 0.97;
+    }
+    #build[aria-busy="true"] {
+      background: var(--color-accent-deep);
+      box-shadow: var(--shadow-key-press);
+    }
+    #build[aria-busy="true"] span {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      vertical-align: -0.17em;
+      overflow: hidden;
+      text-indent: -2em;
+      border-radius: 50%;
+      border: 2px solid #ffffff66;
+      border-top-color: white;
+    }
+    body:has([aria-busy="true"]) {
+      cursor: progress;
+    }
+    body:has([aria-busy="true"])::after {
+      content: "";
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: 100%;
+      height: 3px;
+      background: var(--color-accent);
+      z-index: var(--z-toast);
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #build[aria-busy="true"] span {
+        animation: busy-spin 700ms linear infinite;
+      }
+      body:has([aria-busy="true"])::after {
+        width: 40%;
+        animation: busy-slide 1.2s ease-in-out infinite alternate;
+      }
+    }
+    @keyframes busy-spin {
+      to { transform: rotate(1turn); }
+    }
+    @keyframes busy-slide {
+      to { transform: translateX(150%); }
     }
     body.touring footer {
       flex-direction: column-reverse;
@@ -316,97 +375,6 @@
       }
     }
 
-    #lighting {
-      position: fixed;
-      right: 18px;
-      top: 75px;
-      display: flex;
-      gap: 3px;
-    }
-    #lighting[hidden],
-    #rooms[hidden] {
-      display: none;
-    }
-    #lighting button {
-      border: 0;
-      background: none;
-      cursor: pointer;
-      font: 600 var(--text-xs) var(--font-body);
-      color: inherit;
-      padding: 8px 11px;
-      border-radius: var(--radius-input);
-    }
-    #lighting button:hover {
-      background: var(--color-accent-wash);
-    }
-    #lighting button[aria-pressed="true"],
-    #lighting button[aria-expanded="true"] {
-      background: var(--color-accent);
-      color: white;
-    }
-    #rooms {
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      width: 267px;
-      max-height: calc(100dvh - 285px);
-      overflow: auto;
-      padding: 12px;
-    }
-    #rooms p {
-      font-size: 12px;
-      line-height: 1.45;
-      margin: 4px 6px 10px;
-    }
-    #rooms strong {
-      display: block;
-      margin: 13px 6px 6px;
-      font-size: 12px;
-      color: var(--color-muted);
-    }
-    #rooms .lamp {
-      display: flex;
-      width: 100%;
-      justify-content: space-between;
-      align-items: center;
-      margin: 3px 0;
-      font-weight: 500;
-      text-align: left;
-    }
-    #rooms .lamp:after {
-      content: "";
-      width: 10px;
-      height: 10px;
-      background: var(--color-rule-2);
-      border-radius: 50%;
-    }
-    #rooms .lamp[aria-pressed="true"]:after {
-      background: #ffdb92;
-      box-shadow: 0 0 8px #ffcd7c;
-    }
-    @media (max-width: 1149px) and (min-height: 581px) {
-      #lighting {
-        position: static;
-      }
-      #rooms {
-        top: 118px;
-        right: 0;
-      }
-    }
-    @media (max-width: 540px) {
-      .brand {
-        display: none;
-      }
-      #lighting button,
-      .tools button {
-        padding: 7px;
-      }
-    }
-    @media (max-height: 580px) {
-      #rooms {
-        max-height: calc(100dvh - 145px);
-      }
-    }
     .brand[hidden] {
       display: none;
     }
@@ -442,8 +410,7 @@
       #plans {
         max-width: 90px;
       }
-      .tools button,
-      #lighting button {
+      .tools button {
         font-size: 12px;
         padding: 6px 4px;
       }
@@ -506,13 +473,11 @@
       #plans {
         max-width: 65px;
       }
-      .tools button,
-      #lighting button {
+      .tools button {
         font-size: 11px;
         padding: 5px 2px;
       }
-      .tools,
-      #lighting {
+      .tools {
         gap: 1px;
         padding: 4px;
       }
@@ -566,21 +531,6 @@
       <select id="plans" aria-label="House"></select>
       <label class="plot"><input type="checkbox" id="plot" /> Plot</label>
       <input type="file" id="file" accept=".json" hidden />
-    </div>
-    <div class="panel" id="lighting" hidden>
-      <button id="night" aria-pressed="false">☾ Night</button>
-      <button id="lights" aria-expanded="false" aria-controls="rooms">
-        Lights
-      </button>
-      <section id="rooms" aria-label="Interior lights" class="panel" hidden>
-        <p>Use these switches or click a lamp in Walk. Auto follows the sun.</p>
-        <div>
-          <button data-mode="auto">Auto</button
-          ><button data-mode="on">All on</button
-          ><button data-mode="off">All off</button>
-        </div>
-        <div id="fixtures"></div>
-      </section>
     </div>
     <div class="panel tools">
       <div id="original" role="group" aria-label="3D renderer">

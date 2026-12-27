@@ -5,7 +5,7 @@ import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
 import { batches } from "./engine/geometry.js";
 import { driveway, departure } from "./engine/departure.js";
-import { vehicleParts } from "./engine/vehicles.js";
+import { vehicleParts, vehicleDoorParts } from "./engine/vehicles.js";
 import { Group } from "three";
 
 const { plan } = resolveSource(
@@ -132,4 +132,54 @@ test("the same details follow a car rotated on a raised floor", () => {
       }
     }
   }
+});
+
+test("the three cars have distinct bonnets and alloys, and arches clear every tyre", () => {
+  const doors = model.solids.filter((s) => s.id.startsWith(car.id + ":door:"));
+  const front = doors.find(
+    (d) => d.parts.filter((p) => p.material === "trim").length >= 5,
+  );
+  const hood = [];
+  const spokes = [];
+  for (const style of styles) {
+    const parts = vehicleParts(car, style);
+    const bonnet = parts.find(
+      (p) => p.material === "car" && p.form?.sections?.[0].ring.length === 23,
+    );
+    const leading = bonnet.form.sections[0].ring;
+    hood.push(Math.max(...leading.map((p) => p[1])));
+    const wheels = parts.filter(
+      (p) =>
+        p.material === "trim" &&
+        p.form?.sections?.[0].ring.length >= 24 &&
+        p.bottom < 150,
+    );
+    assert.equal(wheels.length, 4);
+    spokes.push(wheels[0].form.sections[0].ring.length);
+    const arches = parts.filter(
+      (p) => p.form?.sections?.[0].ring.length === 42,
+    );
+    assert.equal(arches.length, style === "Art Deco" ? 0 : 4);
+    for (const arch of arches) {
+      const [a, b] = arch.footprint;
+      const y = (a.y + b.y) / 2;
+      const closest =
+        Math.abs(y - (axle.rear + axle.base) * 1000) <
+        Math.abs(y - axle.rear * 1000)
+          ? (axle.rear + axle.base) * 1000
+          : axle.rear * 1000;
+      const radius = axle.tyres[0].top / 2;
+      for (const [v, h] of arch.form.sections[0].ring) {
+        const dy = a.y + (b.y - a.y) * v - closest;
+        const dz = arch.bottom + (arch.top - arch.bottom) * h - radius;
+        assert.ok(Math.hypot(dy, dz) > radius + 5);
+      }
+    }
+    const inserts = vehicleDoorParts(front, style).filter(
+      (p) => p.material === "trim",
+    );
+    assert.equal(inserts.length >= 5, style === "Art Deco");
+  }
+  assert.ok(hood[0] < hood[1] && hood[1] < hood[2]);
+  assert.equal(new Set(spokes).size, 3);
 });

@@ -1,12 +1,13 @@
 import { MathUtils } from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 
-// Keep the depth buffer precise enough for trim at long distances. Fall
-// back to the normal clipping planes for close inspection and other views.
+// At 100 m a 5 cm near plane can quantize two surfaces 12 mm apart to
+// the same depth. Spend that precision on glass, frames and road markings
+// when flying above the roof, retaining the close range for walkthroughs.
 export function prepareLens({ camera, model, key }, active) {
-  if (!active && camera.near === 0.05 && camera.far === 500) return;
+  const clearance = model ? camera.position.z - model.bounds.max.z / 1000 : 0;
   let span = 1,
-    near = 0.05,
+    near = MathUtils.clamp(clearance * 0.06, 0.05, 3),
     far = 500;
   if (active) {
     const { min, max } = model.bounds;

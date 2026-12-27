@@ -34,21 +34,28 @@ function fold(axis, angle) {
 export function wallHinges(plan, model) {
   const { minX, maxX, minY, maxY } = plan.plot?.bounds ?? plan.grid.outerBounds;
   const middle = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  const centers = new Map(
+    plan.plans?.map(({ name, bounds: b }) => [
+      name + "/",
+      { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
+    ]),
+  );
   const hinges = model.storeys.map((level, i) => {
     const lines = new Map();
     for (const w of plan.walls) {
       if (!w.thickness || w.storey !== level.name) continue;
       const axis = w.start.x === w.end.x ? "x" : "y";
       const at = w.start[axis];
-      const sign = at < middle[axis] ? -1 : 1;
+      const sign = at < (centers.get(w.prefix) ?? middle)[axis] ? -1 : 1;
       const exterior = w.type === "OUTER";
-      const key = axis + at;
+      const key = (w.prefix ?? "") + axis + at;
       if (lines.has(key)) continue;
       const point = new Vector3(0, 0, level.elevation / 1000);
       point[axis] = (at + sign * w.outside) / 1000;
       const delay = axis === "x" ? (sign < 0 ? 0 : 2) : sign < 0 ? 3 : 1;
       const start = (exterior ? 0.075 : 0.165) + 0.022 * delay + 0.02 * i;
       lines.set(key, {
+        prefix: w.prefix,
         axis,
         exterior,
         centre: point[axis] - (sign * w.thickness) / 2000,
@@ -71,6 +78,7 @@ export function wallHinges(plan, model) {
     let best,
       distance = Infinity;
     for (const hinge of hinges[solid.storey]) {
+      if (hinge.prefix && !solid.id.startsWith(hinge.prefix)) continue;
       const d = Math.abs(hinge.centre - p[hinge.axis]);
       // Prefer the exterior run at the corner of an interior partition.
       const score = d - (hinge.exterior && d < 0.25 ? 0.25 : 0);
@@ -140,13 +148,14 @@ export function roofMotion(model, roof) {
   };
 }
 
-function furnishing(solid, part, floor) {
+function furnishing(solid, part, floor, offset) {
   const p = centre(part ?? solid);
   const origin = centre(solid);
   // The low parts arrive first. Feet, frames, upholstery and cushions keep
   // their own centres, with progressively longer falls onto the frame.
   const lift = Math.min(1, Math.max(0, (p.z - floor) / 1.4));
-  const start = 0.247 + 0.007 * origin.x + 0.018 * solid.storey + lift * 0.055;
+  const x = Math.min(17, Math.max(0, origin.x - offset));
+  const start = 0.247 + 0.007 * x + 0.018 * solid.storey + lift * 0.055;
   const direction = Math.sign(p.x - origin.x);
   return (t) => {
     const f = ease(t, start, start + 0.113);
@@ -189,6 +198,10 @@ function transform(source, dest, start, end, m) {
 // batches. Only allocate working copies while the transport is open.
 export function movingParts(viewer, storeys) {
   const hingeFor = wallHinges(viewer.plan, viewer.model);
+  const placed = new Map(
+    viewer.plan.plans?.map((p) => [p.name, p.offset.x / 1000]),
+  );
+  const offset = (s) => placed.get(s.id.split("/")[0]) ?? 0;
   const roofs = new Map();
   const tracks = [],
     doors = [];
@@ -235,8 +248,8 @@ export function movingParts(viewer, storeys) {
       }
       const pose =
         phase === "furnish"
-          ? furnishing(solid, part, floor)
-          : solid.id.startsWith("stair:")
+          ? furnishing(solid, part, floor, offset(solid))
+          : /(^|\/)stair:/.test(solid.id)
             ? stairs(solid, floor)
             : (hingeFor(solid)?.matrix ?? (() => identity));
       spans.push({ start, end, pose });
@@ -297,6 +310,7 @@ export function movingParts(viewer, storeys) {
             solid,
             null,
             viewer.model.storeys[solid.storey].elevation / 1000,
+            offset(solid),
           )
         : (hingeFor(solid)?.matrix ?? (() => identity));
     doors.push({ parent, pose });

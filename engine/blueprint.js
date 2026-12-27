@@ -13,7 +13,7 @@ import { ease } from "./origami.js";
 
 // A ruled drawing surface in world space. Fade the paper radially so that
 // the garden is revealed from the foundation outwards as the roof closes.
-export function blueprint(viewer, storeys, center) {
+export function blueprint(viewer, storeys, center, bounds) {
   const paper = new Mesh(
     new PlaneGeometry(400, 400),
     new ShaderMaterial({
@@ -62,7 +62,7 @@ export function blueprint(viewer, storeys, center) {
   viewer.scene.add(paper, shadow);
 
   const { minX, maxX, minY, maxY } =
-    viewer.plan.plot?.bounds ?? viewer.plan.grid.outerBounds;
+    bounds ?? viewer.plan.plot?.bounds ?? viewer.plan.grid.outerBounds;
   const corners = [
     [minX, minY],
     [maxX, minY],

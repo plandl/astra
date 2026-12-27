@@ -44,16 +44,6 @@ export function layerControls(stage, launch, finish) {
     choice.focus({ preventScroll: true });
   };
   range.oninput = () => active.scrub(Number(range.value) / 100);
-  const tools = document.querySelector("#layer-actions");
-  function placeTools() {
-    const full = stage.classList.contains("plandl-stage-full");
-    if (active && full) stage.append(tools);
-    else if (tools.parentElement === stage)
-      document.querySelector("#build").before(tools);
-  }
-  new MutationObserver(placeTools).observe(stage, {
-    attributeFilter: ["class"],
-  });
   stage.addEventListener(
     "click",
     (e) => {
@@ -71,9 +61,9 @@ export function layerControls(stage, launch, finish) {
         !active ||
         e.key !== "Escape" ||
         e.defaultPrevented ||
-        stage.classList.contains("plandl-stage-full") ||
+        document.documentElement.classList.contains("plandl-stage-full") ||
         document.querySelector(
-          "details[open], [role=menu]:not([hidden]), #rooms:not([hidden])",
+          "details[open], [role=menu]:not([hidden]), #paste-plan[open]",
         )
       )
         return;
@@ -87,7 +77,6 @@ export function layerControls(stage, launch, finish) {
       active = diagram;
       document.body.classList.add("exploded");
       panel.hidden = false;
-      placeTools();
       choice.replaceChildren(new Option("All layers", ""));
       for (const layer of layers) {
         const { index, title, subtitle } = layer;
@@ -123,8 +112,6 @@ export function layerControls(stage, launch, finish) {
       button.title = "Reassemble and return to the previous view (Esc)";
     },
     padding(canvas) {
-      if (stage.classList.contains("plandl-stage-full"))
-        return { top: 56, bottom: 100 };
       const top = document
         .querySelector(".plandl-view-bar")
         .getBoundingClientRect().bottom;
@@ -193,7 +180,6 @@ export function layerControls(stage, launch, finish) {
     close() {
       active = null;
       finish();
-      placeTools();
       annotations.replaceChildren();
       document.body.classList.remove("exploded");
       panel.hidden = true;

@@ -14,6 +14,12 @@ export const LOOKS = {
   terrace: { colour: "#ffffff", roughness: 0.85 },
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
+  smoked: {
+    colour: "#1b2936",
+    roughness: 0.08,
+    opacity: 0.72,
+    metalness: 0.54,
+  },
   pane: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
   door: { colour: "#f1ede6", roughness: 0.55, bounce: 2 },
   frame: { colour: "#f7f7f4", roughness: 0.5, bounce: 2 },
@@ -32,17 +38,17 @@ export const LOOKS = {
   // Black paint: hardly a colour of its own, all reflection, so it reads by the sky on its tops and the ground on its sides.
   car: {
     colour: "#43474d",
-    roughness: 0.12,
-    metalness: 1,
-    bounce: 2.4,
+    roughness: 0.26,
+    metalness: 0.54,
+    bounce: 1.45,
     sky: true,
   },
   brake: { colour: "#b3261e", roughness: 0.25 },
   tint: {
     colour: "#48505a",
-    roughness: 0.06,
-    metalness: 1,
-    bounce: 2.4,
+    roughness: 0.19,
+    metalness: 0.58,
+    bounce: 1.2,
     sky: true,
   },
   trim: {
@@ -110,6 +116,7 @@ export const NO_SNOW = new Set([
   "linen",
   "sanitary",
   "glass",
+  "smoked",
   "pane",
   "railing",
   "water",
@@ -130,5 +137,11 @@ export const NO_SNOW = new Set([
 ]);
 /** Faceted, like clumps of leaves. */
 export const FACETED = new Set(["foliage", "leaf", "evergreen", "blossom"]);
-export const SEE_THROUGH = new Set(["glass", "pane", "railing", "water"]);
+export const SEE_THROUGH = new Set([
+  "glass",
+  "smoked",
+  "pane",
+  "railing",
+  "water",
+]);
 export const NO_SHADOW = new Set([...SEE_THROUGH, "flame"]);

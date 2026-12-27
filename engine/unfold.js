@@ -2,6 +2,7 @@ import { Group, Vector3 } from "three";
 import { ease, growGrove, movingParts } from "./origami.js";
 import { blueprint } from "./blueprint.js";
 import { transport } from "./transport.js";
+import { houseNames } from "./geometry.js";
 
 export function phaseAt(t, phase, storey) {
   const lag = storey * 0.02;
@@ -17,7 +18,46 @@ export function phaseAt(t, phase, storey) {
   }
 }
 
-export function cameraTrack(v, layout, center) {
+// The sheet and final shot describe the whole site. During the fold, only
+// enclosed buildings are on the paper. Use their placed bounds for the
+// registration marks, camera and spacing between storeys.
+export function paperLayout({ plan, model, options }) {
+  const { min, max } = model.bounds;
+  const names = houseNames(plan);
+  const homes = plan.plans?.filter((p) => names.has(p.name)) ?? [];
+  const bounds = homes.length
+    ? {
+        minX: Math.min(...homes.map((p) => p.bounds.minX)),
+        maxX: Math.max(...homes.map((p) => p.bounds.maxX)),
+        minY: Math.min(...homes.map((p) => p.bounds.minY)),
+        maxY: Math.max(...homes.map((p) => p.bounds.maxY)),
+      }
+    : undefined;
+  const center = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
+  const focus = bounds
+    ? new Vector3(
+        (bounds.minX + bounds.maxX) / 2000,
+        (bounds.minY + bounds.maxY) / 2000,
+        0,
+      )
+    : center;
+  // Leave space for overhangs and the steps outside the placed rectangle.
+  const width = bounds
+    ? (bounds.maxX - bounds.minX) / 1000 + 2
+    : (max.x - min.x) / 1000;
+  const depth = bounds
+    ? (bounds.maxY - bounds.minY) / 1000 + 1
+    : (max.y - min.y) / 1000;
+  const single = !options.roof && options.storey === 0;
+  const panels = single ? 1 : model.storeys.length;
+  function spread(i, t) {
+    if (single) return 0;
+    return (i - (panels - 1) / 2) * (width + 6 - 3 * ease(t, 0.219, 0.348));
+  }
+  return { center, focus, width, depth, bounds, panels, single, spread };
+}
+
+export function cameraTrack(v, layout, sheet) {
   const camera = v.camera;
   const end = v.controls.target.clone();
   const offset = camera.position.clone().sub(end);
@@ -27,11 +67,7 @@ export function cameraTrack(v, layout, center) {
   const yaw = Math.atan2(offset.x, -offset.y);
   const lens = 1 / (2 * Math.tan((camera.fov * Math.PI) / 360));
   const both = layout.span * lens;
-  const single = !v.options.roof && v.options.storey === 0;
-  const { min, max } = v.model.bounds;
-  const width = (max.x - min.x) / 1000,
-    depth = (max.y - min.y) / 1000;
-  const panels = v.plan.plot ? 1 : v.model.storeys.length;
+  const { center, focus, width, depth, panels, single } = sheet;
   // During the spread both floors must fit between the toolbars, even
   // for a long house on a narrow phone.
   const margin = camera.aspect < 1 ? 1.24 : 1.12;
@@ -64,7 +100,7 @@ export function cameraTrack(v, layout, center) {
     r = mix(r, offset.length(), land);
     const tilt = mix(0.71 * unfold - 0.34 * close + rise * 0.68, endTilt, land);
     const a = mix(-0.22 * unfold + 0.84 * rise, yaw, land);
-    const target = center.clone();
+    const target = center.clone().lerp(focus, ease(t, 0.077, 0.172));
     target.z = 1.1 * unfold + rise * 2.1 + 1.95 * ease(t, 0.64, 0.8);
     target.lerp(end, land);
     camera.position
@@ -177,15 +213,14 @@ function gardenTrack(v) {
 
 // Temporary parents move a whole storey, independent of the folds within it.
 export function assemble(v, layout, overlay, backwards, frame) {
-  const { min, max } = v.model.bounds;
-  const center = new Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
+  const sheet = paperLayout(v);
   const positions = layout.positions;
-  const camera = cameraTrack(v, layout, center);
+  const camera = cameraTrack(v, layout, sheet);
   v.cancelFlight();
   v.stopSpin();
   v.controls.enabled = false;
   const garden = gardenTrack(v);
-  const single = !v.options.roof && v.options.storey === 0;
+  const { single } = sheet;
   const groups = v.model.storeys.map(() => {
     const root = new Group();
     v.scene.add(root);
@@ -203,7 +238,7 @@ export function assemble(v, layout, overlay, backwards, frame) {
   const storeys = groups.map((g) => g.root);
   const lights = lightTrack(v, groups);
   const parts = movingParts(v, storeys);
-  const paper = blueprint(v, storeys, center);
+  const paper = blueprint(v, storeys, sheet.focus, sheet.bounds);
   const trim = [...v.trim.children];
   const decor = [...v.dining.children];
   for (const mesh of trim) groups[mesh.userData.storey].trim.add(mesh);
@@ -218,15 +253,12 @@ export function assemble(v, layout, overlay, backwards, frame) {
       const level = v.model.storeys[i];
       const h = level.elevation / 1000;
       const p =
-        positions.get(v.plan.plot ? String(i) : level.name) ?? (!positions.size ? { x: 0, y: 0 } : null);
+        positions.get(v.plan.plot ? String(i) : level.name) ??
+        (!positions.size ? { x: 0, y: 0 } : null);
       // After registration, centre even a panned drawing and allow enough
       // space between the two levels for both sets of hinges to swing out.
       const open = ease(t, 0.077, 0.163);
-      const gap =
-        single || v.plan.plot
-          ? 0
-          : (i - (groups.length - 1) / 2) *
-            ((max.x - min.x) / 1000 + 6 - 3 * ease(t, 0.219, 0.348));
+      const gap = sheet.spread(i, t);
       const lift =
         i * ease(t, 0.434, 0.552) * (1 - ease(t, 0.618, 0.749)) * 2.72;
       const reveal = p ? 1 : ease(t, 0.108, 0.18);

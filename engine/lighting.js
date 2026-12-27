@@ -286,5 +286,4 @@ export function updateLights(v, dusk, cut, walking) {
     mesh.visible = level > 0;
     mesh.material.opacity = level * 0.75;
   }
-  v.onLights?.();
 }

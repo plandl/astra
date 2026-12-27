@@ -7,6 +7,7 @@ import { resolveSource } from "@plandl/core";
 import examples from "./examples/index.json";
 import placed from "./examples/site-three-houses.placed.json";
 import { mountViewer } from "@plandl/viewer";
+import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
 import { PlanViewer3D as Basic } from "@plandl/3d/viewer";
 import { Comparison } from "./engine/comparison.js";
 import { Studio } from "./engine/renderer.js";
@@ -64,6 +65,7 @@ plot.onchange = async () => {
   plot.disabled = true;
   plot.setAttribute("aria-busy", "true");
   try {
+    await afterPaint();
     previousSheet = undefined;
     await demos.swapPlot(houseSource(site, include));
     onPlot = include;
@@ -118,7 +120,9 @@ function openLocal(text) {
   const error = plan.diagnostics.find((d) => d.severity === "error");
   if (error) {
     const at = error.location;
-    const where = at?.line ? "Line " + at.line + ", column " + at.column + ". " : "";
+    const where = at?.line
+      ? "Line " + at.line + ", column " + at.column + ". "
+      : "";
     throw Error(where + error.message);
   }
   sessionStorage.setItem("plandl-viewer-file", text);
@@ -135,6 +139,7 @@ $("#file").onchange = async (e) => {
   }
 };
 const form = paste.querySelector("form");
+paste.onkeydown = (event) => event.stopPropagation();
 $("#cancel-paste").onclick = () => paste.close();
 code.oninput = () => {
   code.removeAttribute("aria-invalid");
@@ -166,43 +171,13 @@ let style = Object.hasOwn(designs, query.get("style"))
   previousSheet;
 
 const switches = new Map();
-let night = false;
-let previousLights;
-function syncLights() {
-  const lamps = viewer.lamps;
-  if (previousLights !== lamps) {
-    previousLights = lamps;
-    const box = $("#fixtures");
-    box.replaceChildren();
-    for (const [i, level] of viewer.model.storeys.entries()) {
-      const h = document.createElement("strong");
-      h.textContent = level.label || level.name;
-      box.append(h);
-      for (const l of lamps.filter((l) => l.storey === i)) {
-        const b = (l.button = document.createElement("button"));
-        b.className = "lamp";
-        b.textContent = l.label;
-        b.onclick = () => viewer.toggleLamp(l);
-        box.append(b);
-      }
-    }
-  }
-  for (const l of lamps) l.button.setAttribute("aria-pressed", l.level >= 0.5);
-  $("#night").setAttribute("aria-pressed", viewer.dusk >= 0.5);
-  $("#rooms [data-mode=auto]").setAttribute(
-    "aria-pressed",
-    switches.size === 0,
-  );
-}
 class Demo extends Studio {
   constructor(host) {
     super(host);
     viewer = this;
     this.gallery = !demo && !custom && !example;
     this.demoGarden = demo;
-    this.night = night;
     this.switches = switches;
-    this.onLights = syncLights;
     this.setStyle(style);
   }
 }
@@ -215,25 +190,69 @@ class Preview extends Comparison {
 }
 const handle = mountViewer(root, {
   source,
+  fullscreen: false,
   placed: example === "site-three-houses" ? placed : undefined,
   three: async () => ({ PlanViewer3D: Preview }),
 });
+// Astra's header, footer, dialogs and scene share the viewport. The stock
+// toggle normally enlarges only the drawing inside an article.
+const fullscreen = new FullscreenToggle(document.documentElement, () => {
+  if (viewer?.isWalking) viewer.canvas.focus({ preventScroll: true });
+});
+$(".plandl-tools").append(fullscreen.button());
 const stage = $(".plandl-stage");
+// The viewer locks both inputs when the compiled plot supplies north,
+// including 0°. Follow that control so imported plans behave like gallery plots.
+const compass = $(".plandl-north");
+const bearing = $(".plandl-sun-north-row input[type=range]");
+const northNote = document.createElement("span");
+northNote.className = "plot-north";
+compass.append(northNote);
+const northHelp = document.createElement("p");
+northHelp.className = "plandl-sun-zone";
+bearing.parentElement.after(northHelp);
+function syncCompass() {
+  const fixed = bearing.disabled;
+  const hint = fixed
+    ? `This plot fixes north at ${bearing.value}°.` +
+      (plot.parentElement.hidden ? "" : " Turn off Plot to adjust north.")
+    : "Drag the compass or use the arrow keys to set north.";
+  compass.title = bearing.parentElement.title = hint;
+  compass.setAttribute("aria-disabled", String(fixed));
+  compass.setAttribute(
+    "aria-label",
+    fixed
+      ? "North fixed by plot"
+      : "North, degrees clockwise from the top of the drawing",
+  );
+  compass.tabIndex = fixed ? -1 : 0;
+  northNote.hidden = northHelp.hidden = !fixed;
+  northNote.textContent = `North ${bearing.value}° · Fixed by plot`;
+  northHelp.textContent = hint;
+}
+new MutationObserver(syncCompass).observe(bearing, {
+  attributes: true,
+  attributeFilter: ["disabled"],
+});
+syncCompass();
 const swatches = [
   "#3c4649, #bc8050, #ede4d1",
   "#133b36, #d3ad62, #eee0c0",
   "#ad5836, #f2deb8, #406146",
 ];
+function selectStyle(name) {
+  for (const b of $(".styles").children)
+    b.setAttribute("aria-pressed", String(b.dataset.style === name));
+}
 function choose(name) {
   style = name;
+  selectStyle(name);
   // Assembly temporarily owns the mesh groups. Update finishes now,
   // then rebuild style-dependent shapes after the groups are restored.
   if (viewer?.assembly) {
     viewer.library.style(name);
     viewer.render();
   } else viewer?.setStyle(name);
-  for (const b of $(".styles").children)
-    b.setAttribute("aria-pressed", String(b.dataset.style === name));
 }
 for (const [i, [name, design]] of Object.entries(designs).entries()) {
   const button = document.createElement("button");
@@ -247,7 +266,17 @@ for (const [i, [name, design]] of Object.entries(designs).entries()) {
       .map((c, j) => c + " " + j * 33.33 + "% " + (j + 1) * 33.34 + "%")
       .join(",") +
     ")";
-  button.onclick = () => choose(name);
+  button.onclick = async () => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    selectStyle(name);
+    button.setAttribute("aria-busy", "true");
+    try {
+      await afterPaint();
+      if (button.getAttribute("aria-pressed") === "true") choose(name);
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
+  };
   $(".styles").append(button);
 }
 choose(style);
@@ -303,8 +332,14 @@ let demos;
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
   $(".styles").hidden = plan;
-  $("#lighting").hidden = plan || original;
-  if (plan) closeLights();
+  const sun = $(".plandl-sun-toggle");
+  const weather = !plan && !original;
+  const label = weather ? "Time & Weather" : "Sun study";
+  sun.querySelector("span").textContent = label;
+  sun.setAttribute("aria-label", label);
+  sun.title = weather
+    ? "Set time, date, location and weather"
+    : "See sunlight at a chosen date, time and location";
   $("#build").innerHTML = plan
     ? "3D Build <span>↗</span>"
     : "<span>↙</span> Floor plan";
@@ -322,14 +357,14 @@ function afterPaint() {
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
 }
-async function switchView(look, fold = false) {
+async function switchView(look, fold = false, trigger) {
   if (moving) return;
   const backwards = look === "plan",
     state = handle.state();
   if ((state.mode === "2d") === backwards) return;
   const animated = !reduced.matches;
-  if (backwards && viewer?.isWalking) viewer.stopWalk("top");
   moving = true;
+  trigger?.setAttribute("aria-busy", "true");
   document.body.classList.add("moving");
   $("#message").textContent = "";
   const controls = $(".plandl-controls");
@@ -338,6 +373,9 @@ async function switchView(look, fold = false) {
   controls.inert = true;
   let overlay;
   try {
+    // Give the pressed state a frame before compiling or drawing the sheet.
+    if (trigger && !fold) await afterPaint();
+    if (backwards && viewer?.isWalking) viewer.stopWalk("top");
     if (!backwards) previousSheet = sheet();
     const anim =
       animated &&
@@ -362,6 +400,8 @@ async function switchView(look, fold = false) {
       viewer.wheelZooms = true;
       await afterPaint();
     }
+    // Once visible, the construction player supplies its own progress.
+    if (fold) trigger?.removeAttribute("aria-busy");
     if (anim && viewer)
       await (fold ? unfold : assemble)(
         viewer,
@@ -398,6 +438,7 @@ async function switchView(look, fold = false) {
     $("#message").textContent = error.message;
   } finally {
     overlay?.remove();
+    trigger?.removeAttribute("aria-busy");
     $("#build").disabled = false;
     if (viewer && viewer.styleName !== style) viewer.setStyle(style);
     $("header").inert = false;
@@ -406,10 +447,6 @@ async function switchView(look, fold = false) {
     document.body.classList.remove("moving");
     sync();
   }
-}
-function closeLights() {
-  $("#rooms").hidden = true;
-  $("#lights").setAttribute("aria-expanded", "false");
 }
 const compare = $("#original");
 function selectRenderer(basic) {
@@ -432,8 +469,8 @@ compare.onclick = async (event) => {
   for (const node of locked) node.inert = true;
   try {
     $("#message").textContent = "";
+    await afterPaint();
     demos.close(false);
-    closeLights();
     await comparison?.switchTo(original ? Demo : Basic, !reduced.matches);
     original = !original;
     const url = new URL(location.href);
@@ -464,36 +501,10 @@ else if (original && query.get("view") === "outside")
   handle.apply({ mode: "3d", look: "outside" });
 wireAstra();
 function wireAstra() {
-  $("#lights").onclick = () => {
-    $("#rooms").hidden = !$("#rooms").hidden;
-    $("#lights").setAttribute("aria-expanded", !$("#rooms").hidden);
-  };
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeLights();
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (!e.target.closest("#lighting")) closeLights();
-  });
-  $("#night").onclick = async () => {
-    if (["day", "seasons"].includes(demos?.current)) demos.close(false);
-    night = viewer.dusk < 0.5;
-    viewer.night = night;
-    if (handle.state().sun) await handle.apply({ sun: undefined });
-    viewer.set(viewer.options);
-  };
-  for (const b of document.querySelectorAll("#rooms [data-mode]")) {
-    b.onclick = () => {
-      switches.clear();
-      if (b.dataset.mode !== "auto")
-        for (const l of viewer.lamps)
-          switches.set(l.key, b.dataset.mode === "on");
-      viewer.set(viewer.options);
-    };
-  }
   demos = showcase({
     handle,
     stage,
-    view: () => original ? undefined : viewer,
+    view: () => (original ? undefined : viewer),
     shot,
     switchView,
     afterPaint,
@@ -504,7 +515,7 @@ function wireAstra() {
     if (moving) return;
     if (handle.state().mode === "2d") return demos.open("build");
     demos.close(false);
-    return switchView("plan");
+    return switchView("plan", false, $("#build"));
   };
   root.addEventListener(
     "click",
@@ -527,6 +538,8 @@ function wireAstra() {
         e.stopPropagation();
         switchView(
           !plan ? "plan" : b.matches(".plandl-mode-3d") ? "top" : "outside",
+          false,
+          b,
         );
       }
     },

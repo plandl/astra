@@ -40,7 +40,8 @@ import {
   STEP_UP,
   WalkWorld,
 } from "../node_modules/@plandl/3d/dist/walk.js";
-import { arc, threshold, walkingEntrances } from "./course.js";
+import { arc, walkEntry, walkingEntrances } from "./course.js";
+import { vehicleDoorParts } from "./vehicles.js";
 import { wardrobeParts } from "./wardrobe.js";
 import { flyoverAt } from "../node_modules/@plandl/3d/dist/flyover.js";
 import {
@@ -303,17 +304,15 @@ export class Interaction {
   startWalk(storey = this.model?.groundStorey ?? 0, plan, at) {
     if (!this.model) return false;
     if (!this.walking && !at) {
-      const spot = new WalkWorld({
+      const world = new WalkWorld({
         ...this.model,
         entrances: walkingEntrances(this.model),
-      }).entrance();
-      if (spot)
-        return this.walkTo(
-          this.walkWorld(this.model),
-          spot,
-          spot.house,
-          threshold(this.model, spot),
-        );
+      });
+      const approach = walkEntry(this.model, world);
+      if (approach) {
+        const { spot, entry } = approach;
+        return this.walkTo(this.walkWorld(this.model), spot, spot.house, entry);
+      }
     }
     const ground = this.model.groundStorey ?? 0;
     const world = this.walkWorld(this.model);
@@ -1018,13 +1017,16 @@ export class Interaction {
   }
   // Only replace the visible panels. Retain the original pivot group, click
   // target and swing state, even if a style changes halfway through a swing.
-  restyleWardrobes() {
+  restyleDoors() {
     for (const door of this.doors) {
       const { solid, leaf } = door;
-      if (!solid.wardrobe || !solid.hinge) continue;
+      if ((!solid.wardrobe && solid.material !== "car") || !solid.hinge)
+        continue;
       const { x, y } = solid.hinge.pivot;
       const next = this.partsGroup(
-        wardrobeParts(solid, this.styleName),
+        solid.wardrobe
+          ? wardrobeParts(solid, this.styleName)
+          : vehicleDoorParts(solid, this.styleName),
         0,
         -x,
         -y,
@@ -1055,7 +1057,11 @@ export class Interaction {
         ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 }
         : { x: 0, y: 0, z: solid.slide ? 0 : solid.top };
       const leaf = this.partsGroup(
-        solid.wardrobe ? wardrobeParts(solid, this.styleName) : solid.parts,
+        solid.wardrobe
+          ? wardrobeParts(solid, this.styleName)
+          : solid.material === "car"
+            ? vehicleDoorParts(solid, this.styleName)
+            : solid.parts,
         index,
         -origin.x,
         -origin.y,

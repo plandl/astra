@@ -229,7 +229,11 @@ export function showcase({
     launching = true;
     menu.open = false;
     $("#message").textContent = "";
+    const trigger =
+      mode === "build" ? $("#build") : menu.querySelector("summary");
+    trigger.setAttribute("aria-busy", "true");
     try {
+      await afterPaint();
       const switching = !!current;
       if (mode === "exploded" && current !== mode) {
         const state = handle.state();
@@ -338,7 +342,7 @@ export function showcase({
       // The construction sequence already animates the sheet. Begin it
       // once the change to the new starting view has finished.
       if (mode === "unfold" || mode === "build") {
-        await switchView("outside", true);
+        await switchView("outside", true, trigger);
         if (mode === "unfold" || !view()?.model || $("#message").textContent)
           return clear();
         const v = view();
@@ -352,6 +356,7 @@ export function showcase({
       console.error(error);
       $("#message").textContent = error.message;
     } finally {
+      trigger.removeAttribute("aria-busy");
       launching = false;
       sync();
     }

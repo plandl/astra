@@ -1,7 +1,12 @@
 import { recline } from "./lounger.js";
 import { fenceParts } from "./garden.js";
 import { furnitureParts } from "./furniture.js";
-import { BufferGeometry, Float32BufferAttribute, Mesh } from "three";
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  LatheGeometry,
+  Mesh,
+} from "three";
 import {
   hash,
   planarUvs,
@@ -23,6 +28,27 @@ export function houseNames(plan) {
 
 export function isSiteObject(s, buildings) {
   return !!buildings?.size && !buildings.has(s.id.split("/")[0]);
+}
+
+// Spin a front-facing profile about the part's depth axis. Keep the curved
+// normals in the same material and storey batches as the rest of the fixture.
+function lathe(part, group) {
+  const [a, , c, d] = part.footprint;
+  const geometry = new LatheGeometry(part.form.profile, 64);
+  geometry.rotateZ(Math.atan2(a.x - d.x, d.y - a.y));
+  const { position, normal } = geometry.attributes;
+  const x = (a.x + c.x) / 2,
+    y = (a.y + c.y) / 2,
+    z = (part.bottom + part.top) / 2;
+  for (const i of geometry.index.array) {
+    group.positions.push(
+      (x + position.getX(i)) / 1000,
+      (y + position.getY(i)) / 1000,
+      (z + position.getZ(i)) / 1000,
+    );
+    group.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+  }
+  geometry.dispose();
 }
 
 // Batch by cut plane and finish. All dimensions enter in millimetres.
@@ -80,6 +106,10 @@ export function batches(model, style, trackPieces = false, buildings) {
       for (const [j, p] of furnitureParts(s, style).entries()) {
         const group = layer(p.material, p),
           start = group.positions.length;
+        if (p.form?.shape === "lathe") {
+          lathe(p, group);
+          continue;
+        }
         shaped(
           p.footprint,
           p.bottom,

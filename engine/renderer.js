@@ -212,7 +212,7 @@ export class Studio extends Interaction {
         b.mesh.geometry.dispose();
       }
       this.buckets = rest;
-      this.restyleWardrobes();
+      this.restyleDoors();
       this.addBatches({
         solids: this.model.solids.filter(
           (s) =>

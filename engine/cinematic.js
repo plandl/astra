@@ -7,10 +7,35 @@ const mix = (a, b, f) => a + (b - a) * f;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const bearing = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
+// Fit the house during the flyover, leaving the normal Outside view free
+// to show the whole plot. Exclude trees, the fence and outbuildings.
+export function flyoverBounds(model) {
+  const door = model.entrances.find((e) => /(^|\/)door@/.test(e.id));
+  const prefix = door?.id.slice(0, door.id.lastIndexOf("/") + 1) ?? "";
+  const min = { x: Infinity, y: Infinity, z: model.ground };
+  const max = { x: -Infinity, y: -Infinity, z: model.ground };
+  for (const s of model.solids) {
+    if (
+      (s.kind !== "roof" && s.kind !== "wall") ||
+      !s.id.startsWith(prefix) ||
+      s.top <= model.ground
+    )
+      continue;
+    max.z = Math.max(max.z, s.top);
+    for (const p of s.footprint) {
+      min.x = Math.min(min.x, p.x);
+      min.y = Math.min(min.y, p.y);
+      max.x = Math.max(max.x, p.x);
+      max.y = Math.max(max.y, p.y);
+    }
+  }
+  return max.x > min.x && max.y > min.y ? { min, max } : model.bounds;
+}
+
 // Start exactly where assembly left the camera. Sweep over the roof to the
 // opposite three-quarter view of the entrance, easing down to the facade.
 export function flyover(model, camera, target) {
-  const { min, max } = model.bounds;
+  const { min, max } = flyoverBounds(model);
   const centre = new Vector3(
     (min.x + max.x) / 2000,
     (min.y + max.y) / 2000,
@@ -36,7 +61,8 @@ export function flyover(model, camera, target) {
     const yaw = initial + sweep * t;
     const pitch = mix(elevation, site ? 0.32 : 0.098, t) + 0.39 * crest;
     const fov = mix(lens, 36, t) + 4 * crest;
-    const aim = target.clone().lerp(centre, smooth(t * 2));
+    const dolly = smooth(time / (duration * 0.58));
+    const aim = target.clone().lerp(centre, dolly);
     const out = new Vector3(Math.cos(yaw), Math.sin(yaw), 0);
     const side = new Vector3(-out.y, out.x, 0);
     out.multiplyScalar(Math.cos(pitch)).z = Math.sin(pitch);
@@ -52,13 +78,13 @@ export function flyover(model, camera, target) {
         for (const z of [low, high]) {
           const corner = new Vector3(x, y, z);
           const depth = corner.dot(out);
-          const width = Math.abs(corner.dot(side)) / (aspect * 0.86 * tan);
-          const height = Math.abs(corner.dot(up)) / (0.88 * tan);
+          const width = Math.abs(corner.dot(side)) / (aspect * 0.91 * tan);
+          const height = Math.abs(corner.dot(up)) / (0.93 * tan);
           power +=
             Math.max(0, depth + width) ** 24 +
             Math.max(0, depth + height) ** 24;
         }
-    const radius = mix(offset.length(), power ** (1 / 24), smooth(t * 2.3));
+    const radius = mix(offset.length(), power ** (1 / 24), dolly);
     return {
       position: aim.clone().addScaledVector(out, radius),
       target: aim,

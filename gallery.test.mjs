@@ -5,7 +5,7 @@ import { resolveSource } from "@plandl/core";
 import { openingHeights, windowGlass } from "@plandl/core/geometry";
 import { wallRuns } from "./engine/interior.js";
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
-import { buildScene } from "./engine/scene.js";
+import { buildScene, WalkWorld } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
 import { siteFeatures } from "./engine/site-features.js";
 import { diningModel } from "./engine/dining.js";
@@ -17,7 +17,7 @@ import {
   meshFor,
   isSiteObject,
 } from "./engine/geometry.js";
-import { walkingEntrances } from "./engine/course.js";
+import { walkEntry, walkingEntrances } from "./engine/course.js";
 import { driveway, driveAt } from "./engine/departure.js";
 import { designs } from "./engine/styles.js";
 import { inhabited, isDrape } from "./engine/inhabited/index.js";
@@ -29,7 +29,9 @@ import {
   streetCamera,
 } from "./engine/neighbourhood/street.js";
 import { miniatureCamera } from "./engine/miniature.js";
-import { flyover } from "./engine/cinematic.js";
+import { prepareLens } from "./engine/miniature-lens.js";
+import { cameraTrack, paperLayout } from "./engine/unfold.js";
+import { flyover, flyoverBounds } from "./engine/cinematic.js";
 import { seasonAt } from "@plandl/3d";
 import { departureTime, roomLight } from "./engine/day.js";
 import { seasonFrame } from "./engine/seasons.js";
@@ -69,6 +71,23 @@ function finite(...values) {
   for (const value of values)
     if (!Number.isFinite(value)) assert.fail("Invalid coordinate");
 }
+
+test("aerial views resolve thin window bars and return to the Walk near plane", () => {
+  const camera = new PerspectiveCamera(38, 1.6, 0.05, 500);
+  const model = { bounds: { max: { z: 9500 } } };
+  const depth = (z) =>
+    Math.round(
+      ((new Vector3(0, 0, -z).applyMatrix4(camera.projectionMatrix).z + 1) *
+        0xffffff) /
+        2,
+    );
+  camera.position.z = 65;
+  prepareLens({ camera, model }, false);
+  assert.ok(depth(100.001) > depth(100));
+  camera.position.z = 1.6;
+  prepareLens({ camera, model }, false);
+  assert.equal(camera.near, 0.05);
+});
 // On a plot the room floor can sit above the site's storey elevation.
 // The clear opening in the trim must still have PlanDL's room-relative height.
 function checkWindowTrim(plan, model) {
@@ -189,6 +208,64 @@ for (const h of catalog)
         });
         camera.position.copy(tiny.position);
         const flight = flyover(model, camera, tiny.target);
+        const firstShot = flight.pose(0);
+        assert.ok(firstShot.position.distanceTo(camera.position) < 1e-6);
+        if (plot) {
+          const world = new WalkWorld({
+            ...model,
+            entrances: walkingEntrances(model),
+          });
+          const { spot, entry } = walkEntry(model, world);
+          const end = world.move(spot, entry.x - spot.x, entry.y - spot.y);
+          assert.ok(world.outdoors(spot.x, spot.y, spot.z));
+          assert.ok(!world.outdoors(end.x, end.y, end.z));
+          const { min, max } = flyoverBounds(model);
+          const house = plan.plans.find((p) => p.name === "House").bounds;
+          const sheetView = {
+            plan,
+            model,
+            options: { roof: true },
+            camera: camera.clone(),
+            controls: { target: tiny.target },
+          };
+          const sheet = paperLayout(sheetView);
+          assert.deepEqual(sheet.bounds, house);
+          const draw = cameraTrack(sheetView, { span: 60 }, sheet);
+          draw(0.4);
+          sheetView.camera.updateMatrixWorld();
+          for (let i = 0; i < h.storeys; i++) {
+            const x = sheet.spread(i, 0.4);
+            if (i)
+              assert.ok(
+                x - sheet.spread(i - 1, 0.4) > (house.maxX - house.minX) / 1000,
+              );
+            for (const u of [house.minX, house.maxX])
+              for (const v of [house.minY, house.maxY]) {
+                const p = new Vector3(x + u / 1000, v / 1000, 0).project(
+                  sheetView.camera,
+                );
+                assert.ok(
+                  Math.max(Math.abs(p.x), Math.abs(p.y)) < 1,
+                  "Both sheets fit during furnishing",
+                );
+              }
+          }
+          draw(1);
+          assert.ok(
+            sheetView.camera.position.distanceTo(camera.position) < 1e-6,
+          );
+          assert.ok(max.x - min.x < model.bounds.max.x - model.bounds.min.x);
+          assert.ok(max.y - min.y < model.bounds.max.y - model.bounds.min.y);
+          const close = flight.pose(flight.duration * 0.7);
+          assert.ok(
+            close.target.x * 1000 > house.minX &&
+              close.target.x * 1000 < house.maxX,
+          );
+          assert.ok(
+            close.target.y * 1000 > house.minY &&
+              close.target.y * 1000 < house.maxY,
+          );
+        }
         for (const t of [0, 0.5, 1]) {
           const pose = flight.pose(t * flight.duration);
           finite(

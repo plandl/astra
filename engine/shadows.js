@@ -1,5 +1,6 @@
 import { CanvasTexture, Vector3 } from "three";
 import { furnitureParts } from "./furniture.js";
+import { SEE_THROUGH } from "./catalog.js";
 
 // Project each furniture part onto the room floor from each fixture. Packing
 // the masks into one texture avoids drawing a cubemap per lamp every frame.
@@ -50,7 +51,7 @@ export function bakeShadows(v) {
     for (const item of furniture) {
       if (item.storey !== l.storey) continue;
       for (const part of item.parts) {
-        if (part.material === "glass" || part.footprint.length < 3) continue;
+        if (SEE_THROUGH.has(part.material) || part.footprint.length < 3) continue;
         for (const poly of project(part, l, v.lighting.lampLocal.value)) {
           ctx.beginPath();
           for (const [x, y] of poly) ctx.lineTo((x - b.x) * sx, (y - b.z) * sy);

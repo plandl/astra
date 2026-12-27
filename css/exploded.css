@@ -4,13 +4,6 @@
   align-items: center;
   gap: 9px;
 }
-.plandl-stage-full #layer-actions {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-}
 #layer-tools button:not([hidden]) {
   background: #e5f3ec;
   color: #154c40;

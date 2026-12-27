@@ -20,15 +20,70 @@ export function vehicleParts(car, style) {
     const from = depth(part.footprint[0]),
       to = depth(part.footprint[2]);
     const shape = part.form?.shape;
+    if (shape === "roller" && part.bottom === car.bottom && !rover)
+      parts.push(wheelArch(frame, part, pickup));
+    if (
+      shape === "loft" &&
+      part.material === "trim" &&
+      part.form.sections[0].ring.length === 40
+    ) {
+      parts.push(alloy(part, pickup, rover));
+      continue;
+    }
+    if (
+      shape === "loft" &&
+      from < 0.01 &&
+      to > 0.2 &&
+      part.material === "car"
+    ) {
+      parts.push(bonnet(part, pickup, rover));
+      continue;
+    }
     // The original lamp wraps and plates stop short of the wheel arches.
     if (to < 0.04 || from > 0.96) continue;
     const high = part.top - car.bottom > 0.88 * H;
-    if (shape === "loft" && high) {
+    if (
+      shape === "loft" &&
+      high &&
+      part.material === "tint" &&
+      part.form.sections[0].ring.length === 8
+    ) {
+      // The compiler already cut each post to the curvature of the glazing.
+      parts.push({ ...part, material: pickup ? "car" : "dark" });
+    } else if (shape === "loft" && high) {
       if (rover) {
-        // A continuous dark floating roof above the dark pillars.
-        parts.push(
-          part.material === "car" ? { ...part, material: "dark" } : part,
+        // Straighten the floating roof and bring the rear window closer
+        // to vertical. Lift the glass and the cap as one at the D pillar.
+        const sections = part.form.sections.map(({ v, ring }) => {
+          const t = from + v * (to - from);
+          const raise = Math.max(0, Math.min(1, (t - 0.58) / 0.36));
+          return {
+            v,
+            ring: ring.map(([x, z]) => {
+              const height =
+                (part.bottom - car.bottom + z * (part.top - part.bottom)) / H;
+              const gain = Math.min(
+                0.997 - height,
+                0.044 *
+                  raise *
+                  Math.max(0, Math.min(1, (height - 0.65) / 0.25)),
+              );
+              return [x, z + (gain * H) / (part.top - part.bottom)];
+            }),
+          };
+        });
+        // Recompute the section envelope after raising the tail.
+        const top = Math.max(
+          ...sections.flatMap((s) => s.ring.map((p) => p[1])),
         );
+        for (const section of sections)
+          for (const p of section.ring) p[1] /= top;
+        parts.push({
+          ...part,
+          top: part.bottom + top * (part.top - part.bottom),
+          material: part.material === "car" ? "dark" : part.material,
+          form: { shape, sections },
+        });
       } else if (pickup) {
         // Leave the glass and pillars at the hinged doors in place.
         const end = part.material === "car" ? 0.757 : 0.746;
@@ -56,12 +111,16 @@ export function vehicleParts(car, style) {
           });
         }
       }
-    } else if (pickup && shape === "loft" && from > 0.7) {
-      if (part.material === "trim" && to > 0.94) continue;
-      if (part.material === "car" && to > 0.99) {
-        parts.push(truckBed(part, from, to, car));
-      } else parts.push(part);
-    } else parts.push(part);
+    } else if (
+      !rover &&
+      shape === "loft" &&
+      from > 0.7 &&
+      to > 0.99 &&
+      part.material === "car"
+    ) {
+      parts.push(recessFenders(pickup ? truckBed(part, from, to, car) : part));
+    } else if (!(pickup && part.material === "trim" && from > 0.7 && to > 0.94))
+      parts.push(part);
   }
 
   // Fractions of the compiled envelope, x measured from its centreline.
@@ -105,13 +164,220 @@ export function vehicleParts(car, style) {
   const tail = (...args) => plate(true, ...args);
   if (pickup) {
     truck(box, nose, tail);
+    // Stamped power dome and satin bumpers.
+    parts.push(
+      frame.loft(
+        "car",
+        [
+          [0.014, 0.65],
+          [0.048, 0.685],
+          [0.235, 0.717],
+          [0.26, 0.699],
+        ].map(([t, h]) => ({
+          d: t * L,
+          ring: [
+            [0.27, 0.58],
+            [0.73, 0.58],
+            [0.73, h - 0.018],
+            [0.685, h],
+            [0.315, h],
+            [0.27, h - 0.018],
+          ].map(([x, z]) => ({ a: x * W, z: z * H })),
+        })),
+      ),
+    );
+    nose("dark", 6, -0.36, 0.36, 0.559, 0.603, 0.018);
+    tail("dark", 4, -0.315, 0.315, 0.48, 0.614, 0.02);
   } else if (rover) {
     rangeRover(nose, tail);
-  } else {
-    x7(box, nose, tail, panel);
+    nose("trim", 3, -0.402, 0.402, 0.556, 0.564, 0.003);
+  } else x7(box, nose, tail, panel);
+
+  // Wrap the lamps round the taper of the body instead of hiding their
+  // edges inside the side panels. Connect to the light on the end face.
+  for (const side of [-1, 1]) {
+    const wrap = (mat, profile, low, high) =>
+      parts.push(
+        frame.loft(
+          mat,
+          profile.map(([t, w]) => ({
+            d: t * L,
+            ring: [
+              [0.4, low],
+              [w, low],
+              [w, high],
+              [0.4, high],
+            ].map(([x, z]) => ({
+              a: (0.5 + side * x) * W,
+              z: z * H,
+            })),
+          })),
+        ),
+      );
+    wrap(
+      "lens",
+      [
+        [6 / L, 0.424],
+        [12 / L, 0.432],
+        [0.012, 0.471],
+        [0.026, 0.487],
+        [0.046, 0.498],
+      ],
+      pickup ? 0.453 : 0.503,
+      pickup ? 0.522 : 0.529,
+    );
+    wrap(
+      "brake",
+      [
+        [pickup ? 0.954 : rover ? 0.976 : 0.933, 0.5],
+        [0.985, 0.493],
+        [1 - 13 / L, 0.439],
+        [1 - 7 / L, 0.431],
+      ],
+      pickup ? 0.364 : rover ? 0.421 : 0.519,
+      pickup ? 0.577 : 0.566,
+    );
   }
   tail("linen", 9, -0.127, 0.127, 0.4, 0.458);
   return parts;
+}
+
+// Door trim travels on the existing hinges, including on the morning drive.
+// Keep the paired vertical inserts only on the Range Rover.
+export function vehicleDoorParts(door, style) {
+  if (!style || style === "Art Deco") return door.parts;
+  const h = door.top - door.bottom;
+  return door.parts
+    .filter((p) => {
+      if (p.material !== "trim") return true;
+      const depth = Math.hypot(
+        p.footprint[3].x - p.footprint[0].x,
+        p.footprint[3].y - p.footprint[0].y,
+      );
+      return depth > 0.18 * h;
+    })
+    .map((p) =>
+      style === "Country" && p.material === "trim"
+        ? { ...p, material: "dark" }
+        : p,
+    );
+}
+
+// Inset the metal under the arch trim so there are no coincident faces.
+function recessFenders(part) {
+  const sections = part.form.sections.map(({ v, ring }) => ({
+    v,
+    ring: ring.map(([x, z]) => [Math.min(0.995, Math.max(0.005, x)), z]),
+  }));
+  return { ...part, form: { shape: "loft", sections } };
+}
+
+// Keep the cowl seam and wheel opening fixed. Raise the leading edge of the
+// pickup and give the Rover a broad, nearly horizontal clamshell bonnet.
+function bonnet(part, pickup, rover) {
+  const sections = part.form.sections.map(({ v, ring }) => {
+    const rise = (pickup ? 0.19 : rover ? 0.116 : 0) * Math.pow(1 - v, 3.5);
+    return {
+      v,
+      ring: ring.map(([x, z]) => {
+        const shoulder = Math.abs(x - 0.5);
+        const crease =
+          !pickup && !rover && shoulder > 0.25 && shoulder < 0.33
+            ? 0.023 * Math.sin(Math.PI * v)
+            : 0;
+        const crown = Math.max(0, Math.min(1, (z - 0.53) / 0.19));
+        return [x, Math.min(1, z + (rise + crease) * crown)];
+      }),
+    };
+  });
+  const body = { ...part, form: { shape: "loft", sections } };
+  return rover ? body : recessFenders(body);
+}
+
+// The rim rotates with the compiler's tyre. The spokes are one continuous
+// profile extruded along its axle, so changing the design adds no draw calls.
+function alloy(part, pickup, rover) {
+  const count = pickup ? 6 : rover ? 8 : 5;
+  const ring = [];
+  for (let i = 0; i < count; i++) {
+    const angle = (2 * Math.PI * i) / count;
+    const point = (turn, r) =>
+      ring.push([
+        0.5 + r * Math.sin(angle + turn),
+        0.5 + r * Math.cos(angle + turn),
+      ]);
+    if (pickup) {
+      point(-0.48, 0.22);
+      point(-0.19, 0.49);
+      point(0.19, 0.49);
+      point(0.48, 0.22);
+    } else if (rover) {
+      point(-0.38, 0.2);
+      point(-0.17, 0.49);
+      point(0.14, 0.49);
+      point(0.26, 0.23);
+    } else {
+      point(-0.42, 0.13);
+      point(-0.26, 0.5);
+      point(-0.13, 0.5);
+      point(0, 0.24);
+      point(0.13, 0.5);
+      point(0.26, 0.5);
+      point(0.42, 0.13);
+    }
+  }
+  return {
+    ...part,
+    form: {
+      shape: "loft",
+      sections: [
+        { v: 0, ring },
+        { v: 1, ring },
+      ],
+    },
+  };
+}
+
+// The sill, fender and wheel arch are expressed in the same local frame as
+// the car. Use the actual axle stations for cars of other lengths.
+function wheelArch(frame, tyre, pickup) {
+  const { width: w, depth: l, floor } = frame;
+  const side = new LocalFrame(
+    [frame.at(0, 0), frame.at(0, l), frame.at(w, l), frame.at(w, 0)],
+    l,
+    w,
+    floor,
+  );
+  const [a, , b] = tyre.footprint;
+  const x = (a.x + b.x) / 2 - frame.start.x,
+    y = (a.y + b.y) / 2 - frame.start.y;
+  const outside = x * frame.along.x + y * frame.along.y > w / 2;
+  const axle = x * frame.inward.x + y * frame.inward.y;
+  const r = (tyre.top - floor) / 2;
+  // End the rear trim at the door seam by clipping the arc there. Scaling
+  // a semicircle to fit would put its lower edge across the rotating rim.
+  const exponent = pickup ? 0.76 : 1;
+  const profile = (n) => Math.sign(n) * Math.pow(Math.abs(n), exponent);
+  const arc = (radius) => {
+    const span = axle > l / 2 ? Math.max(0, axle - l * 0.731) : radius;
+    const end = Math.acos(-Math.pow(Math.min(1, span / radius), 1 / exponent));
+    return Array.from({ length: 21 }, (_, i) => {
+      const t = (end * i) / 20;
+      return {
+        a: axle + radius * profile(Math.cos(t)),
+        z: r + radius * profile(Math.sin(t)),
+      };
+    });
+  };
+  const ring = [
+    ...arc(r * 1.035),
+    ...arc(r * (pickup ? 1.26 : 1.145)).reverse(),
+  ];
+  const offsets = outside ? [w * 0.955, w] : [0, w * 0.045];
+  return side.loft(
+    pickup ? "dark" : "car",
+    offsets.map((d) => ({ d, ring })),
+  );
 }
 
 // Cut a loft at a station, interpolating its last ring to keep the original

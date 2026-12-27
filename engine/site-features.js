@@ -183,6 +183,8 @@ export function siteFeatures(model, plan) {
       if (item?.type === "BENCH" && !item.tiers && s.footprint.length === 4)
         return { ...s, bench: true };
       if (item?.type === "DESK") return { ...s, desk: true };
+      if (item?.type === "WASHER" && s.footprint.length === 4)
+        return { ...s, washer: true };
       if (item?.type === "DISHWASHER" && s.parts) {
         // Match the continuous 40 mm stone cap on PlanDL base units.
         const top = s.bottom + FURNITURE_HEIGHTS.CABINET;

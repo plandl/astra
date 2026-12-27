@@ -64,7 +64,35 @@ export function passage(actor, left, right, direction, initial, gap) {
   };
 }
 
-// Use one static batch per frontage. Driveway crossovers get a flush kerb.
+// Paint the asphalt and lines on the same surface. Mipmaps average thin
+// stripes at flyover distances instead of letting the depth test pick a
+// different colour each frame. One repeat is four metres of roadway.
+function roadDeck(length) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 384;
+  const g = canvas.getContext("2d");
+  g.scale(64, 64);
+  g.fillStyle = "#51565a";
+  g.fillRect(0, 0, 4, 6);
+  g.fillStyle = "#eae6cc";
+  g.fillRect(0.675, 3 - 0.0425, 1.85, 0.085);
+  g.fillStyle = "#e4ded2";
+  for (const d of [0.26, 5.74]) g.fillRect(0, d - 0.031, 4, 0.062);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = T.RepeatWrapping;
+  map.repeat.x = length / 4;
+  map.anisotropy = 4;
+  const deck = new T.Mesh(
+    new T.PlaneGeometry(length, 6),
+    new T.MeshStandardMaterial({ map, roughness: 0.95 }),
+  );
+  deck.receiveShadow = true;
+  return deck;
+}
+
+// One static batch for paving and kerbs. Driveway crossovers get a flush kerb.
 export function surface({ road, left, right, gates, frame, half }) {
   const items = [],
     part = new T.Object3D();
@@ -110,11 +138,7 @@ export function surface({ road, left, right, gates, frame, half }) {
     );
   }
   if (road) {
-    slab(mid, width + 3, asphalt, length, 6, 0.25, 0x51565a);
-    for (let x = start + 1.6; x < end - 1; x += 4)
-      slab(x, width + 3, asphalt + 0.004, 1.85, 0.085, 0.006, 0xeae6cc);
-    for (const d of [0.26, 5.74])
-      slab(mid, width + d, asphalt + 0.004, length, 0.062, 0.006, 0xe4ded2);
+    slab(mid, width + 3, asphalt - 0.08, length, 6, 0.17, 0x51565a);
     slab(mid, width + 6.1, grade + 0.022, length, 0.2, 0.34, 0xc9c4b9);
     slab(mid, width + 7.05, grade, length, 1.7, 0.32, 0xbcb8ad);
   }
@@ -128,6 +152,11 @@ export function surface({ road, left, right, gates, frame, half }) {
     mesh.setColorAt(i, color);
   });
   mesh.applyMatrix4(frame);
+  if (road) {
+    const deck = roadDeck(length);
+    deck.position.set(mid, -width - 3, asphalt);
+    mesh.add(deck);
+  }
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -179,7 +208,7 @@ export function frontage(plan, model) {
         index: 1,
         beyond: "ROAD",
         length: max.x - min.x + 8000,
-        z: model.ground / 1000 + 0.016,
+        z: model.ground / 1000 + 0.05,
       },
     ],
   };

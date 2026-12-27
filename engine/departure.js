@@ -7,7 +7,7 @@ import {
   Vector3,
 } from "three";
 import { ease } from "./assembly.js";
-import { vehicleParts } from "./vehicles.js";
+import { vehicleDoorParts, vehicleParts } from "./vehicles.js";
 
 function centre(part, axis) {
   const a = part.footprint.map((p) => p[axis]);
@@ -115,7 +115,7 @@ function vehicle(v, car, leaves, axle) {
   });
   root.add(
     v.partsGroup(
-      [...body, ...leaves.flatMap((s) => s.parts)],
+      [...body, ...leaves.flatMap((s) => vehicleDoorParts(s, v.styleName))],
       0,
       -1000 * axle.x,
       -1000 * axle.rear,

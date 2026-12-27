@@ -95,7 +95,7 @@ test("style changes retain the moving leaf, its grip and angle and dispose old g
     for (const m of old)
       m.geometry.addEventListener("dispose", () => disposed++);
     viewer.styleName = name;
-    viewer.restyleWardrobes();
+    viewer.restyleDoors();
     assert.equal(disposed, old.length);
     assert.equal(door.leaf, leaf);
     assert.equal(leaf.rotation.z, angle);
