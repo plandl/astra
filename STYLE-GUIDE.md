@@ -1,6 +1,6 @@
 # PlanDL rendering guide
 
-The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/addons.txt) define the geometry. The [examples](https://plandl.org/examples/) exercise it. Astra and Basic share a PlanDL 0.15.3 scene. Rotation, floor heights, table shapes, clearances, stairs, window openings, garden placements and routes belong to the plan. A finish may change the shape of visible upholstery or trim without moving an object.
+The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/addons.txt) define the geometry. The [examples](https://plandl.org/examples/) exercise it. Astra and Basic share a PlanDL 0.15.4 scene. Rotation, floor heights, table shapes, clearances, stairs, window openings, garden placements and routes belong to the plan. A finish may change the shape of visible upholstery or trim without moving an object.
 
 | Element | Basic scene | Modern | Art Deco | Country |
 | --- | --- | --- | --- | --- |

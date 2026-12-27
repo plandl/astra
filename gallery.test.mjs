@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveSource } from "@plandl/core";
-import { openingHeights, windowGlass } from "@plandl/core/geometry";
+import {
+  area,
+  clipConvex,
+  openingHeights,
+  windowGlass,
+} from "@plandl/core/geometry";
 import { wallRuns } from "./engine/interior.js";
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { buildScene, WalkWorld } from "./engine/scene.js";
@@ -196,6 +201,7 @@ for (const h of catalog)
         checkWindowTrim(plan, model);
         const buildings = houseNames(plan);
         if (plot) {
+          checkCarportWalks(raw, model);
           assert.deepEqual([...buildings], ["House"]);
           assert.equal(plan.plot.gates.length, 2);
           assert.ok(model.solids.some((s) => s.material === "water"));
@@ -465,31 +471,41 @@ test("Plot keeps the tour aligned to the same door and preserves light switches"
   }
 });
 
-test("Court House has a paved landing flush with the terrace steps", () => {
-  const source = readFileSync("houses/court-house.plandl.json", "utf8");
-  const site = JSON.parse(source);
-  assert.deepEqual(site["plot:Garden"]["path:TerraceWalk"], {
-    from: "Bay",
-    to: "Landing",
-    width: 1200,
-  });
-  const { plan } = resolveSource(source);
-  const { solids } = buildScene(plan);
-  const edge = solids
-    .filter((s) => s.id.startsWith("Landing/slab:"))
-    .flatMap((s) => s.footprint);
-  const y = Math.max(...edge.map((p) => p.y));
-  const xs = edge.filter((p) => p.y === y).map((p) => p.x);
-  const step = solids.find(
-    (s) =>
-      s.id.startsWith("House/steps@") && s.footprint.some((p) => p.y === y),
+function checkCarportWalks(plan, model) {
+  const walks = plan.paths.filter((p) => p.from === "Bay");
+  const entrance = walks.find((p) => p.to === "House");
+  const terrace = walks.find((p) => p.to.startsWith("House.Terrace"));
+  const house = plan.sockets.find((s) => s.name === "House");
+  assert.deepEqual(entrance.points.at(-1), house.entrance.point);
+  const foot = terrace.points.at(-1);
+  assert.notDeepEqual(foot, house.entrance.point);
+  assert.ok(
+    model.solids.some(
+      (s) =>
+        s.id.startsWith("House/steps@") &&
+        s.footprint.some((a, i, ring) => {
+          const b = ring[(i + 1) % ring.length];
+          return (a.x + b.x) / 2 === foot.x && (a.y + b.y) / 2 === foot.y;
+        }),
+    ),
+    "the path meets the middle of the terrace steps",
   );
-  assert.ok(step);
-  assert.deepEqual(
-    step.footprint
-      .filter((p) => p.y === y)
-      .map((p) => p.x)
-      .sort((a, b) => a - b),
-    [Math.min(...xs), Math.max(...xs)],
-  );
-});
+
+  // PlanDL cuts shared sections out of subsequent walks. Check the actual
+  // paving across the whole route, including junctions and surrounds.
+  const paved = model.solids.filter((s) => s.id.startsWith("path:"));
+  for (const walk of [entrance, terrace]) {
+    assert.equal(walk.width, 1200);
+    assert.ok(walk.polygons.length);
+    for (const piece of walk.polygons) {
+      const coverage = paved.reduce(
+        (sum, s) => sum + area(clipConvex(s.footprint, piece)),
+        0,
+      );
+      assert.ok(
+        Math.abs(coverage - area(piece)) < 1,
+        walk.name + " has a gap or duplicate paving",
+      );
+    }
+  }
+}

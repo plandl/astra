@@ -12,10 +12,10 @@
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
     "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
-    "@plandl/3d": "^0.15.3",
-    "@plandl/core": "^0.15.3",
-    "@plandl/svg": "^0.15.3",
-    "@plandl/viewer": "^0.15.3",
+    "@plandl/3d": "^0.15.4",
+    "@plandl/core": "^0.15.4",
+    "@plandl/svg": "^0.15.4",
+    "@plandl/viewer": "^0.15.4",
     "esbuild": "^0.28.2",
     "quickjs-emscripten-core": "^0.32.0",
     "three": "^0.187.0"

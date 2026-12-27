@@ -58,14 +58,6 @@
       "entrance": "bottom",
       "surround": 300
     },
-    "building:Landing": {
-      "plan": "Landing",
-      "at": [
-        9700,
-        4700
-      ],
-      "entrance": "bottom"
-    },
     "pool:Pool": {
       "width": 8000,
       "depth": 3400,
@@ -94,9 +86,14 @@
       "to": "Bay",
       "width": 3000
     },
+    "path:EntranceWalk": {
+      "from": "Bay",
+      "to": "House",
+      "width": 1200
+    },
     "path:TerraceWalk": {
       "from": "Bay",
-      "to": "Landing",
+      "to": "House.Terrace",
       "width": 1200
     },
     "path:Swim": {
@@ -1042,27 +1039,6 @@
     "roof": {
       "over": "Dining",
       "type": "hip"
-    }
-  },
-  "plan:Landing": {
-    "note": "A level paved landing at the foot of the kitchen terrace steps.",
-    "grid": {
-      "lines_x": [
-        800
-      ],
-      "lines_y": [
-        800
-      ]
-    },
-    "terrace:Paving": {
-      "x": [
-        0,
-        1
-      ],
-      "y": [
-        0,
-        1
-      ]
     }
   }
 }
