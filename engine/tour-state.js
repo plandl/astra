@@ -1,4 +1,5 @@
 import { tourRooms } from "./compositions.js";
+import { WalkWorld } from "@plandl/3d";
 
 // One local worker for this page. Its synchronous route solver replies in
 // submission order. Keep the result for as long as its exact model exists.
@@ -37,27 +38,69 @@ export function tourPlan({ model, plan }) {
 
 // The gallery places the same house on a raised plot. Door IDs and the
 // compiler's world coordinates supply the transformation, including height.
-function entrance(model) {
-  return model.entrances.find((e) => /^(House\/)?door@/.test(e.id));
+function houseMove(from, to) {
+  const entrance = (model) =>
+    model.entrances.find((e) => /^(House\/)?door@/.test(e.id));
+  const a = entrance(from),
+    b = entrance(to);
+  if (!a || !b) return;
+  return {
+    house: b.id.startsWith("House/") ? "House" : undefined,
+    shift: (p) => ({
+      ...p,
+      x: p.x + (b.x - a.x),
+      y: p.y + (b.y - a.y),
+      z: p.z + (b.z - a.z),
+    }),
+  };
+}
+
+// Keep the exact eye direction and tread height. Outdoors the new lawn
+// can be lower, or a gate, pool or parked car can occupy this spot.
+export function moveWalker(walker, from, to, walkingMode) {
+  const move = houseMove(from, to);
+  if (!move) return;
+  const point = move.shift(walker);
+  const world = new WalkWorld(to);
+  world.walking = walkingMode;
+  function at(x, y) {
+    if (!world.inYard(x, y)) return;
+    const z = world.floorAt(x, y, point.z);
+    if (
+      !Number.isFinite(z) ||
+      Math.abs(z - point.z) > 600 ||
+      !world.clear(x, y, z) ||
+      world.eyesIn(x, y, z)
+    )
+      return;
+    return { walker: { ...point, x, y, z }, plan: move.house };
+  }
+  const same = at(point.x, point.y);
+  if (same) return same;
+  for (let distance = 100; distance <= 6000; distance += 100) {
+    const count = Math.ceil((2 * Math.PI * distance) / 200);
+    for (let i = 0; i < count; i++) {
+      const angle = (2 * Math.PI * i) / count;
+      const spot = at(
+        point.x + distance * Math.cos(angle),
+        point.y + distance * Math.sin(angle),
+      );
+      if (spot) return spot;
+    }
+  }
 }
 
 // Once indoors we can keep the entire checked itinerary, including its
 // timing and bearings. Changing the scenery must not change the room order.
 export function moveItinerary(route, from, to) {
-  const a = entrance(from),
-    b = entrance(to);
-  if (!a || !b) return;
-  const shift = (p) => ({
-    ...p,
-    x: p.x + b.x - a.x,
-    y: p.y + b.y - a.y,
-    z: p.z + b.z - a.z,
-  });
+  const move = houseMove(from, to);
+  if (!move) return;
+  const { house, shift } = move;
   return {
     ...route,
     start: {
       ...shift(route.start),
-      house: b.id.startsWith("House/") ? "House" : undefined,
+      house,
     },
     legs: route.legs.map((leg) => ({ ...leg, points: leg.points.map(shift) })),
   };

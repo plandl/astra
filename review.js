@@ -1,6 +1,7 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  chimney: ["fireplaces", [4950, 1150, 9850], [2600, 4125, 7500]],
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
   dishwasher: [
     "kitchen-furniture",

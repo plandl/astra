@@ -33,7 +33,7 @@ import { dayClock } from "./engine/day-clock.js";
 import { departureTime, roomLight } from "./engine/day.js";
 import { seasonFrame } from "./engine/seasons.js";
 import { weatherLight } from "./engine/weather.js";
-import { moveItinerary } from "./engine/tour-state.js";
+import { moveItinerary, moveWalker } from "./engine/tour-state.js";
 import { closeups } from "./showcase.js";
 import { catalog, houseSource } from "./houses.js";
 
@@ -428,6 +428,18 @@ test("Plot keeps the tour aligned to the same door and preserves light switches"
       moveItinerary(moved, garden.model, home.model).legs,
       route.legs,
     );
+    const world = new WalkWorld(home.model);
+    for (const i of home.model.storeys.keys()) {
+      const p = { ...world.start(i), heading: 0.31, pitch: -0.17 };
+      const there = moveWalker(p, home.model, garden.model, "solid");
+      assert.equal(there.plan, "House");
+      assert.equal(there.walker.x - p.x, target.x - door.x, h.id);
+      assert.equal(there.walker.y - p.y, target.y - door.y, h.id);
+      assert.equal(there.walker.z - p.z, target.z - door.z, h.id);
+      const back = moveWalker(there.walker, garden.model, home.model, "solid");
+      assert.deepEqual(back.walker, p);
+      assert.equal(back.plan, undefined);
+    }
   }
 });
 

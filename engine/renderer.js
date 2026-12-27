@@ -52,6 +52,7 @@ import { siteFrame } from "./site.js";
 import { ornaments } from "./ornaments.js";
 import { elevations, exteriorWindows, reveals } from "./details.js";
 import { landscape } from "../landscape.js";
+import { isStack } from "./chimney.js";
 
 export class Studio extends Interaction {
   scene = new T.Scene();
@@ -186,6 +187,7 @@ export class Studio extends Interaction {
       this.buckets.push({
         mesh,
         phase: batch.phase,
+        stack: batch.stack,
         site: batch.site,
         pieces: batch.pieces,
         vehicle: batch.vehicle,
@@ -200,11 +202,12 @@ export class Studio extends Interaction {
   styleName = "Modern";
   setStyle(name) {
     const changed = this.styleName !== name;
+    if (changed) this.roofTransition?.dispose();
     this.styleName = name;
     if (changed && this.model) {
       const rest = [];
       for (const b of this.buckets) {
-        if (b.phase !== "furnish" && b.phase !== "fence") {
+        if (!b.stack && b.phase !== "furnish" && b.phase !== "fence") {
           rest.push(b);
           continue;
         }
@@ -217,7 +220,8 @@ export class Studio extends Interaction {
         solids: this.model.solids.filter(
           (s) =>
             ["furniture", "curtain", "mat"].includes(s.kind) ||
-            s.id.startsWith("fence:"),
+            s.id.startsWith("fence:") ||
+            isStack(s),
         ),
       });
       this.season = null;
@@ -287,7 +291,8 @@ export class Studio extends Interaction {
     const roof = this.isWalking || !!this.options?.roof;
     for (const mesh of this.trim.children)
       mesh.visible =
-        (roof || !mesh.userData.fixture) && solidShown(mesh.userData, cut, roof);
+        (roof || !mesh.userData.fixture) &&
+        solidShown(mesh.userData, cut, roof);
     for (const group of this.dining.children)
       group.visible = group.userData.storey <= cut;
   }
@@ -320,6 +325,7 @@ export class Studio extends Interaction {
     return this.miniature ? miniatureCamera(this) : super.homeCamera();
   }
   clearModel() {
+    this.roofTransition?.dispose();
     this.departure?.dispose();
     this.exploded?.close();
     this.life?.dispose();
@@ -677,8 +683,7 @@ export class Studio extends Interaction {
         this.camera,
         this.shaded,
       ));
-      if (fx.glow)
-        fx.glow.enabled = this.dusk > 0.02 || this.weather.wet;
+      if (fx.glow) fx.glow.enabled = this.dusk > 0.02 || this.weather.wet;
       fx.lens.enabled = !!miniature;
       if (miniature) fx.lens.aim(this.camera, this.controls.target, span);
       fx.render();
@@ -711,7 +716,8 @@ export class Studio extends Interaction {
         sun: !!this.options?.sun,
       });
       const rain = this.model && this.weather.frame(this, time.value);
-      this.drawScene();
+      if (this.roofTransition) this.roofTransition.draw(now);
+      else this.drawScene();
       this.onRender?.();
       this.afterFrame?.();
       if (

@@ -198,7 +198,7 @@ export function showcase({
         "button[aria-pressed=true]",
       )?.textContent;
       if (mode) close(false);
-      if (v?.isWalking) v.stopWalk("top");
+      if (mode && v?.isWalking) v.stopWalk("top");
       handle.setSource(source);
       if (resume) {
         current = mode;
@@ -211,7 +211,7 @@ export function showcase({
           const buttons = panel.querySelectorAll("div button");
           [...buttons].find((b) => b.textContent === chosen)?.click();
         }
-      } else if (handle.state().mode === "3d") {
+      } else if (handle.state().mode === "3d" && !handle.state().walk) {
         if (v) v.fly(shot(handle.state().look), 0);
         else await handle.apply({ look: handle.state().look });
       }

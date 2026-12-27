@@ -68,7 +68,7 @@ Astra loads the route planner at startup and prepares the selected 3D scene and 
 
 The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. For a niche without standing space, the camera looks in from a nearby position. Any rooms with no usable viewpoint are reported at the end. With reduced motion enabled, advance through the stops manually.
 
-Astra assembles each plan from its drawing when motion is enabled. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
+Astra assembles each plan from its drawing when motion is enabled. The roof and chimneys lift away in **3D** and settle into place in **Outside**. Switching **Plot** in Walk keeps your position relative to the house, using a nearby clear point if the new landscaping blocks it. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
 ## Night and lights
 

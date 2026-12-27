@@ -1,3 +1,5 @@
+import { moveWalker } from "./tour-state.js";
+
 // Keep a single PlanDL stage, including its drawing, options, sun clock and
 // controls. Build the second renderer only when it is requested. Both receive
 // the same compiled scene, before Astra decorates its own copy.
@@ -25,10 +27,44 @@ export class Comparison {
   }
 
   show(scene, options) {
+    const previous = this.scene;
     this.scene = scene;
     const slot = this.renderers.get(this.active.constructor);
     if (slot.scene === scene) return this.active.set(options);
+    const view = this.active,
+      walk = view.walking;
+    // Both viewers rebuild their walk world in show(). Move the walker to
+    // the new coordinates first, so neither starts a fresh entrance flight.
+    const switchingPlot =
+      walk &&
+      previous &&
+      !!previous.resolvedPlan?.plot !== !!scene.resolvedPlan?.plot;
+    if (switchingPlot) {
+      const moved = moveWalker(
+        walk.walker,
+        previous,
+        scene,
+        walk.world.walking,
+      );
+      if (moved) {
+        view.cancelFlight();
+        cancelAnimationFrame(walk.loop);
+        walk.keys.clear();
+        Object.assign(walk, moved, {
+          arriving: false,
+          switching: false,
+          target: undefined,
+          nudge: undefined,
+          drag: undefined,
+          loop: 0,
+        });
+      }
+    }
     this.active.show(scene, options);
+    if (switchingPlot && view.walking) {
+      view.place();
+      view.canvas.focus({ preventScroll: true });
+    }
     slot.scene = scene;
   }
 
@@ -37,6 +73,7 @@ export class Comparison {
     if (from.constructor === Renderer) return;
     from.stopSpin();
     from.cancelFlight();
+    from.roofTransition?.dispose();
     const pose = from.modelView;
     const cached = this.renderers.get(Renderer);
     const to = cached?.view ?? this.create(Renderer);

@@ -13,6 +13,7 @@ import { Comparison } from "./engine/comparison.js";
 import { buildScene, onDrawing } from "./engine/drawing-scene.js";
 import { startPlanner, tourPlan } from "./engine/tour-state.js";
 import { Studio } from "./engine/renderer.js";
+import { changeRoof } from "./engine/roof-transition.js";
 import { designs } from "./engine/styles.js";
 import { assemble, sheetLayout } from "./engine/assembly.js";
 import house from "./house.json";
@@ -562,6 +563,8 @@ function wireAstra() {
       }
       demos.close(false);
       const plan = handle.state().mode === "2d";
+      if (!plan && viewer && b.matches(".plandl-mode-3d,.plandl-mode-outside"))
+        changeRoof(viewer, b.matches(".plandl-mode-outside"));
       // In 2D the native Walk control arms press-and-drag placement.
       // Only an unplaced 3D walk uses the entrance flight.
       if (

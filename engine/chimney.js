@@ -1,0 +1,93 @@
+// Work within the compiler's stack and cap heights. The flue centre and
+// outlet stay fixed so smoke and roof penetrations follow the same plan.
+export function isStack(s) {
+  return (
+    s.kind === "post" &&
+    /(^|\/)(chimney|vent)@\d+:(stack|cap|pot|post:\d+)$/.test(s.id)
+  );
+}
+
+export function stackParts(s, style) {
+  const { bottom, top, footprint } = s;
+  const modern = style === "Modern",
+    deco = style === "Art Deco";
+  const pieces = [];
+  const xs = footprint.map((p) => p.x),
+    ys = footprint.map((p) => p.y);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+    y = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const w = Math.max(...xs) - x,
+    d = Math.max(...ys) - y;
+  function band(material, a, b, extra = 0) {
+    if (b <= Math.max(a, bottom)) return;
+    pieces.push({
+      material,
+      bottom: Math.max(a, bottom),
+      top: b,
+      footprint: footprint.map((p) => ({
+        x: p.x + Math.sign(p.x - x) * extra,
+        y: p.y + Math.sign(p.y - y) * extra,
+      })),
+    });
+  }
+  if (s.id.endsWith(":pot")) {
+    const ring = (material, a, b, scale, sides = 24) => {
+      const points = Array.from({ length: sides }, (_, i) => {
+        const angle = ((i + 0.5) * 2 * Math.PI) / sides;
+        return {
+          x: x + w * scale * Math.cos(angle),
+          y: y + d * scale * Math.sin(angle),
+        };
+      });
+      pieces.push({
+        material,
+        bottom: bottom + (top - bottom) * a,
+        top: bottom + (top - bottom) * b,
+        footprint: points,
+      });
+    };
+    if (modern) {
+      ring("flashing", 0, 0.12, 1);
+      ring("flashing", 0.12, 0.67, 0.78);
+      ring("flue", 0.67, 0.89, 0.7);
+      ring("fascia", 0.89, 1, 1);
+    } else if (deco) {
+      ring("metal", 0, 0.15, 1, 8);
+      ring("fascia", 0.15, 0.8, 0.82, 8);
+      ring("metal", 0.8, 0.99, 0.97, 8);
+      ring("flue", 0.99, 1, 0.66, 8);
+    } else {
+      ring("clay", 0, 0.15, 1);
+      ring("clay", 0.15, 0.8, 0.78);
+      ring("clay", 0.8, 0.94, 0.96);
+      ring("clay", 0.94, 0.99, 0.84);
+      ring("flue", 0.99, 1, 0.65);
+    }
+    return pieces;
+  }
+  if (s.id.endsWith(":cap")) {
+    band(modern ? "flashing" : deco ? "metal" : "concrete", bottom, top);
+  } else if (s.id.endsWith(":stack")) {
+    if (modern) {
+      band("fascia", bottom, top - 125);
+      band("flue", top - 125, top - 85, -10);
+      band("fascia", top - 85, top, 8);
+    } else if (deco) {
+      band("outer-wall", bottom, top - 315);
+      band("fascia", top - 315, top - 231, 12);
+      band("metal", top - 231, top - 207, 18);
+      band("outer-wall", top - 207, top - 92);
+      band("fascia", top - 92, top, 26);
+    } else {
+      band("outer-wall", bottom, top - 225);
+      for (let i = 0; i < 3; i++)
+        band(
+          "outer-wall",
+          top - 225 + i * 75,
+          top - 150 + i * 75,
+          10 * (i + 1),
+        );
+    }
+  } else band(modern ? "flashing" : deco ? "metal" : "concrete", bottom, top);
+  return pieces;
+}

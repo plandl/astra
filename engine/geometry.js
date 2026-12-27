@@ -15,6 +15,7 @@ import {
   triangles,
 } from "../node_modules/@plandl/3d/dist/mesh.js";
 import { PLANT_ROLES, NO_SHADOW, SEE_THROUGH } from "./catalog.js";
+import { isStack, stackParts } from "./chimney.js";
 
 // A carport, pool or open pavilion can also have a compiled plan. Only
 // buildings with enclosed rooms belong in the exploded house diagram.
@@ -58,6 +59,7 @@ export function batches(model, style, trackPieces = false, buildings) {
   for (const [index, s] of model.solids.entries()) {
     if (s.open && s.parts && s.grip) continue;
     const fence = s.id.startsWith("fence:");
+    const stack = isStack(s);
     const site = isSiteObject(s, buildings);
     function layer(material, part) {
       const phase = s.visualFootprint
@@ -72,10 +74,11 @@ export function batches(model, style, trackPieces = false, buildings) {
                 ? "base"
                 : "shell";
       const vehicle = s.material === "car" ? s.id : undefined;
-      const key = [s.storey, phase, material, site, vehicle].join("/");
+      const key = [s.storey, phase, material, site, vehicle, stack].join("/");
       if (!groups.has(key))
         groups.set(key, {
           material,
+          stack,
           phase,
           site,
           vehicle,
@@ -97,7 +100,17 @@ export function batches(model, style, trackPieces = false, buildings) {
       }
       return batch;
     }
-    if (fence && s.kind === "railing" && style && s.footprint.length === 4) {
+    if (stack && style) {
+      for (const p of stackParts(s, style)) {
+        const sink = layer(p.material, p);
+        prism(p.footprint, p.bottom, p.top, { caps: sink, sides: sink });
+      }
+    } else if (
+      fence &&
+      s.kind === "railing" &&
+      style &&
+      s.footprint.length === 4
+    ) {
       for (const p of fenceParts(s, style)) {
         const sink = layer(p.material);
         prism(p.footprint, p.bottom, p.top, { caps: sink, sides: sink });

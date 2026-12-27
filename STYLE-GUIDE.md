@@ -17,6 +17,7 @@ The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/add
 | Pool | Recess, water, stone rim and steps | Pale paving and blue water | Green coping and turquoise water | Warm paving and sand coping |
 | Fences | Segments, posts and gate gaps | Horizontal rails | Accented balusters | Close pickets |
 | Trees | Trunk and seasonal crown parts | Cool greens | Deep greens | Warm greens |
+| Chimneys | Stack, cap and flue dimensions | Graphite jacket and metal hood | Limestone, stepped green crown and bronze bands | Corbelled brick and clay pot |
 | Bushes, flowers and paths | Native forms and routes | Cool paving, pale blooms | Warm stone, pink blooms | Clay paving, purple blooms |
 | Plot edges | Material strips | Flat-roof neighbours | Deep green pitched roofs | Red pitched roofs |
 | Garage, car and carport | Vehicle and roof parts | Blue-grey X7-inspired SUV | Green Range Rover-inspired SUV | Red pickup with an open bed |
