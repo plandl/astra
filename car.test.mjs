@@ -54,6 +54,40 @@ test("the Rover has a continuous bonnet shoulder", () => {
   assert.deepEqual(hood.at(-1), original.at(-1));
 });
 
+test("the pickup bonnet rises continuously from the grille to the original cowl", () => {
+  const isHood = (p) =>
+    p.material === "car" && p.form?.sections?.[0].ring.length === 23;
+  const parts = vehicleParts(car, "Country");
+  const hood = parts.find(isHood);
+  const sections = hood.form.sections;
+  const stock = car.parts.find(isHood).form.sections;
+  for (const [i, { ring }] of sections.entries()) {
+    for (let j = 9; j <= 15; j++) {
+      const [x, z] = ring[j];
+      assert.ok(z <= 1 && (!i || z >= sections[i - 1].ring[j][1]));
+      assert.ok(Math.abs(x + ring[24 - j][0] - 1) < 1e-6);
+      assert.equal(z, ring[24 - j][1]);
+      if (j < 12) assert.ok(z < ring[j + 1][1]);
+    }
+    for (const j of [0, 1, 2, 3, 21, 22])
+      assert.equal(ring[j][1], stock[i].ring[j][1]);
+  }
+  assert.deepEqual(
+    sections.at(-1).ring.slice(6, 19),
+    stock.at(-1).ring.slice(6, 19),
+  );
+  // No separate raised panel can intersect the bonnet above the grille.
+  assert.ok(
+    !parts.some(
+      (p) =>
+        p !== hood &&
+        p.material === "car" &&
+        p.top > hood.top &&
+        p.footprint.every((q) => q.y >= hood.footprint[2].y),
+    ),
+  );
+});
+
 test("car styles reshape the roofline and keep lights, doors, tyres and bounds", () => {
   const original = structuredClone(car);
   const doors = model.solids.filter((s) => s.id.startsWith(car.id + ":door:"));

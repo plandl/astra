@@ -164,28 +164,6 @@ export function vehicleParts(car, style) {
   const tail = (...args) => plate(true, ...args);
   if (pickup) {
     truck(box, nose, tail);
-    // Stamped power dome and satin bumpers.
-    parts.push(
-      frame.loft(
-        "car",
-        [
-          [0.014, 0.65],
-          [0.048, 0.685],
-          [0.235, 0.717],
-          [0.26, 0.699],
-        ].map(([t, h]) => ({
-          d: t * L,
-          ring: [
-            [0.27, 0.58],
-            [0.73, 0.58],
-            [0.73, h - 0.018],
-            [0.685, h],
-            [0.315, h],
-            [0.27, h - 0.018],
-          ].map(([x, z]) => ({ a: x * W, z: z * H })),
-        })),
-      ),
-    );
     nose("dark", 6, -0.36, 0.36, 0.559, 0.603, 0.018);
     tail("dark", 4, -0.315, 0.315, 0.48, 0.614, 0.02);
   } else if (rover) {
@@ -281,20 +259,32 @@ function bonnet(part, pickup, rover) {
   const profiles = part.form.sections;
   const cowl = profiles.at(-1).ring;
   const sections = profiles.map(({ v, ring }) => {
-    if (rover && ring.length === 23) {
+    if ((rover || pickup) && ring.length === 23) {
       // The upper arc ends at 9 and 15. Follow a single rising shoulder
       // from the rolled leading edge to the exact door section. Adding a
       // bump to the original profile left a trough above the front tyres.
-      const front = profiles[0].ring[9][1] + 0.131;
+      const front = pickup
+        ? cowl[9][1] - 0.013
+        : profiles[0].ring[9][1] + 0.131;
       const shoulder =
         front +
         (cowl[9][1] - front) * v -
-        0.035 * Math.max(0, 1 - v / 0.05) ** 2;
+        (pickup ? 0.022 : 0.035) * Math.max(0, 1 - v / 0.05) ** 2;
       const lift = shoulder - ring[9][1];
       return {
         v,
         ring: ring.map(([x, z], i) => {
           const j = Math.min(i, 24 - i);
+          // Stamp the pickup's central ridge into the same continuous
+          // sheet. The creases widen towards the windscreen and meet
+          // the compiler's cowl exactly, without an overlapping cap.
+          if (pickup && j >= 10) {
+            const rise = j === 10 ? v : 1 - (1 - v) ** 2.4;
+            return [
+              x + (0.5 - x) * 0.16 * (1 - v),
+              shoulder + (cowl[i][1] - cowl[9][1]) * (0.16 + 0.84 * rise),
+            ];
+          }
           if (j >= 10)
             return [
               x,
@@ -304,7 +294,6 @@ function bonnet(part, pickup, rover) {
         }),
       };
     }
-    const rise = (pickup ? 0.19 : 0) * Math.pow(1 - v, 3.5);
     return {
       v,
       ring: ring.map(([x, z]) => {
@@ -314,7 +303,7 @@ function bonnet(part, pickup, rover) {
             ? 0.023 * Math.sin(Math.PI * v)
             : 0;
         const crown = Math.max(0, Math.min(1, (z - 0.53) / 0.19));
-        return [x, Math.min(1, z + (rise + crease) * crown)];
+        return [x, Math.min(1, z + crease * crown)];
       }),
     };
   });
