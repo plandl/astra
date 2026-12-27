@@ -13,6 +13,7 @@ The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/add
 | Dining chairs | Seat, legs and back | Rounded upholstered shell | Fluted reclined back | Framed back |
 | Beds and seating | Mattress, linen and cushions | Slim profile | Fluted upholstery | Slatted headboard and softer edges |
 | Bathroom | Fixture-specific parts | Clean rounded profiles | Stepped details | Traditional profiles |
+| Showers | Compiled tray, entry and screen shapes | Square rain head, slim dark frame and linear drain | Stepped octagonal head, brass rails and teal tiles | Bell-shaped rose, porcelain controls and cream subway tiles |
 | Terrace loungers | Raised block at head | Continuous pad | Three seat sections and brass frame | Five sections and wood frame |
 | Pool | Recess, water, stone rim and steps | Pale paving and blue water | Green coping and turquoise water | Warm paving and sand coping |
 | Fences | Segments, posts and gate gaps | Horizontal rails | Accented balusters | Close pickets |

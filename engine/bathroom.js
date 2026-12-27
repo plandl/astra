@@ -1,24 +1,33 @@
+import { showerLayout, showerParts } from "./shower.js";
+
 // PlanDL assigns a furniture solid the line number of its compiled item.
 // Annotate a copy so other uses of the same fixture (e.g. kitchen sinks)
 // and the original compiler output remain unchanged.
 export function bathroomModel(model, plan) {
   const ids = new Map(
     plan.furniture
-      .filter((f) =>
-        plan.rooms.some(
-          (r) =>
-            r.roomType === "BATHROOM" &&
-            r.name === f.room &&
-            r.storey === f.storey,
-        ),
+      .filter(
+        (f) =>
+          f.type === "SHOWER" ||
+          plan.rooms.some(
+            (r) =>
+              r.roomType === "BATHROOM" &&
+              r.name === f.room &&
+              r.storey === f.storey,
+          ),
       )
-      .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f.type]),
+      .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f]),
   );
   return {
     ...model,
-    solids: model.solids.map((s) =>
-      ids.has(s.id) ? { ...s, bathFixture: ids.get(s.id) } : s,
-    ),
+    solids: model.solids.map((s) => {
+      const f = ids.get(s.id);
+      if (!f) return s;
+      const fixture = { ...s, bathFixture: f.type };
+      if (f.type === "SHOWER")
+        fixture.shower = showerLayout(s, f, model.solids);
+      return fixture;
+    }),
   };
 }
 
@@ -91,16 +100,10 @@ export function bathroomParts(s, style) {
   const p = s.parts,
     rect = s.footprint,
     z = s.bottom;
-  // Keep shaped showers, half baths and alternate basins as compiled.
-  const count = { SHOWER: 7, BATHTUB: 7, TOILET: 4, SINK: 17 }[s.bathFixture];
+  if (s.bathFixture === "SHOWER") return showerParts(s, style);
+  // Keep shaped baths and alternate basins as compiled.
+  const count = { BATHTUB: 7, TOILET: 4, SINK: 17 }[s.bathFixture];
   if (!count || p.length !== count || rect.length !== 4) return p;
-  if (
-    s.bathFixture === "SHOWER" &&
-    (p[2].material !== "glass" ||
-      p[3].material !== "glass" ||
-      p[6].material !== "metal")
-  )
-    return p;
   switch (s.bathFixture) {
     case "BATHTUB": {
       const base = z + (country ? 105 : deco ? 75 : 0);
@@ -222,33 +225,6 @@ export function bathroomParts(s, style) {
           block(rect, 0.32, 0.18, 0.36, 0.29, z + 172, z + 352, "sanitary"),
         );
       return [tank, p[1], ...bowl];
-    }
-    case "SHOWER": {
-      const result = p.slice(0, 6);
-      const head = p[6];
-      result.push({
-        ...head,
-        footprint: contour(boxAround(head), shape),
-        form: { shape: "round", taper: country ? 0.62 : 1 },
-      });
-      if (deco || country)
-        for (const pane of p.slice(2, 4)) {
-          for (const h of deco ? [100, 870, 1740, 1970] : [100, 1970])
-            result.push({
-              ...pane,
-              material: deco ? "metal" : "dark",
-              bottom: p[0].bottom + h,
-              top: p[0].bottom + h + 30,
-              footprint: pane.footprint.map((q, i) => {
-                const center = pane.footprint[(i + 2) % 4];
-                return {
-                  x: q.x + Math.sign(q.x - center.x) * 2,
-                  y: q.y + Math.sign(q.y - center.y) * 2,
-                };
-              }),
-            });
-        }
-      return result;
     }
     default:
       return p;

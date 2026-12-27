@@ -186,11 +186,58 @@ function geometric(deco) {
       }
   });
 }
+// Real-world repeats: honed stone slabs, glossy fluted green ceramics,
+// and a running bond of small hand-glazed cream tiles.
+function showerTile(name) {
+  const deco = name === "Art Deco",
+    country = name === "Country";
+  return tile(country ? 0.8 : 1.2, (g, r, rect) => {
+    const w = deco ? 64 : country ? 256 : 512,
+      h = country ? 128 : 256;
+    rect(0, 0, 1024, 1024, deco ? "#182f2f" : country ? "#a79880" : "#777974");
+    for (let y = 0; y < 1024; y += h)
+      for (let x = country && (y / h) % 2 ? -w / 2 : 0; x < 1024; x += w) {
+        const gap = country ? 4 : 2.4;
+        const l = deco ? 22 + r() * 7 : country ? 85 + r() * 8 : 68 + r() * 4;
+        const grad = g.createLinearGradient(x, y, x + w, y);
+        const stops = deco
+          ? [
+              [0, -8],
+              [0.1, 5],
+              [0.35, 1],
+              [0.87, -3],
+              [1, -8],
+            ]
+          : [
+              [0, -3],
+              [0.03, 1],
+              [0.95, 0],
+              [1, -4],
+            ];
+        for (const [t, value] of stops)
+          grad.addColorStop(
+            t,
+            "hsl(" +
+              (deco ? "173 42% " : country ? "42 33% " : "45 6% ") +
+              (l + value) +
+              "%)",
+          );
+        rect(x + gap / 2, y + gap / 2, w - gap, h - gap, grad);
+        rect(x + gap, y + gap, w - 2 * gap, 2, "#ffffff42");
+        rect(x + gap, y + h - gap - 2, w - 2 * gap, 2, "#2d251c26");
+      }
+  });
+}
 export function finishes(name) {
-  if (name === "Modern") return {};
+  const Shower = {
+    map: showerTile(name),
+    roughness: name === "Modern" ? 0.5 : 0.24,
+  };
+  if (name === "Modern") return { Shower };
   const deco = name === "Art Deco";
   return {
     Walls: { map: masonry(deco), roughness: 0.88 },
+    Shower,
     Roof: { map: roof(deco), roughness: 0.72 },
     Tile: { map: geometric(deco), roughness: 0.32 },
     ...(deco ? { Floor: { map: parquet(), roughness: 0.37 } } : {}),

@@ -18,6 +18,8 @@ export const LOOKS = {
   path: { colour: "#ffffff", roughness: 0.85 },
   carport: { colour: "#ffffff", roughness: 0.8 },
   glass: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
+  "shower-glass": { colour: "#b7dedc", roughness: 0.12, opacity: 0.12 },
+  "shower-tile": { colour: "#ffffff", roughness: 0.32 },
   smoked: {
     colour: "#1b2936",
     roughness: 0.08,
@@ -105,6 +107,8 @@ export const PLANT_ROLES = {
 };
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
 export const NO_SNOW = new Set([
+  "shower-glass",
+  "shower-tile",
   "path",
   "potted",
   "potted-light",
@@ -143,6 +147,7 @@ export const NO_SNOW = new Set([
 /** Faceted, like clumps of leaves. */
 export const FACETED = new Set(["foliage", "leaf", "evergreen", "blossom"]);
 export const SEE_THROUGH = new Set([
+  "shower-glass",
   "glass",
   "smoked",
   "pane",

@@ -3,9 +3,12 @@ import { fenceParts } from "./garden.js";
 import { furnitureParts } from "./furniture.js";
 import {
   BufferGeometry,
+  CatmullRomCurve3,
   Float32BufferAttribute,
   LatheGeometry,
   Mesh,
+  TubeGeometry,
+  Vector3,
 } from "three";
 import {
   hash,
@@ -37,10 +40,14 @@ function lathe(part, group) {
   const [a, , c, d] = part.footprint;
   const geometry = new LatheGeometry(part.form.profile, 64);
   geometry.rotateZ(Math.atan2(a.x - d.x, d.y - a.y));
-  const { position, normal } = geometry.attributes;
   const x = (a.x + c.x) / 2,
     y = (a.y + c.y) / 2,
     z = (part.bottom + part.top) / 2;
+  appendGeometry(geometry, group, x, y, z);
+}
+
+function appendGeometry(geometry, group, x = 0, y = 0, z = 0) {
+  const { position, normal } = geometry.attributes;
   for (const i of geometry.index.array) {
     group.positions.push(
       (x + position.getX(i)) / 1000,
@@ -121,6 +128,13 @@ export function batches(model, style, trackPieces = false, buildings) {
           start = group.positions.length;
         if (p.form?.shape === "lathe") {
           lathe(p, group);
+          continue;
+        }
+        if (p.form?.shape === "hose") {
+          const curve = new CatmullRomCurve3(
+            p.form.knots.map(({ x, y, z }) => new Vector3(x, y, z)),
+          );
+          appendGeometry(new TubeGeometry(curve, 32, 7, 8), group);
           continue;
         }
         shaped(

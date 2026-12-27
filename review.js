@@ -1,6 +1,38 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  shower: [
+    "shower-shapes",
+    [1250, 5390, 1330],
+    [1990, 7230, 1000],
+    "top",
+    undefined,
+    83,
+  ],
+  quadrant: [
+    "shower-shapes",
+    [4250, 5400, 1410],
+    [2980, 7190, 965],
+    "top",
+    undefined,
+    72,
+  ],
+  pentagon: [
+    "shower-shapes",
+    [9350, 5400, 1380],
+    [7950, 7250, 960],
+    "top",
+    undefined,
+    72,
+  ],
+  walkin: [
+    "shower-shapes",
+    [4510, 2350, 1390],
+    [3190, 440, 950],
+    "top",
+    undefined,
+    75,
+  ],
   chimney: ["fireplaces", [4950, 1150, 9850], [2600, 4125, 7500]],
   washer: ["", [1630, 2410, 1020], [625, 1950, 435], "top", "Ground"],
   dishwasher: [
@@ -30,12 +62,12 @@ export const reviews = {
 };
 export function reviewState(key) {
   if (!Object.hasOwn(reviews, key)) return;
-  const [, position, target, look = "outside", storey] = reviews[key];
+  const [, position, target, look = "outside", storey, fov = 56] = reviews[key];
   const point = ([x, y, z]) => ({ x, y, z });
   return {
     mode: "3d",
     look,
     storey,
-    camera: { position: point(position), target: point(target), fov: 56 },
+    camera: { position: point(position), target: point(target), fov },
   };
 }

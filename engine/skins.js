@@ -20,6 +20,7 @@ export const surfaces = {
   Interior: ["inner-wall"],
   Floor: ["floor"],
   Tile: ["tile"],
+  Shower: ["shower-tile"],
   Fabric: ["soft", "linen"],
   Timber: ["wood", "panel"],
 };
@@ -114,6 +115,20 @@ export class SkinLibrary {
         mat.opacity = 0.93;
       }
       if (key === "pane") mat.emissive.set("#ffbc72");
+      if (key === "shower-glass") {
+        // A clear face and a stronger reflection at grazing angles. Stay
+        // independent of the window darkening used by Outside at dusk.
+        mat.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float rim = pow(1. - clamp(dot(normal,normalize(vViewPosition)),0.,1.), 4.);
+             diffuseColor.a += 0.42 * rim;
+             outgoingLight += vec3(.16,.23,.25)*rim;
+             #include <opaque_fragment>`,
+          );
+        };
+        mat.customProgramCacheKey = () => "shower-glass";
+      }
       if (key === "lens") mat.emissive.set("#eef4ff");
       this.materials.set(key, mat);
       this.defaults.set(key, {
