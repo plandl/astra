@@ -30,7 +30,7 @@ body.basic .astra-weather,
 .plandl-controls[data-mode="2d"] .astra-weather {
   display: none;
 }
-.plandl-sun-panel .astra-weather {
+.plandl-sun-panel :is(.astra-weather, .astra-reset) {
   flex: none;
   font: inherit;
   font-size: 13px;
@@ -41,6 +41,31 @@ body.basic .astra-weather,
   border-radius: var(--plandl-radius-pill);
   min-height: 32px;
   padding: 0 6px;
+}
+.plandl-sun-panel .astra-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+}
+.plandl-sun-panel .astra-reset:is(:hover, :focus-visible) {
+  color: var(--plandl-color-accent-deep);
+  border-color: var(--plandl-color-accent);
+}
+.plandl-sun-panel .astra-reset:active {
+  transform: scale(0.96);
+}
+[data-layout="rows"] .astra-reset {
+  order: 1;
+  min-height: 36px;
+  min-width: 36px;
+}
+[data-layout="rows"] .astra-reset span {
+  display: none;
+}
+[data-layout="rows"] > .plandl-sun-panel input.plandl-sun-slider {
+  flex-basis: calc(100% - 104px);
 }
 [data-layout="rows"] > .plandl-sun-panel:has(.astra-weather) {
   column-gap: 6px;
@@ -349,12 +374,42 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
   }
 }
 
+/* The viewer disables its drawing tools in every 3D view. Give their
+   space to the storey picker on narrow screens, including during demos. */
+@media (max-width: 960px) {
+  .plandl-controls[data-mode="3d"]
+    :is(
+      .plandl-show:not(:has(input:enabled)),
+      .plandl-rotate:disabled,
+      .plandl-mirror:disabled,
+      .plandl-menu-units:not(:has(button:enabled))
+    ) {
+    display: none;
+  }
+}
+/* The viewer sizes its rows assuming the drawing icons are still present. */
+@media (min-width: 540px) and (max-width: 960px) and (max-height: 480px) {
+  .plandl-controls[data-mode="3d"][data-layout="rows"] > .plandl-view-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .plandl-controls[data-mode="3d"][data-layout="rows"] .plandl-bar-tools {
+    flex: 1 1 0;
+  }
+}
+@media (min-width: 540px) and (max-width: 639px) and (max-height: 480px) {
+  .plandl-controls[data-mode="3d"] .plandl-bar-views svg {
+    display: none;
+  }
+  .plandl-controls[data-mode="3d"] .plandl-bar-views button {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+}
+
 /* A single fixed-width tour panel avoids reflow as the room name changes.
    The native picker covers the chapter, with one visible copy of its text. */
 @media (max-width: 960px) {
-  body.touring .plandl-bar-tools .plandl-chip:has(input:disabled) {
-    display: none;
-  }
   body.touring footer {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

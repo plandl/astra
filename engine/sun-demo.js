@@ -42,10 +42,9 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup, clock) {
   const panel = find("panel"),
     toggle = find("toggle"),
     play = find("play");
-  const date = find("date"),
-    time = find("time");
+  const date = find("date");
   const oldAxis = date.hidden ? "time" : "date";
-  const saved = [date.value, time.value];
+  const saved = panel.astraClock.read();
   const events = new AbortController();
   const { signal } = events;
   function pause() {
@@ -60,11 +59,8 @@ export function sunDemo(viewer, handle, finish, axis, update, cleanup, clock) {
     cleanup();
     if (viewer.closed) return restoreControls();
     find(oldAxis + "-pick").click();
-    for (const [i, slider] of [date, time].entries()) {
-      if (slider.value === saved[i]) continue;
-      slider.value = saved[i];
-      slider.dispatchEvent(new Event("input"));
-    }
+    // A deliberate scrub or pause is a new choice. Automatic frames are temporary.
+    panel.astraClock.set(panel.astraClock.selected ?? saved);
     restoreControls();
     viewer.set(viewer.options);
   }

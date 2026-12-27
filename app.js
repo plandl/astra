@@ -10,6 +10,13 @@ import { mountViewer } from "@plandl/viewer";
 import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
 import { PlanViewer3D as Basic } from "@plandl/3d/viewer";
 import { Comparison } from "./engine/comparison.js";
+import { conditions } from "./engine/conditions.js";
+import {
+  mobileFrame,
+  mobileFraming,
+  overviewShot,
+  registerSheet,
+} from "./engine/framing.js";
 import { buildScene, onDrawing } from "./engine/drawing-scene.js";
 import { startPlanner, tourPlan } from "./engine/tour-state.js";
 import { Studio } from "./engine/renderer.js";
@@ -180,6 +187,7 @@ class Demo extends Studio {
     super(host);
     if (!preparing) viewer = this;
     this.gallery = !demo && !custom && !example;
+    this.weather.mode = climate.weather;
     this.demoGarden = demo;
     this.switches = switches;
     this.setStyle(style);
@@ -235,23 +243,43 @@ const fullscreen = new FullscreenToggle(document.documentElement, () => {
 });
 $(".plandl-tools").append(fullscreen.button());
 const stage = $(".plandl-stage");
+const climate = conditions($(".plandl-sun-panel").astraClock);
 // Footer rows change with the tour, the selected layer and the viewport.
 // Keep the floating tools clear even when a phone wraps the style choices.
 const footer = $("footer");
 const toolbar = $(".plandl-view-caption");
+const modelBox = $(".plandl-3d");
+const frameView = mobileFraming();
+const mobile = matchMedia("(max-width: 960px)");
 function fitControls() {
   const box = footer.getBoundingClientRect();
+  const bar = toolbar.getBoundingClientRect();
   const space = box.width && box.left < 186 ? innerHeight - box.top + 10 : 18;
   root.style.setProperty("--tool-inset", Math.ceil(space) + "px");
-  root.style.setProperty(
-    "--bar-edge",
-    Math.ceil(toolbar.getBoundingClientRect().bottom) + 10 + "px",
-  );
+  root.style.setProperty("--bar-edge", Math.ceil(bar.bottom) + 10 + "px");
+  const view =
+    stage.dataset.stageMode === "3d" ? comparison?.active : undefined;
+  // Exploded view fits the separated storeys to its own controls.
+  const frame =
+    view && mobile.matches && !view.exploded
+      ? mobileFrame(
+          view.canvas.getBoundingClientRect(),
+          bar,
+          box,
+          !modelBox.hasAttribute("data-walking") &&
+            document.body.dataset.demo !== "home",
+        )
+      : undefined;
+  frameView(view, frame, !moving && !reduced.matches);
 }
 const layoutObserver = new ResizeObserver(fitControls);
 layoutObserver.observe(footer);
 layoutObserver.observe(toolbar);
 layoutObserver.observe(root);
+layoutObserver.observe(modelBox);
+new MutationObserver(fitControls).observe(modelBox, {
+  attributeFilter: ["data-walking"],
+});
 // The viewer locks both inputs when the compiled plot supplies north,
 // including 0°. Follow that control so imported plans behave like gallery plots.
 const compass = $(".plandl-north");
@@ -333,51 +361,7 @@ for (const [i, [name, design]] of Object.entries(designs).entries()) {
 choose(style);
 
 function shot(look) {
-  const { min, max } = viewer.model.bounds;
-  const top = look === "top",
-    target = viewer.controls.target
-      .clone()
-      .set(
-        (min.x + max.x) / 2000,
-        (min.y + max.y) / 2000,
-        (min.z + max.z) / 2000,
-      );
-  const out = viewer.model.entrances[0]?.out ?? { x: 0, y: -1 };
-  const direction = target
-    .clone()
-    .set(
-      out.x - 0.62 * out.y,
-      out.y + 0.62 * out.x,
-      top ? 1.72 : viewer.plan.plot?.edges?.length ? 1.05 : 0.32,
-    )
-    .normalize();
-  const right = direction.clone().cross(viewer.camera.up).normalize(),
-    up = right.clone().cross(direction);
-  const tan = Math.tan((19 * Math.PI) / 180);
-  let distance = 1;
-  for (const x of [min.x, max.x])
-    for (const y of [min.y, max.y])
-      for (const z of [min.z, max.z]) {
-        const d = target
-          .clone()
-          .set(x / 1000, y / 1000, z / 1000)
-          .sub(target);
-        distance = Math.max(
-          distance,
-          d.dot(direction) +
-            (1.17 *
-              Math.max(
-                Math.abs(d.dot(up)),
-                Math.abs(d.dot(right)) / viewer.camera.aspect,
-              )) /
-              tan,
-        );
-      }
-  return {
-    target,
-    position: target.clone().addScaledVector(direction, distance),
-    fov: 38,
-  };
+  return viewer.restAt(() => overviewShot(viewer, look));
 }
 let demos;
 function sync() {
@@ -398,6 +382,7 @@ function sync() {
     : plan
       ? "3D Build <span>↗</span>"
       : "<span>↙</span> Floor plan";
+  fitControls();
 }
 function sheet() {
   const drawing = $(".plandl-drawing"),
@@ -470,7 +455,7 @@ async function switchView(look, fold = false, trigger) {
     if (anim && viewer)
       await (fold ? unfold : assemble)(
         viewer,
-        previousSheet.layout,
+        registerSheet(previousSheet.layout, viewer.camera),
         overlay,
         backwards,
       );
@@ -568,6 +553,11 @@ wireAstra();
 function wireAstra() {
   demos = showcase({
     handle,
+    climate,
+    resetWeather: () => {
+      const astra = viewer ?? prepared?.view;
+      if (astra) astra.weather.mode = "clear";
+    },
     stage,
     view: () => (original ? undefined : viewer),
     shot,

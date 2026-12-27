@@ -109,7 +109,7 @@ export function layerControls(stage, launch, finish) {
     },
     padding(canvas) {
       const top = document
-        .querySelector(".plandl-view-bar")
+        .querySelector(".plandl-view-caption")
         .getBoundingClientRect().bottom;
       const bottom = document
         .querySelector("footer")

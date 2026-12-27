@@ -81,7 +81,8 @@ function morningDrive(viewer) {
 export function startDay(viewer, handle, finish) {
   let clock;
   // Keep the windows large enough to read the household light sequence.
-  viewer.fly(exteriorTrack(viewer.model)(0.45, viewer.camera.aspect, -0.06), 0);
+  const pose = exteriorTrack(viewer.model);
+  viewer.fly(viewer.restAt(() => pose(0.45, viewer.camera.aspect, -0.06)), 0);
   if (viewer.gallery) viewer.departure = morningDrive(viewer);
   return sunDemo(
     viewer,

@@ -106,6 +106,21 @@ const bundle = await build({
               ' : element.astraDay ? "Loop from dawn to dawn" : dayTitle + " (loops)";',
             );
             extend("Play the year at ", "Loop the year at ");
+            // Read and restore the actual clock, including a paused minute
+            // between slider ticks. Leave place and plot north alone.
+            extend(
+              "const fixNorth = (degrees) => {",
+              `element.astraClock = {
+                read: () => ({ dayOfYear: day, minutes }),
+                set(value) {
+                  stop();
+                  minutes = value.minutes;
+                  timeChosen = true;
+                  setDay(value.dayOfYear);
+                },
+              };
+              const fixNorth = (degrees) => {`,
+            );
             return { contents, loader: "js" };
           },
         );
@@ -117,15 +132,25 @@ const bundle = await build({
             const source = await readFile(path, "utf8");
             const hook = /this\.redrawing = 0;\s*this\.parts\.redraw\(\);/;
             if (!hook.test(source)) throw Error("Viewer sun redraw changed");
+            // The Sun study overlay still closes in 2D. In 3D, folding the
+            // controls must not turn a chosen winter night back into summer.
+            const light =
+              /if \(this\.sun\)(?= \{\s*const \{ position, north, settings \} = this\.panel\.state\(\);)/;
+            if (!light.test(source)) throw Error("Viewer 3D lighting changed");
             const contents =
               'import { updateStudy } from "@plandl/svg";\n' +
-              source.replace(
-                hook,
-                `this.redrawing = 0;
+              source
+                .replace(
+                  light,
+                  "if (this.sun || this.panel.element.astraClock.selected)",
+                )
+                .replace(
+                  hook,
+                  `this.redrawing = 0;
                 if (this.mode === "2d" && this.sun && this.plan &&
                     updateStudy(this.drawing, this.plan, this.panel.state())) return;
                 this.parts.redraw();`,
-              );
+                );
             return { contents, loader: "js" };
           },
         );

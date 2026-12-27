@@ -1489,9 +1489,17 @@ export class Interaction {
   }
   /** The camera for a view, noted as where it rests until the reader moves it (atRest). */
   restAt(view) {
-    const camera = view === "top" ? this.topCamera() : this.homeCamera();
+    // A custom starting angle needs the same rotation handling as Top and
+    // Home. Refit it only while the reader has left the camera untouched.
+    const camera =
+      typeof view === "function"
+        ? view()
+        : view === "top"
+          ? this.topCamera()
+          : this.homeCamera();
     this.rest = {
       view,
+      aspect: this.camera.aspect,
       position: camera.position.clone(),
       target: camera.target.clone(),
     };
@@ -1720,7 +1728,7 @@ export class Interaction {
       !this.walking &&
       this.flight === undefined &&
       this.atRest &&
-      this.camera.aspect !== width / height;
+      this.rest.aspect !== width / height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     if (refit) this.fly(this.restAt(this.rest.view), 0);

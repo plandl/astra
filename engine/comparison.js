@@ -22,7 +22,9 @@ export class Comparison {
     };
     this.renderers.set(Renderer, { layer, view, scene: prepared?.scene });
     this.host.append(layer);
-    if (prepared) view.fit();
+    // A newly built view, like the prepared one, was detached until now.
+    // Size it before the first outside or demo camera samples its aspect.
+    view.fit();
     return view;
   }
 
@@ -101,6 +103,18 @@ export class Comparison {
       if (!this.host.hidden) {
         // Size and paint before fading in the new canvas. Leaving the outgoing
         // frame underneath avoids a flash of the page during shader compilation.
+        const frame = from.camera.view;
+        to.camera.zoom = from.camera.zoom;
+        if (frame?.enabled)
+          to.camera.setViewOffset(
+            frame.fullWidth,
+            frame.fullHeight,
+            frame.offsetX,
+            frame.offsetY,
+            frame.width,
+            frame.height,
+          );
+        else if (to.camera.view?.enabled) to.camera.clearViewOffset();
         to.fit();
         await new Promise(requestAnimationFrame);
         if (animate)

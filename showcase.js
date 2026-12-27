@@ -3,6 +3,7 @@ import { startTour } from "./engine/tour.js";
 import { startSeasons } from "./engine/seasons.js";
 import { startDay } from "./engine/day.js";
 import { demoSunControls } from "./engine/sun-demo.js";
+import { forecasts as weatherOptions } from "./engine/conditions.js";
 import { exteriorDemo, previewSnow } from "./engine/exterior-demo.js";
 import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
@@ -61,6 +62,8 @@ export function closeups(viewer) {
 // viewer retains its plan, manual light overrides and architectural style.
 export function showcase({
   handle,
+  climate,
+  resetWeather,
   stage,
   view,
   shot,
@@ -97,15 +100,60 @@ export function showcase({
   weather.className = "astra-weather";
   weather.setAttribute("aria-label", "Weather");
   weather.title = "Outdoor weather";
-  for (const label of ["Clear", "Fog", "Rain", "Storm"])
-    weather.add(new Option(label, label.toLowerCase()));
-  $(".plandl-sun-panel").append(weather);
-  let selectedWeather = "clear";
+  for (const value of weatherOptions)
+    weather.add(new Option(value[0].toUpperCase() + value.slice(1), value));
+  weather.value = climate.weather;
+  const panel = $(".plandl-sun-panel");
+  const toggle = $(".plandl-sun-toggle");
+  const play = $(".plandl-sun-play");
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "astra-reset";
+  reset.title = "Reset date, time and weather";
+  reset.setAttribute("aria-label", reset.title);
+  reset.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6"/><path d="M3.5 10a9 9 0 1 1 2 8"/></svg><span>Reset</span>`;
+  panel.append(weather, reset);
   let endSnow;
+  const previewing = () => ["day", "seasons", "weather"].includes(current);
+  function rememberClock() {
+    const reading = panel.astraClock.read();
+    // Snow borrows a winter date. Moving just the time keeps the user's date.
+    if (endSnow) climate.save({ minutes: reading.minutes });
+    else climate.save(reading);
+  }
+  $(".plandl-sun-date").addEventListener("change", () =>
+    climate.save(panel.astraClock.read()),
+  );
+  $(".plandl-sun-time").addEventListener("change", rememberClock);
+  play.addEventListener("click", (event) => {
+    if (event.isTrusted && play.getAttribute("aria-pressed") === "false")
+      rememberClock();
+  });
+  toggle.addEventListener(
+    "click",
+    (event) => {
+      if (
+        event.isTrusted &&
+        !previewing() &&
+        play.getAttribute("aria-pressed") === "true"
+      ) {
+        play.click();
+        rememberClock();
+      }
+    },
+    true,
+  );
+  reset.onclick = () => {
+    if (previewing()) close(false);
+    if (panel.hidden) toggle.click();
+    weather.value = "clear";
+    resetWeather();
+    climate.reset();
+  };
   weather.onchange = async () => {
     const v = view();
     if (!v?.model || busy()) return;
-    selectedWeather = weather.value;
+    climate.save({ weather: weather.value });
     if (current === "weather") {
       if (weather.value === "clear") close(false);
       else {
@@ -120,9 +168,9 @@ export function showcase({
     }
     if (["exploded", "miniature"].includes(current)) close(false);
     // An exposed floor has no roof to keep precipitation out.
-    if (selectedWeather !== "clear" && !v.isWalking && !v.options.roof)
+    if (climate.weather !== "clear" && !v.isWalking && !v.options.roof)
       await handle.apply({ mode: "3d", look: "outside", storey: "" });
-    v.weather.mode = selectedWeather;
+    v.weather.mode = climate.weather;
     v.set(v.options);
   };
   function clear() {
@@ -140,7 +188,7 @@ export function showcase({
     end?.();
     if (!v || v.closed || !v.model) return;
     v.miniature = false;
-    weather.value = v.weather.mode = selectedWeather;
+    weather.value = v.weather.mode = climate.weather;
     v.stopSpin();
     if (!v.assembly) v.set(v.options);
     if (reset && ["home", "miniature", "weather", "seasons"].includes(mode))
