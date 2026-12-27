@@ -106,7 +106,12 @@ export function landscape(viewer) {
   ]) {
     box(x, y, 0.018, w, d, 0.04, 0x493725);
     for (let i = 0; i < w * d * 8; i++) {
-      const u = x + (rand() - 0.5) * w,
+      // Keep foliage, including its full radius, outside the side walls.
+      const side = x < 0 || x > 9.3;
+      const u =
+          x +
+          (side ? Math.sign(x) * 0.23 : 0) +
+          (rand() - 0.5) * (side ? w - 0.46 : w),
         v = y + (rand() - 0.5) * d,
         s = 0.29 + rand() * 0.57;
       leaf(

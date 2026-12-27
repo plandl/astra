@@ -234,3 +234,27 @@ test("different pendants project different dining table shadows within their roo
   assert.notDeepEqual(a, b);
   assert.deepEqual(shadow(lights.find((l) => l.type === "KITCHEN")), []);
 });
+
+test("all six dining chairs have padded seats and curved backs within the plan envelope", () => {
+  const chairs = home.solids.filter((s) => s.id.includes(":chair:"));
+  assert.equal(chairs.length, 6);
+  for (const chair of chairs)
+    for (const style of Object.keys(designs)) {
+      const parts = furnitureParts(chair, style);
+      const pad = parts.find((p) => p.top === chair.bottom + 465);
+      assert.ok(
+        ["soft", "linen"].includes(pad.material) && pad.top - pad.bottom >= 80,
+      );
+      const backs = parts.filter((p) => p.form?.shape === "loft");
+      assert.equal(backs.length, style === "Art Deco" ? 7 : 1);
+      for (const back of backs) {
+        assert.ok(back.bottom < pad.top && back.top > pad.top + 340);
+        for (const { v, ring } of back.form.sections) {
+          assert.ok(v >= 0 && v <= 1);
+          assert.ok(
+            ring.every(([u, w]) => u >= 0 && u <= 1 && w >= 0 && w <= 1),
+          );
+        }
+      }
+    }
+});

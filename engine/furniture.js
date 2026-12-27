@@ -45,12 +45,107 @@ function flutes(part, n, step) {
     );
   });
 }
+// The first edge faces the table. Loft across the width so each section
+// can lean back and wrap forward at the shoulders without moving the chair.
+function diningChair(s, deco, country) {
+  const [frontLeft, frontRight, backRight, backLeft] = s.footprint;
+  // A tight bounding box also keeps the projected backrest shadow behind the seat.
+  const halfway = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const floor = s.bottom;
+  const seat = s.parts[0];
+  const fabric = country ? "linen" : "soft";
+  const frame = deco ? "metal" : country ? "wood" : "dark";
+  const parts = [
+    ...s.parts.slice(1, 5).map((leg) => ({
+      ...oval(leg),
+      material: frame,
+      top: floor + 365,
+      form: { shape: "round", taper: 1.26 },
+    })),
+    round(
+      { ...seat, material: frame, bottom: floor + 348, top: floor + 386 },
+      14,
+    ),
+    round(
+      { ...seat, material: fabric, bottom: floor + 378, top: floor + 465 },
+      39,
+    ),
+  ];
+  // Normalised depth and height of a softly rounded, reclined cushion.
+  const profile = [
+    [0.23, 0],
+    [0.73, 0],
+    [0.94, 0.025],
+    [1, 0.08],
+    [1, 0.92],
+    [0.94, 0.975],
+    [0.73, 1],
+    [0.26, 1],
+    [0.06, 0.978],
+    [0, 0.92],
+    [0, 0.08],
+    [0.06, 0.025],
+  ];
+  const height = deco ? 475 : country ? 435 : 385;
+  const panels = deco ? 7 : 1;
+  for (let index = 0; index < panels; index++) {
+    const steps = deco ? 6 : 24;
+    const sections = Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps,
+        v = 0.025 + (0.95 * (index + t)) / panels;
+      const side = (2 * v - 1) ** 2;
+      const curl = side * (country ? 0.075 : deco ? 0.165 : 0.225);
+      const edge = Math.max(0, 1 - Math.min(t, 1 - t) * (deco ? 4 : 18));
+      const ring = profile.map(([u, w]) => {
+        const depth =
+          0.746 + 0.085 * w - curl + 0.164 * u + 0.035 * edge * (1 - 2 * u);
+        const crown = (deco ? 0.19 : country ? 0.07 : 0.12) * side;
+        return [2 * depth - 1, 0.025 * edge + w * (1 - crown - 0.05 * edge)];
+      });
+      return { v, ring };
+    });
+    parts.push({
+      material: fabric,
+      bottom: floor + 434,
+      top: floor + 434 + height,
+      footprint: [
+        halfway(frontLeft, backLeft),
+        backLeft,
+        backRight,
+        halfway(frontRight, backRight),
+      ],
+      form: { shape: "loft", sections },
+    });
+  }
+  if (country) {
+    const back = s.parts[5];
+    for (const start of [0, 0.915])
+      parts.push(
+        round(
+          {
+            ...slice(back, start, start + 0.085),
+            bottom: floor + 378,
+            top: floor + 869,
+          },
+          10,
+        ),
+      );
+    parts.push(round({ ...back, bottom: floor + 844, top: floor + 890 }, 11));
+  }
+  return parts;
+}
+
 export function furnitureParts(s, style) {
   const parts = s.parts;
   if (!parts || s.kind !== "furniture" || !style) return parts;
   const deco = style === "Art Deco",
     country = style === "Country";
-  const chair = s.id.includes(":chair:");
+  if (
+    s.id.includes(":chair:") &&
+    parts.length === 6 &&
+    s.footprint.length === 4
+  )
+    return diningChair(s, deco, country);
   const bed =
     s.material === "soft" && parts.some((p) => p.material === "linen");
   const table =
@@ -88,25 +183,8 @@ export function furnitureParts(s, style) {
       return Array.from({ length: 6 }, (_, j) =>
         round({ ...slice(p, j / 6, (j + 1) / 6), bottom: p.bottom - 20 }, 6),
       );
-    if (chair && i === 5) {
-      if (country)
-        return [
-          ...Array.from({ length: 5 }, (_, j) =>
-            slice(p, 0.02 + j * 0.21, 0.14 + j * 0.21),
-          ),
-          round({ ...p, bottom: p.top - 90, top: p.top + 45 }, 10),
-        ];
-      if (deco) return flutes({ ...p, material: "soft" }, 5, 45);
-      return [
-        slice(p, 0.02, 0.09),
-        slice(p, 0.91, 0.98),
-        round({ ...p, bottom: p.bottom + 155, top: p.top - 45 }, 10),
-      ].map((q) => ({ ...q, top: p.top - 45 }));
-    }
-    if (chair && i === 0)
-      return round({ ...p, material: country ? "wood" : "soft" }, 14);
-    if ((table || chair) && i > 0 && p.bottom === s.bottom)
-      return country ? oval(p) : { ...p, material: deco ? "metal" : "dark" };
+    if (table && i > 0 && p.bottom === s.bottom)
+      return country ? oval(p) : { ...p, material: "dark" };
     if (bed && p.material === "wood" && p.top - p.bottom > 600) {
       if (deco) return flutes({ ...p, material: "soft" }, 9, 65);
       if (country)
