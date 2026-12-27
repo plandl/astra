@@ -2,6 +2,7 @@ import { wardrobeParts } from "./wardrobe.js";
 import { benchParts } from "./bench.js";
 import { deskParts } from "./desks.js";
 import { washerParts } from "./washer.js";
+import { kitchenParts } from "./kitchen.js";
 import { vehicleParts } from "./vehicles.js";
 import { houseplantParts } from "./houseplants.js";
 import { entryMatParts } from "./entry-mat.js";
@@ -175,6 +176,7 @@ export function furnitureParts(s, style) {
   if (s.material === "potted") return houseplantParts(s, style);
   if (s.desk) return deskParts(s, style);
   if (s.washer) return washerParts(s, style);
+  if (s.kitchen) return kitchenParts(s, style);
   if (s.bench) return benchParts(s, style);
   if (s.wardrobe) return wardrobeParts(s, style);
   if (s.lounger) return loungerParts(s, style);

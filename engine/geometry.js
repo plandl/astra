@@ -4,10 +4,14 @@ import { furnitureParts } from "./furniture.js";
 import {
   BufferGeometry,
   CatmullRomCurve3,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   LatheGeometry,
   Mesh,
+  Path,
+  Shape,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from "three";
 import {
@@ -48,7 +52,8 @@ function lathe(part, group) {
 
 function appendGeometry(geometry, group, x = 0, y = 0, z = 0) {
   const { position, normal } = geometry.attributes;
-  for (const i of geometry.index.array) {
+  for (let j = 0; j < (geometry.index?.count ?? position.count); j++) {
+    const i = geometry.index ? geometry.index.getX(j) : j;
     group.positions.push(
       (x + position.getX(i)) / 1000,
       (y + position.getY(i)) / 1000,
@@ -134,7 +139,26 @@ export function batches(model, style, trackPieces = false, buildings) {
           const curve = new CatmullRomCurve3(
             p.form.knots.map(({ x, y, z }) => new Vector3(x, y, z)),
           );
-          appendGeometry(new TubeGeometry(curve, 32, 7, 8), group);
+          appendGeometry(
+            new TubeGeometry(
+              curve,
+              32,
+              p.form.radius ?? 7,
+              p.form.radius ? 12 : 8,
+            ),
+            group,
+          );
+          continue;
+        }
+        if (p.form?.shape === "rim") {
+          const path = (points) => points.map(({ x, y }) => new Vector2(x, y));
+          const outline = new Shape(path(p.footprint));
+          outline.holes.push(new Path(path(p.form.hole)));
+          const g = new ExtrudeGeometry(outline, {
+            depth: p.top - p.bottom,
+            bevelEnabled: false,
+          });
+          appendGeometry(g, group, 0, 0, p.bottom);
           continue;
         }
         shaped(

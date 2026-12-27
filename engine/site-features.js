@@ -61,35 +61,41 @@ export function siteFeatures(model, plan) {
       if (below === level - 1) spaces.push(room);
     }
   }
-  const kitchens = plan.rooms
-    .filter(
-      (r) =>
-        r.roomType === "KITCHEN" ||
-        (!r.roomType &&
-          plan.rooms.some(
-            (q) =>
-              q.name === r.compound &&
-              q.roomType === "KITCHEN" &&
-              q.storey === r.storey,
-          )),
-    )
-    .map((r) => {
-      const { minX, minY, maxX, maxY } = r.bounds;
-      const polygon = rectangle(minX, minY, maxX, maxY);
-      if (r.half) {
-        const x = r.half.includes("LEFT") ? maxX : minX,
-          y = r.half.includes("TOP") ? minY : maxY;
-        polygon.splice(
-          polygon.findIndex((p) => p.x === x && p.y === y),
-          1,
-        );
-      }
-      return {
-        level:
-          r.levelIndex ?? model.storeys.findIndex((s) => s.name === r.storey),
-        polygon: anticlockwise(polygon),
-      };
-    });
+  const kitchenRooms = plan.rooms.filter(
+    (r) =>
+      r.roomType === "KITCHEN" ||
+      (!r.roomType &&
+        plan.rooms.some(
+          (q) =>
+            q.name === r.compound &&
+            q.roomType === "KITCHEN" &&
+            q.storey === r.storey,
+        )),
+  );
+  // A kitchenette may also be part of an open living space.
+  const cooking = new Set(["OVEN", "COOKTOP", "HOOD"]);
+  const roomKey = (f) => JSON.stringify([f.storey, f.room]);
+  const kitchenIds = new Set([
+    ...kitchenRooms.map((r) => roomKey({ room: r.name, storey: r.storey })),
+    ...plan.furniture.filter((f) => cooking.has(f.type)).map(roomKey),
+  ]);
+  const kitchens = kitchenRooms.map((r) => {
+    const { minX, minY, maxX, maxY } = r.bounds;
+    const polygon = rectangle(minX, minY, maxX, maxY);
+    if (r.half) {
+      const x = r.half.includes("LEFT") ? maxX : minX,
+        y = r.half.includes("TOP") ? minY : maxY;
+      polygon.splice(
+        polygon.findIndex((p) => p.x === x && p.y === y),
+        1,
+      );
+    }
+    return {
+      level:
+        r.levelIndex ?? model.storeys.findIndex((s) => s.name === r.storey),
+      polygon: anticlockwise(polygon),
+    };
+  });
   const furniture = new Map(
     plan.furniture.map((f) => [
       (f.prefix ?? "") + "furniture@" + f.location.line,
@@ -201,6 +207,19 @@ export function siteFeatures(model, plan) {
       if (item?.type === "DESK") return { ...s, desk: true };
       if (item?.type === "WASHER" && s.footprint.length === 4)
         return { ...s, washer: true };
+      if (
+        s.footprint.length === 4 &&
+        s.parts &&
+        !s.bathFixture &&
+        (cooking.has(item?.type) ||
+          (item?.type === "SINK" && kitchenIds.has(roomKey(item))))
+      )
+        return {
+          ...s,
+          kitchen: item.type,
+          hob: item.hob !== false,
+          reversed: item.setInto?.facing === "BACK",
+        };
       if (item?.type === "DISHWASHER" && s.parts) {
         // Match the continuous 40 mm stone cap on PlanDL base units.
         const top = s.bottom + FURNITURE_HEIGHTS.CABINET;
