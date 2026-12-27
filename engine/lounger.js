@@ -51,6 +51,51 @@ export function loungerParts(s, style) {
   }
   sections(seat, country ? 5 : deco ? 3 : 1);
   sections(pad, country ? 2 : 1);
+  // The head pad (two separate pads in Country) needs a rigid back
+  // and a pair of stays. Measure along the bed from the cushion hinge.
+  const span = Math.max(...back.footprint.map(along)) - near;
+  const halfWidth = Math.max(
+    ...back.footprint.map((p) => (p.y - y) * dx - (p.x - x) * dy),
+  );
+  function rail(from, to, side, radius, bottom, top, pivot) {
+    const point = (t, w) => ({
+      x: x + dx * (near + t) - dy * w,
+      y: y + dy * (near + t) + dx * w,
+    });
+    const left = side - radius,
+      right = side + radius;
+    const footprint = [
+      point(from, left),
+      point(to, left),
+      point(to, right),
+      point(from, right),
+    ];
+    parts.push(round({ footprint, bottom, top, material, hinge: pivot }, 5));
+  }
+  rail(10, span - 20, 0, halfWidth - 17, seat.bottom - 24, seat.bottom, hinge);
+  // Tilt each stay back from its foot until its top meets the inclined
+  // board 16 mm below the upholstery, regardless of the style angle.
+  const foot = span * 0.9;
+  const run = foot - (span * 0.7 * Math.cos(angle) + 16 * Math.sin(angle));
+  const rise = span * 0.7 * Math.sin(angle) - 16 * Math.cos(angle);
+  const pivot = {
+    x: hinge.x + (dx * foot) / 1000,
+    y: hinge.y + (dy * foot) / 1000,
+    z: frame.top / 1000,
+    dx: -dx,
+    dy: -dy,
+    angle: Math.atan2(rise, run),
+  };
+  for (const sign of [-1, 1])
+    rail(
+      foot - Math.hypot(run, rise),
+      foot,
+      sign * (halfWidth - 52),
+      14,
+      frame.top - 12,
+      frame.top + 12,
+      pivot,
+    );
   const pillow = pad.footprint.map((p) => {
     const t = along(p);
     const step = (t > 0 ? -near - 42 : -near - 213) - t;

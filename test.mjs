@@ -424,3 +424,67 @@ test("wall trim respects open plans, picture windows, passages and storey cuts",
     trim.dispose();
   }
 });
+
+import { siteFeatures } from "./engine/site-features.js";
+import { sitePlan } from "./engine/site-plan.js";
+import { recline } from "./engine/lounger.js";
+
+test("inclined lounger cushions rest on a supported frame in both plan axes", () => {
+  const { plan } = resolveSource(
+    readFileSync("examples/outdoor-furniture.plandl.json", "utf8"),
+  );
+  const scene = buildScene(plan);
+  const beds = siteFeatures(scene, sitePlan(plan, scene)).solids.filter(
+    (s) => s.lounger,
+  );
+  const axes = new Set();
+  for (const bed of beds)
+    for (const style of Object.keys(designs)) {
+      const parts = furnitureParts(bed, style);
+      const frame = parts[4];
+      const pad = parts.find((p) => p.hinge && p.bottom === frame.top);
+      const { dx, dy, angle, x, y, z } = pad.hinge;
+      axes.add(Math.abs(dx) > 0.5 ? "x" : "y");
+      const supports = parts.filter(
+        (p) => p.hinge && p.material === frame.material,
+      );
+      const board = supports.find((p) => p.hinge === pad.hinge);
+      assert.ok(board, style);
+      assert.equal(board.top, pad.bottom);
+      const braces = supports.filter((p) => p !== board);
+      assert.equal(braces.length, 2);
+      // Project the rendered brace ends back into the tilted board's local plane.
+      const along = (p) => (p.x - 1000 * x) * dx + (p.y - 1000 * y) * dy;
+      const run = board.footprint.map(along);
+      for (const brace of braces) {
+        const group = {
+          positions: brace.footprint.flatMap((p) => [
+            p.x / 1000,
+            p.y / 1000,
+            (brace.bottom + brace.top) / 2000,
+          ]),
+          normals: [],
+        };
+        recline(group, 0, brace.hinge);
+        const ends = [];
+        for (let i = 0; i < group.positions.length; i += 3) {
+          const [u, v, w] = group.positions.slice(i, i + 3);
+          const t = (u - x) * dx + (v - y) * dy,
+            h = w - z;
+          ends.push({
+            height: w * 1000,
+            along: 1000 * (t * Math.cos(angle) + h * Math.sin(angle)),
+            offset: 1000 * (h * Math.cos(angle) - t * Math.sin(angle)),
+          });
+        }
+        ends.sort((a, b) => a.height - b.height);
+        assert.ok(Math.abs(ends[0].height - frame.top) < 1);
+        const head = ends.at(-1);
+        assert.ok(
+          head.along > Math.min(...run) && head.along < Math.max(...run),
+        );
+        assert.ok(head.offset < 0 && head.offset >= board.bottom - board.top);
+      }
+    }
+  assert.equal(axes.size, 2);
+});
