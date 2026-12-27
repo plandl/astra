@@ -1,6 +1,7 @@
 // Development-only, opt-in browser smoke test. Each layout gets a fresh page
 // to catch startup and disposal issues. Reuse the real controls and WebGL loop.
 import { designs } from "./engine/styles.js";
+import { compactSun } from "./engine/sun-demo.js";
 const $ = (s) => document.querySelector(s);
 const tours = new URLSearchParams(location.search).get("check") === "tours";
 const key = tours ? "astra-plot-tours" : "astra-gallery-check";
@@ -118,8 +119,8 @@ export async function check({
           );
           if (
             !$("#tour[data-interrupted]") ||
-            $("#tour .pause").textContent !== "Continue" ||
-            $("#tour .stop").textContent !== "Exit"
+            $("#tour .pause").textContent.trim() !== "Continue" ||
+            $("#tour .stop").textContent.trim() !== "Exit"
           )
             fail("tour lost its interruption controls");
           v.camera.position.x += 0.4;
@@ -130,6 +131,18 @@ export async function check({
           $("#tour .pause").click();
         }
         if (mode === "exploded") v.exploded.scrub(1);
+        if (["day", "seasons", "weather"].includes(mode)) {
+          const visible = !matchMedia(compactSun).matches;
+          const panel = $(".plandl-sun-panel");
+          const expanded =
+            $(".plandl-sun-toggle").getAttribute("aria-expanded");
+          if (
+            panel.hidden ||
+            !!panel.getClientRects().length !== visible ||
+            expanded !== String(visible)
+          )
+            fail("incorrect Time & Weather presentation");
+        }
         if (mode === "seasons" || mode === "day") {
           const year = mode === "seasons";
           const slider = $(year ? ".plandl-sun-date" : ".plandl-sun-time");

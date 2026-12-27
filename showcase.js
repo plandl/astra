@@ -2,6 +2,7 @@ import { planApproach } from "./engine/tour-state.js";
 import { startTour } from "./engine/tour.js";
 import { startSeasons } from "./engine/seasons.js";
 import { startDay } from "./engine/day.js";
+import { demoSunControls } from "./engine/sun-demo.js";
 import { exteriorDemo, previewSnow } from "./engine/exterior-demo.js";
 import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
@@ -286,12 +287,14 @@ export function showcase({
           if (!v.motion.matches) v.spin();
         }
         if (mode === "weather") {
+          const restoreControls = demoSunControls(handle);
           orbit = exteriorDemo(v);
           const endOrbit = orbit.stop;
           stop = () => {
             endOrbit();
             endSnow?.();
             endSnow = undefined;
+            restoreControls();
           };
           link = request === "weather" ? "rain" : request;
           const forecast = link === "snow" ? "storm" : link;

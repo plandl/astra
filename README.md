@@ -45,10 +45,12 @@ The [Demos menu](showcase.js) opens one presentation at a time. Use the close bu
 - **Exploded view** separates the foundation, walls, furnishings and roof. From a single layer, **Back** shows all layers. Press it again to reassemble the house and return to the previous view.
 - **Scale model** orbits a tabletop miniature. Drag to take over the camera. Use **Back** or Escape to leave.
 - **Four seasons** circles the house as the calendar advances in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
-- **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Both calendar demos loop until paused or closed. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
+- **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Both calendar demos loop until paused or closed. Pause or scrub the slider to inspect shadows and room lighting.
 - Under **Weather**, choose **Fog**, **Rain**, **Storm** or **Snow** for an orbit around the house. Drag to take over the camera.
   **Snow** sets **Storm** in midwinter for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes. Leaving Snow restores the previous date unless you chose another one.
 - Under **At home**, choose **Cat**, **Coffee** or **TV** for a close-up. The seven shortcuts also work as direct links using `?demo=fog`, `rain`, `storm`, `snow`, `cat`, `coffee` or `tv`.
+
+**Day to night**, **Four seasons** and **Weather** open **Time & Weather** on desktop. On phones, tap **Time & Weather** to show or hide the controls and compass while playback continues. Choose **Outside** to leave a demo.
 
 Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
 

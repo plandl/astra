@@ -26,6 +26,7 @@ input {
   max-width: 145px;
 }
 body.basic .astra-weather,
+#scene[data-sun-collapsed] :is(.plandl-sun-panel, .plandl-north),
 .plandl-controls[data-mode="2d"] .astra-weather {
   display: none;
 }
