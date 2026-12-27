@@ -83,7 +83,7 @@
           "tall":true,
           "curtains":true
         },
-        "table":{"wall":"top","offset":1200,"padding":1100,"width":1800},
+        "table":{"wall":"top","offset":1200,"padding":1100,"width":1800,"flowers":true},
         "sofa:1:Living:Chaise":{"wall":"top","offset":5800,"padding":200,"width":2800,"chaise":"end"},
         "sofa:1:Living:Compact":{"wall":"top","offset":5800,"padding":200,"width":2000}
       },

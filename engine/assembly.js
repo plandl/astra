@@ -80,7 +80,8 @@ export function assemble(v, layout, overlay, backwards) {
     }
     groups.get(key).parent.add(node);
   }
-  group(0, "furnish", v.dining);
+  const decor = [...(v.dining?.children ?? [])];
+  for (const item of decor) group(item.userData.storey, "furnish", item);
   for (const b of v.buckets) group(b.storey, b.phase, b.mesh);
   for (const door of v.doors) {
     group(door.solid.storey, "shell", door.leaf);
@@ -122,6 +123,7 @@ export function assemble(v, layout, overlay, backwards) {
         for (const child of [...parent.children]) v.scene.add(child);
         parent.removeFromParent();
       }
+      for (const item of decor) v.dining.add(item);
       grow(1);
       for (const [object, visible] of hidden) object.visible = visible;
       if (v.garden) v.garden.scale.z = 1;

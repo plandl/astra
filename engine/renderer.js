@@ -1,5 +1,5 @@
 import { bathroomModel } from "./bathroom.js";
-import { diningDecor } from "./dining.js";
+import { diningDecor, diningModel } from "./dining.js";
 import { bakeShadows } from "./shadows.js";
 import {
   skyLight,
@@ -201,7 +201,13 @@ export class Studio extends Interaction {
       );
     if (this.detail) {
       this.clearOrnaments();
-      this.dining = diningDecor(name, this.site.matrix, this.lighting);
+      this.dining = diningDecor(
+        name,
+        this.site.matrix,
+        this.lighting,
+        this.model.decor,
+      );
+      this.showDecor();
       this.scene.add(this.dining);
       this.ornaments = ornaments(this.site.local, name);
       this.ornaments.applyMatrix4(this.site.matrix);
@@ -209,6 +215,16 @@ export class Studio extends Interaction {
       this.ornaments.visible = this.detail.visible;
     }
     this.render();
+  }
+  showDecor() {
+    if (!this.dining) return;
+    const cut = cutStorey(
+      this.model.storeys.length,
+      this.options?.storey,
+      this.isWalking,
+    );
+    for (const group of this.dining.children)
+      group.visible = group.userData.storey <= cut;
   }
   clearOrnaments() {
     this.dining?.dispose();
@@ -265,7 +281,8 @@ export class Studio extends Interaction {
   show(model, options = this.options, reset = false) {
     const first = !this.model;
     this.clearModel();
-    if (this.plan) model = bathroomModel(model, this.plan);
+    if (this.plan)
+      model = diningModel(bathroomModel(model, this.plan), this.plan);
     this.model = model;
     this.masks.setCovers(
       coverGrid(
@@ -339,6 +356,7 @@ export class Studio extends Interaction {
       if (this.season !== season) b.plant?.apply(season);
     }
     this.season = season;
+    this.showDecor();
     for (const door of this.doors) {
       door.shown = door.solid.storey <= cut;
       for (const m of door.meshes)

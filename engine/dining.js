@@ -1,3 +1,4 @@
+import { tableFlowers } from "@plandl/core/geometry";
 import * as T from "three";
 import { lightMaterials } from "./lighting.js";
 
@@ -295,14 +296,70 @@ function textile(style) {
   });
 }
 
-// The sample's dining area uses the same local frame as the window reveals.
-export function diningDecor(style, matrix, lighting) {
+// PlanDL appends its vase and stems to the tabletop solid. Use that vase
+// as the placement marker, keeping the compiler model intact for comparison.
+export function diningModel(model, plan) {
+  const tables = new Map(
+    plan.furniture
+      .filter((f) => f.type === "TABLE")
+      .map((f) => ["furniture@" + f.location.line, f]),
+  );
+  const decor = [];
+  const solids = model.solids.map((s) => {
+    const table = tables.get(s.id);
+    if (!table || !s.parts) return s;
+    const start = table.flowers
+      ? s.parts.findIndex((p) => p.material === "pot" && p.bottom === s.top)
+      : -1;
+    const center = (points) =>
+      points
+        .reduce((a, p) => a.add(new T.Vector3(p.x, p.y, 0)), new T.Vector3())
+        .multiplyScalar(0.001 / points.length);
+    if (start >= 0) {
+      const base = s.parts[start];
+      const position = center(base.footprint);
+      position.z = base.bottom / 1000;
+      decor.push({
+        type: "bouquet",
+        position,
+        storey: s.storey,
+        scale: tableFlowers(table.width, table.depth) / 300,
+      });
+    }
+    if (
+      table.room === "Living" &&
+      table.storey === "Ground" &&
+      table.depth >= 700
+    ) {
+      const [a, b, d] = s.footprint;
+      const position = center(s.footprint);
+      position.z = s.bottom / 1000 + 0.006;
+      decor.push({
+        type: "rug",
+        position,
+        storey: s.storey,
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+        width: Math.hypot(b.x - a.x, b.y - a.y) / 1000 + 1.62,
+        depth: Math.hypot(d.x - b.x, d.y - b.y) / 1000 + 1.65,
+      });
+    }
+    return start < 0 ? s : { ...s, parts: s.parts.slice(0, start) };
+  });
+  return { ...model, solids, decor };
+}
+
+export function diningDecor(style, matrix, lighting, decor) {
   const root = new T.Group(),
+    gallery = new T.Group(),
     materials = new Map();
+  gallery.applyMatrix4(matrix);
+  gallery.userData.storey = 0;
+  root.add(gallery);
   const deco = style === "Art Deco",
     country = style === "Country";
   const [cream, green, clay, gold, ink] = palettes[style];
   function mat(key, color, options = {}) {
+    if (materials.has(key)) return materials.get(key);
     const m = new T.MeshStandardMaterial({
       color,
       roughness: 0.76,
@@ -319,15 +376,18 @@ export function diningDecor(style, matrix, lighting) {
     parent.add(m);
     return m;
   }
-  const rug = put(
-    root,
-    new T.BoxGeometry(3.42, 2.55, 0.012),
-    mat("floor", "white", { map: textile(style), roughness: 1 }),
-    2.15,
-    9.2,
-    0.006,
-  );
-  rug.castShadow = false;
+  for (const item of decor.filter((d) => d.type === "rug")) {
+    const rug = put(
+      root,
+      new T.BoxGeometry(item.width, item.depth, 0.012),
+      materials.get("floor") ??
+        mat("floor", "white", { map: textile(style), roughness: 1 }),
+      ...item.position.toArray(),
+    );
+    rug.rotation.z = item.angle;
+    rug.userData.storey = item.storey;
+    rug.castShadow = false;
+  }
   const trim = mat("trim", deco ? gold : country ? "#845335" : ink, {
     metalness: deco ? 0.52 : 0.06,
     roughness: 0.38,
@@ -341,7 +401,7 @@ export function diningDecor(style, matrix, lighting) {
     const frame = new T.Group();
     frame.position.set(x, y, 1.56);
     frame.rotation.z = i === 2 ? 0 : Math.PI / 2;
-    root.add(frame);
+    gallery.add(frame);
     const h = w * 1.375;
     put(
       frame,
@@ -369,141 +429,152 @@ export function diningDecor(style, matrix, lighting) {
     );
     canvas.rotation.x = Math.PI / 2;
   }
-  const bunch = new T.Group();
-  root.add(bunch);
-  bunch.position.set(2.15, 9.2, 0.752);
-  const profile = deco
-    ? [
-        [0, 0],
-        [0.085, 0],
-        [0.085, 0.02],
-        [0.06, 0.026],
-        [0.1, 0.16],
-        [0.1, 0.18],
-        [0.056, 0.207],
-        [0.056, 0.235],
-      ]
-    : country
+  for (const item of decor.filter((d) => d.type === "bouquet")) {
+    const bunch = new T.Group();
+    root.add(bunch);
+    bunch.position.copy(item.position);
+    bunch.scale.setScalar(item.scale);
+    bunch.userData.storey = item.storey;
+    const profile = deco
       ? [
           [0, 0],
-          [0.069, 0],
-          [0.104, 0.064],
-          [0.102, 0.118],
-          [0.066, 0.174],
-          [0.047, 0.18],
-          [0.05, 0.202],
-          [0.058, 0.207],
+          [0.085, 0],
+          [0.085, 0.02],
+          [0.06, 0.026],
+          [0.1, 0.16],
+          [0.1, 0.18],
+          [0.056, 0.207],
+          [0.056, 0.235],
         ]
-      : [
-          [0, 0],
-          [0.062, 0],
-          [0.094, 0.046],
-          [0.096, 0.116],
-          [0.078, 0.172],
-          [0.04, 0.2],
-          [0.04, 0.245],
-        ];
-  const vase = new T.LatheGeometry(
-    profile.map(([x, y]) => new T.Vector2(x, y)),
-    deco ? 12 : 40,
-  );
-  vase.rotateX(Math.PI / 2);
-  put(
-    bunch,
-    vase,
-    mat("ceramic", deco ? green : country ? cream : clay, {
-      roughness: 0.29,
-      flatShading: deco,
-      side: T.DoubleSide,
-    }),
-    0,
-    0,
-    0,
-  );
-  const [radius, height] = profile.at(-1);
-  put(bunch, new T.TorusGeometry(radius, 0.005, 8, 40), trim, 0, 0, height);
-  const petals = [];
-  function bud(p, axis, r, length, color) {
-    const q = new T.Quaternion().setFromUnitVectors(
-      new T.Vector3(0, 0, 1),
-      axis.clone().normalize(),
+      : country
+        ? [
+            [0, 0],
+            [0.069, 0],
+            [0.104, 0.064],
+            [0.102, 0.118],
+            [0.066, 0.174],
+            [0.047, 0.18],
+            [0.05, 0.202],
+            [0.058, 0.207],
+          ]
+        : [
+            [0, 0],
+            [0.062, 0],
+            [0.094, 0.046],
+            [0.096, 0.116],
+            [0.078, 0.172],
+            [0.04, 0.2],
+            [0.04, 0.245],
+          ];
+    const vase = new T.LatheGeometry(
+      profile.map(([x, y]) => new T.Vector2(x, y)),
+      deco ? 12 : 40,
     );
-    petals.push([
-      new T.Matrix4().compose(p, q, new T.Vector3(r, r * 0.72, length)),
-      new T.Color(color),
-    ]);
-  }
-  const up = new T.Vector3(0, 0, 1);
-  const count = deco ? 11 : country ? 17 : 7;
-  for (let i = 0; i < count; i++) {
-    const a = i * 2.4,
-      f = Math.sqrt(i / count);
-    const radial = new T.Vector3(Math.cos(a), Math.sin(a), 0);
-    const center = radial.clone().multiplyScalar(f * (country ? 0.215 : 0.165));
-    center.z = height + 0.29 - f * 0.148 + 0.044 * Math.sin(i * 7);
-    const base = new T.Vector3(0, 0, height - 0.055);
-    const stem = center.clone().sub(base);
-    bud(
-      base.clone().lerp(center, 0.5),
-      stem,
-      0.004,
-      stem.length() * 0.54,
-      "#36613b",
+    vase.rotateX(Math.PI / 2);
+    put(
+      bunch,
+      vase,
+      mat("ceramic", deco ? green : country ? cream : clay, {
+        roughness: 0.29,
+        flatShading: deco,
+        side: T.DoubleSide,
+      }),
+      0,
+      0,
+      0,
     );
-    const leaf = radial
-      .clone()
-      .multiplyScalar(0.077)
-      .addScaledVector(up, 0.058);
-    bud(
-      base.clone().lerp(center, 0.47).add(leaf),
-      leaf,
-      0.026,
-      0.104,
-      i % 2 ? "#466f3b" : "#72904a",
-    );
-    const axis = radial
-      .clone()
-      .multiplyScalar(f)
-      .addScaledVector(up, 0.58)
-      .normalize();
-    const tangent = new T.Vector3(-radial.y, radial.x, 0);
-    const bitangent = new T.Vector3().crossVectors(axis, tangent);
-    const color = country
-      ? [cream, "#edb342", "#e57247"][i % 3]
-      : deco
-        ? [cream, "#e88c83", "#c65056"][i % 3]
-        : i % 2
-          ? "#fff2d6"
-          : "#fc9057";
-    const n = deco ? 15 : country ? 9 : 6;
-    for (let j = 0; j < n; j++) {
-      const theta = (j * tau) / n;
-      const dir = tangent
-        .clone()
-        .multiplyScalar(Math.cos(theta))
-        .addScaledVector(bitangent, Math.sin(theta));
-      const p = center
-        .clone()
-        .addScaledVector(dir, country ? 0.023 : 0.019)
-        .addScaledVector(axis, 0.012);
-      dir.addScaledVector(axis, country ? 0.16 : deco ? 0.55 : 1.6);
-      bud(p, dir, country ? 0.012 : 0.021, country ? 0.024 : 0.032, color);
+    const [radius, height] = profile.at(-1);
+    put(bunch, new T.TorusGeometry(radius, 0.005, 8, 40), trim, 0, 0, height);
+    const petals = [];
+    function bud(p, axis, r, length, color) {
+      const q = new T.Quaternion().setFromUnitVectors(
+        new T.Vector3(0, 0, 1),
+        axis.clone().normalize(),
+      );
+      petals.push([
+        new T.Matrix4().compose(p, q, new T.Vector3(r, r * 0.72, length)),
+        new T.Color(color),
+      ]);
     }
-    bud(center.clone().addScaledVector(axis, 0.021), axis, 0.014, 0.013, gold);
+    const up = new T.Vector3(0, 0, 1);
+    const count = deco ? 11 : country ? 17 : 7;
+    for (let i = 0; i < count; i++) {
+      const a = i * 2.4,
+        f = Math.sqrt(i / count);
+      const radial = new T.Vector3(Math.cos(a), Math.sin(a), 0);
+      const center = radial
+        .clone()
+        .multiplyScalar(f * (country ? 0.215 : 0.165));
+      center.z = height + 0.29 - f * 0.148 + 0.044 * Math.sin(i * 7);
+      const base = new T.Vector3(0, 0, height - 0.055);
+      const stem = center.clone().sub(base);
+      bud(
+        base.clone().lerp(center, 0.5),
+        stem,
+        0.004,
+        stem.length() * 0.54,
+        "#36613b",
+      );
+      const leaf = radial
+        .clone()
+        .multiplyScalar(0.077)
+        .addScaledVector(up, 0.058);
+      bud(
+        base.clone().lerp(center, 0.47).add(leaf),
+        leaf,
+        0.026,
+        0.104,
+        i % 2 ? "#466f3b" : "#72904a",
+      );
+      const axis = radial
+        .clone()
+        .multiplyScalar(f)
+        .addScaledVector(up, 0.58)
+        .normalize();
+      const tangent = new T.Vector3(-radial.y, radial.x, 0);
+      const bitangent = new T.Vector3().crossVectors(axis, tangent);
+      const color = country
+        ? [cream, "#edb342", "#e57247"][i % 3]
+        : deco
+          ? [cream, "#e88c83", "#c65056"][i % 3]
+          : i % 2
+            ? "#fff2d6"
+            : "#fc9057";
+      const n = deco ? 15 : country ? 9 : 6;
+      for (let j = 0; j < n; j++) {
+        const theta = (j * tau) / n;
+        const dir = tangent
+          .clone()
+          .multiplyScalar(Math.cos(theta))
+          .addScaledVector(bitangent, Math.sin(theta));
+        const p = center
+          .clone()
+          .addScaledVector(dir, country ? 0.023 : 0.019)
+          .addScaledVector(axis, 0.012);
+        dir.addScaledVector(axis, country ? 0.16 : deco ? 0.55 : 1.6);
+        bud(p, dir, country ? 0.012 : 0.021, country ? 0.024 : 0.032, color);
+      }
+      bud(
+        center.clone().addScaledVector(axis, 0.021),
+        axis,
+        0.014,
+        0.013,
+        gold,
+      );
+    }
+    const flowers = new T.InstancedMesh(
+      new T.SphereGeometry(1, 10, 7),
+      mat("petals", "white"),
+      petals.length,
+    );
+    petals.forEach(([m, c], i) => {
+      flowers.setMatrixAt(i, m);
+      flowers.setColorAt(i, c);
+    });
+    flowers.castShadow = true;
+    flowers.receiveShadow = true;
+    bunch.add(flowers);
   }
-  const flowers = new T.InstancedMesh(
-    new T.SphereGeometry(1, 10, 7),
-    mat("petals", "white"),
-    petals.length,
-  );
-  petals.forEach(([m, c], i) => {
-    flowers.setMatrixAt(i, m);
-    flowers.setColorAt(i, c);
-  });
-  flowers.castShadow = true;
-  flowers.receiveShadow = true;
-  bunch.add(flowers);
-  root.applyMatrix4(matrix);
   lightMaterials(materials, lighting);
   root.dispose = () => {
     root.removeFromParent();

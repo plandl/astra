@@ -160,7 +160,8 @@ import { furnitureParts } from "./engine/furniture.js";
 import { project } from "./engine/shadows.js";
 
 const sample = resolveSource(readFileSync("house.json", "utf8")).plan;
-const home = buildScene(sample);
+import { diningModel } from "./engine/dining.js";
+const home = diningModel(buildScene(sample), sample);
 const frame = siteFrame(home).matrix;
 test("room profiles include the open kitchen, two living pendants and eight bedside lamps", () => {
   const lights = layoutLights(sample, home, frame);
@@ -317,4 +318,46 @@ test("chair backs land on the frame with no seat overhang behind the upholstery"
       );
     }
   }
+});
+
+test("table flowers follow the compiled table without duplicating the native vase", () => {
+  const raw = JSON.parse(readFileSync("house.json", "utf8"));
+  const table = raw["plan:House"]["storey:Ground"]["room:Living"].table;
+  assert.equal(table.flowers, true);
+  table.offset += 200;
+  for (const turn of [0, 1, 2, 3]) {
+    const plan = resolveSource(
+      orientPlan(JSON.stringify(raw), turn, true),
+    ).plan;
+    const scene = buildScene(plan);
+    const model = diningModel(scene, plan);
+    const bouquets = model.decor.filter((d) => d.type === "bouquet");
+    assert.equal(bouquets.length, 1);
+    const pot = scene.solids.find((s) =>
+      s.parts?.some((p) => p.material === "pot"),
+    );
+    assert.ok(pot);
+    const center = pot.footprint
+      .reduce(
+        (sum, p) => sum.add(new Vector3(p.x, p.y, pot.top)),
+        new Vector3(),
+      )
+      .multiplyScalar(0.001 / pot.footprint.length);
+    assert.ok(bouquets[0].position.distanceTo(center) < 1e-6);
+    const rug = model.decor.find((d) => d.type === "rug");
+    assert.ok(
+      Math.hypot(rug.position.x - center.x, rug.position.y - center.y) < 1e-6,
+    );
+    const styled = model.solids.find((s) => s.id === pot.id);
+    assert.equal(styled.parts.length, 6);
+    assert.ok(pot.parts.length > styled.parts.length);
+  }
+  delete table.flowers;
+  const plain = resolveSource(JSON.stringify(raw)).plan;
+  const plainModel = diningModel(buildScene(plain), plain);
+  assert.deepEqual(
+    plainModel.decor.map((d) => d.type),
+    ["rug"],
+  );
+  assert.ok(Math.abs(plainModel.decor[0].position.x - 2.35) < 1e-6);
 });
