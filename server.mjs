@@ -22,7 +22,18 @@ const bundle = await build({
     },
   ],
 });
+const routeWorker = await build({
+  entryPoints: ["engine/route-worker.js"],
+  bundle: true,
+  write: false,
+  platform: "browser",
+  minify: true,
+});
 const routes = new Map([
+  [
+    "/route-worker.js",
+    ["text/javascript", routeWorker.outputFiles[0].contents],
+  ],
   ["/", ["text/html; charset=utf-8", await readFile("index.html")]],
   [
     "/viewer.css",
@@ -30,7 +41,7 @@ const routes = new Map([
   ],
   ["/app.js", ["text/javascript", bundle.outputFiles[0].contents]],
 ]);
-const port = 4317;
+const port = Number(process.env.PORT ?? 4317);
 createServer((req, res) => {
   const path = new URL(req.url, "http://127.0.0.1").pathname;
   if (req.method !== "GET" || !routes.has(path))

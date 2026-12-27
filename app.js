@@ -1,3 +1,4 @@
+import { startTour } from "./engine/tour.js";
 import { reviewState, reviews } from "./review.js";
 import { resolveSource } from "@plandl/core";
 import examples from "./examples/index.json";
@@ -208,12 +209,14 @@ function shot(look) {
     fov: 38,
   };
 }
+let stopTour;
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
+  $(".styles").hidden = plan || !!stopTour;
   $("#lighting").hidden = plan;
   if (plan) closeLights();
   $("#build").innerHTML = plan
-    ? "Build in 3D <span>↗</span>"
+    ? "3D Build <span>↗</span>"
     : "<span>↙</span> Floor plan";
 }
 function sheet() {
@@ -359,8 +362,38 @@ if (original) {
       viewer.set(viewer.options);
     };
   }
-  $("#build").onclick = () =>
-    switchView(handle.state().mode === "2d" ? "outside" : "plan");
+  $("#build").onclick = async () => {
+    if (moving) return;
+    if (handle.state().mode !== "2d") return switchView("plan");
+    await switchView("outside");
+    if (
+      !viewer?.model ||
+      handle.state().mode !== "3d" ||
+      $("#message").textContent
+    )
+      return;
+    document.body.classList.add("touring");
+    stopTour = startTour(viewer, $("#tour"), (message) => {
+      stopTour = undefined;
+      document.body.classList.remove("touring");
+      $("#message").textContent = message;
+      sync();
+    });
+    sync();
+  };
+  function takeControl(e) {
+    if (!stopTour || e.target.closest("#tour")) return;
+    if (
+      e.type === "keydown" &&
+      !/^(Escape|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|[wasdWASD])$/.test(
+        e.key,
+      )
+    )
+      return;
+    stopTour();
+  }
+  for (const event of ["pointerdown", "wheel", "keydown", "click"])
+    document.addEventListener(event, takeControl, true);
   $("#replay").onclick = async () => {
     if (moving) return;
     if (handle.state().mode === "3d") {

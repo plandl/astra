@@ -205,3 +205,22 @@ test("neighbour grass has one visible surface and preserves walk boundaries", ()
     assert.equal(depth(s.visualFootprint), 12000);
   }
 });
+
+import { tourRoute } from "./engine/route.js";
+import { stroll } from "./engine/tour.js";
+test("3D Build walks the demo from outside through the hall and every room upstairs and down", () => {
+  const [plan, model] = scene(fs.readFileSync("house.json", "utf8"));
+  const route = tourRoute(model, plan.rooms);
+  assert.deepEqual(route.missing, []);
+  assert.equal(route.legs.length, 15);
+  assert.equal(route.legs[0].label, "Hall");
+  assert.ok(route.start.y < model.entrances[0].y);
+  let pose = route.start;
+  for (const leg of route.legs) {
+    const motion = stroll(leg, pose);
+    for (let t = 0; t < motion.duration; t += 0.1)
+      finite(Object.values(motion.pose(t)));
+    pose = motion.pose(motion.duration);
+  }
+  assert.equal(pose.z, model.storeys[1].elevation);
+});

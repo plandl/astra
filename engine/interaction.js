@@ -978,12 +978,11 @@ export class Interaction {
    */
   aimDoors(walking, instant) {
     for (const door of this.doors) {
-      door.target = this.doorStates.isOpen(
-        door.key,
-        walking && opensForWalkers(door.solid),
-      )
-        ? 1
-        : 0;
+      door.target =
+        (this.touring && walking && opensForWalkers(door.solid)) ||
+        this.doorStates.isOpen(door.key, walking && opensForWalkers(door.solid))
+          ? 1
+          : 0;
       this.walking?.world.shut(door.solid, door.target < 1);
       if (instant) {
         door.openness = door.target;

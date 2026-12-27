@@ -461,6 +461,45 @@
         padding: 4px;
       }
     }
+    .styles[hidden],
+    #tour[hidden],
+    body.touring .plandl-hint {
+      display: none !important;
+    }
+    #tour {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 94vw;
+    }
+    #tour output {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 10px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      max-width: 36vw;
+    }
+    #tour button:hover {
+      background: #ecf1ef;
+    }
+    #tour button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    body.touring #build {
+      display: none;
+    }
+    @media (max-width: 615px) {
+      #tour button {
+        padding: 8px 6px;
+      }
+      #tour output {
+        padding: 0 3px;
+        font-size: 12px;
+      }
+    }
   </style>
   <div id="scene"></div>
   <header>
@@ -495,11 +534,18 @@
   <div id="message" role="status"></div>
   <footer>
     <div
+      hidden
       class="panel styles"
       role="group"
       aria-label="Architectural style"
     ></div>
-    <button id="build">Build in 3D <span>↗</span></button>
+    <section id="tour" hidden class="panel" aria-label="House tour">
+      <output aria-live="polite"></output>
+      <button class="pause">Pause</button>
+      <button class="next">Next room</button>
+      <button class="stop">Stop</button>
+    </section>
+    <button id="build">3D Build <span>↗</span></button>
   </footer>
   <script src="/app.js"></script>
 </html>
