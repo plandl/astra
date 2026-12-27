@@ -1,3 +1,4 @@
+import { gateLeaves } from "./gates.js";
 // The viewer already resolved rotation, mirroring, option groups and referenced
 // houses. Retain that exact plan alongside the scene, without parsing it again.
 import { buildScene as compile } from "@plandl/3d";
@@ -12,6 +13,7 @@ export function buildScene(plan, options) {
     const heights = new Map(
       edges.map((e) => [e.index, e.beyond === "ROAD" ? 1200 : 1800]),
     );
+    const openings = new Map(gates.map((g) => ["gate@" + g.location.line, g]));
     const tops = new Map(
       gates.map((g) => ["gate@" + g.location.line, heights.get(g.edge)]),
     );
@@ -34,7 +36,9 @@ export function buildScene(plan, options) {
         const existing = posts.get(key);
         if (existing && existing.top >= top) continue;
         posts.set(key, { ...s, top });
-      } else solids.push({ ...s, top });
+      } else if (openings.has(s.id))
+        solids.push(...gateLeaves({ ...s, top }, openings.get(s.id)));
+      else solids.push({ ...s, top });
     }
     model.solids = solids.concat([...posts.values()]);
   }

@@ -22,7 +22,7 @@ The [language](https://plandl.org/spec.txt) and [add-ons](https://plandl.org/add
 | Garage, car and carport | Vehicle and roof parts | Blue-grey paint | Deep green paint | Red paint |
 | Other furniture, options and sites | Compiler forms and chosen variants | Modern material palette | Deco material palette | Country material palette |
 
-Both viewers use 1.20 m fences and gates along ROAD edges and 1.80 m elsewhere. Posts project 100 mm above the fence and gates clear the ground by 50 mm. These visual defaults do not certify local code compliance. Stair and terrace railings keep their original heights.
+Both viewers use 1.20 m fences and gates along ROAD edges and 1.80 m elsewhere. Posts project 100 mm above the fence and gates clear the ground by 50 mm. These visual defaults do not certify local code compliance. Gates at least 3 m wide have paired inward-opening leaves. Narrower gates have a single leaf. Stair and terrace railings keep their original heights.
 
 A tree keeps its species, location, nominal spread and height. Road markings, paving joints, crops, woodland and neighbouring houses illustrate the declared surroundings. These distant objects have no collision or sun-study authority. Their designs are illustrative. Raised and curved terrain, decorative borders and arbitrary external plan retrieval are outside this viewer's scope.
 

@@ -1,6 +1,7 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  driveway: ["sauna-pool-garage", [5100, -5100, 1800], [4200, 0, 900]],
   pool: ["sauna-pool-garage", [17700, 26600, 4200], [12800, 22200, 0]],
   loungers: ["sauna-pool-garage", [16700, 21000, 1480], [14400, 18500, 360]],
   trees: ["garden-plants", [6500, 1200, 2450], [3950, 8500, 3200]],

@@ -1,3 +1,4 @@
+import { doorGroup, doorKey } from "./node_modules/@plandl/3d/dist/doors.js";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -154,12 +155,32 @@ test("road fences and gates are 1.2 m, all other edges 1.8 m", () => {
       }
     }
     for (const gate of p.plot.gates) {
-      const g = m.solids.find((s) => s.id === "gate@" + gate.location.line),
-        h = height(gate.edge);
-      assert.equal(g.top, h);
-      assert.equal(g.bottom, 50);
-      for (const pieces of [g.parts, g.open])
-        assert.equal(Math.max(...pieces.map((p) => p.top)), h);
+      const leaves = m.solids.filter(
+        (s) => doorGroup(s) === "gate@" + gate.location.line,
+      );
+      assert.equal(leaves.length, gate.width >= 3000 ? 2 : 1);
+      const h = height(gate.edge);
+      for (const g of leaves) {
+        assert.equal(g.top, h);
+        assert.equal(g.bottom, 50);
+        for (const pieces of [g.parts, g.open])
+          assert.equal(Math.max(...pieces.map((p) => p.top)), h);
+        const pivot = g.hinge.pivot;
+        const reach = Math.max(
+          ...g.open[0].footprint.map(
+            (p) =>
+              (p.x - pivot.x) * gate.inward.x + (p.y - pivot.y) * gate.inward.y,
+          ),
+        );
+        assert.ok(Math.abs(reach - (gate.width / leaves.length - 12)) < 1);
+      }
+      if (leaves.length === 2) {
+        const [left, right] = leaves;
+        assert.notEqual(doorKey(left), doorKey(right));
+        assert.equal(left.hinge.angle, -right.hinge.angle);
+        assert.deepEqual(left.hinge.pivot, gate.start);
+        assert.deepEqual(right.hinge.pivot, gate.end);
+      }
     }
   }
 });
