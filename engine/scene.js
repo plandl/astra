@@ -1,3 +1,4 @@
+import { indexPlotBasements } from "./plot-levels.js";
 import { gateLeaves } from "./gates.js";
 // The viewer already resolved rotation, mirroring, option groups and referenced
 // houses. Retain that exact plan alongside the scene, without parsing it again.
@@ -6,6 +7,7 @@ export * from "@plandl/3d";
 
 export function buildScene(plan, options) {
   const model = compile(plan, options);
+  indexPlotBasements(model, plan);
   // Both renderers, collision handling and the sun study use this scene.
   // Only plot boundaries change. Terrace and stair railings keep their heights.
   if (plan.plot) {

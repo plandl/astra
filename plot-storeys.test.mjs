@@ -9,6 +9,9 @@ import {
   storeyChoices,
   syncStoreyPicker,
   walkPlan,
+  groundIndex,
+  storeyIndex,
+  walkStoreys,
 } from "./engine/plot-storeys.js";
 import {
   nearestPanel,
@@ -90,3 +93,87 @@ for (const house of catalog.filter((h) => h.storeys === 2)) {
     assert.notEqual(world.standAt(x, y, 0), upstairs.z);
   });
 }
+
+function picker(plan) {
+  return {
+    value: "",
+    options: [
+      { value: "", text: "All storeys" },
+      ...storeyChoices(plan).map(({ value, label }) => ({
+        value,
+        text: label,
+      })),
+    ],
+  };
+}
+
+test("a plot starts on ground and remembers an explicit All storeys or loft choice", () => {
+  const plan = load("barn-loft");
+  const select = picker(plan);
+  const control = {};
+  assert.equal(syncStoreyPicker(select, control, plan, false), "0");
+  assert.equal(select.value, "0");
+  select.value = "";
+  assert.equal(syncStoreyPicker(select, control, plan, false), undefined);
+  select.value = "1";
+  assert.equal(syncStoreyPicker(select, control, plan, false), "1");
+  // Removing and reapplying Plot changes the names, not the chosen level.
+  const standalone = load("barn-loft", false);
+  select.options = picker(standalone).options;
+  assert.equal(syncStoreyPicker(select, control, standalone, false), "Upper");
+  select.options = picker(plan).options;
+  assert.equal(syncStoreyPicker(select, control, plan, false), "1");
+});
+
+test("basement garage plot offers the same floor indices in 2D, 3D and Walk", () => {
+  const { plan } = resolveSource(
+    readFileSync("examples/basement-garage.plandl.json", "utf8"),
+  );
+  const select = picker(plan);
+  const control = {};
+  assert.equal(syncStoreyPicker(select, control, plan, false), "1");
+  assert.equal(control.hidden, false);
+  assert.equal(groundIndex(plan), 1);
+  assert.deepEqual(
+    storeyChoices(plan).map((c) => c.label),
+    ["Basement", "Ground floor"],
+  );
+  assert.deepEqual(walkStoreys(plan, "House"), [
+    { index: 0, label: "Basement" },
+    { index: 1, label: "Ground floor" },
+  ]);
+  const ground = renderSvg(plan, { ...options, storey: select.value });
+  assert.match(ground, />Living room</);
+  assert.doesNotMatch(ground, />Garage</);
+  select.value = "0";
+  const basement = renderSvg(plan, {
+    ...options,
+    storey: syncStoreyPicker(select, control, plan, false),
+  });
+  assert.match(basement, />Garage</);
+  assert.doesNotMatch(basement, />Living room</);
+  assert.equal(storeyIndex(plan, select.value), 0);
+  assert.equal(walkPlan(plan).storeys[0].name, select.value);
+  assert.deepEqual(
+    sheetFrame(basement, plan.grid),
+    sheetFrame(ground, plan.grid),
+  );
+  const model = buildScene(plan);
+  const world = new WalkWorld(model);
+  assert.equal(model.groundStorey, 1);
+  for (const collection of [
+    model.solids,
+    model.glows,
+    model.mirrors,
+    model.lamps,
+    model.beams,
+    model.festive,
+  ])
+    for (const part of collection)
+      assert.ok(model.storeys[part.storey], part.id);
+  for (const [i, z] of [-2600, 0].entries()) {
+    const spot = world.start(i, "House");
+    assert.equal(spot.z, z);
+    assert.equal(world.standAt(spot.x, spot.y, i), z);
+  }
+});

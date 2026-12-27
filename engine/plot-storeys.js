@@ -1,27 +1,91 @@
-// The stock viewer exposes a site's levels only in 3D. Use those exact
-// choices for the floor picker and the 2D press, without changing the
-// resolved plan the model, sun study and collision checks receive.
 import { renderSvg as draw } from "@plandl/svg";
 import { storeyPlan } from "@plandl/core";
 import { connectWalkPress as connect } from "../node_modules/@plandl/viewer/dist/walk-press.js";
 import {
-  storeyChoices,
+  storeyChoices as nativeChoices,
   syncStoreyPicker as sync,
 } from "../node_modules/@plandl/viewer/dist/storey-picker.js";
-export {
-  storeyChoices,
-  storeyIndex,
-} from "../node_modules/@plandl/viewer/dist/storey-picker.js";
+import {
+  onlyHouse,
+  walkHouses,
+  walkStoreys as nativeWalkStoreys,
+} from "../node_modules/@plandl/viewer/dist/walk-choices.js";
+import { atStorey, groundIndex } from "./plot-levels.js";
+export { groundIndex, onlyHouse, walkHouses };
 
-export function syncStoreyPicker(select, control, plan, threeD) {
-  return sync(select, control, plan, threeD || !!plan.plans?.length);
+export function storeyChoices(plan) {
+  const choices = nativeChoices(plan);
+  if (!plan.plans?.length) return choices;
+  const ground = groundIndex(plan);
+  if (!ground) return choices;
+  const levels = [];
+  for (let relative = -ground; relative < 0; relative++) {
+    const labels = new Set();
+    for (const p of plan.plans) {
+      const floor = atStorey(p.plan, relative);
+      if (floor) labels.add(floor.label ?? floor.name);
+    }
+    levels.push(labels.size === 1 ? [...labels][0] : "Basement " + -relative);
+  }
+  if (!choices.length) {
+    const house = plan.plans.find((p) => groundIndex(p.plan));
+    const level = atStorey(house.plan, 0);
+    levels.push(level.label ?? level.name);
+  } else levels.push(...choices.map((c) => c.label));
+  return levels.map((label, i) => ({ value: String(i), label }));
+}
+
+export function storeyIndex(plan, value) {
+  if (!value) return undefined;
+  const index = storeyChoices(plan).findIndex((c) => c.value === value);
+  return index < 0 ? undefined : index;
+}
+
+export function walkStoreys(plan, house) {
+  if (!plan.plans?.length || !groundIndex(plan))
+    return nativeWalkStoreys(plan, house);
+  const child = plan.plans.find(
+    (p) => p.name === (house ?? onlyHouse(plan)),
+  )?.plan;
+  if (!child || !(child.storeys?.length > 1)) return [];
+  const shift = groundIndex(plan) - groundIndex(child);
+  return child.storeys.map((s, i) => ({
+    index: i + shift,
+    label: s.label ?? s.name,
+  }));
 }
 
 export function walkPlan(plan) {
   if (!plan?.plans?.length) return plan;
   const choices = storeyChoices(plan);
   if (!choices.length) return plan;
-  return { ...plan, storeys: choices.map(({ value }) => ({ name: value })) };
+  return {
+    ...plan,
+    storeys: choices.map(({ value, label }) => ({ name: value, label })),
+  };
+}
+
+// Open plotted drawings at full size on the ground floor. Only set this
+// default on first load, so All storeys stays selected on later redraws.
+// Keep an explicit upstairs selection when Plot is toggled in either direction.
+const previous = new WeakMap();
+export function syncStoreyPicker(select, control, plan, threeD) {
+  const plotted = !!plan.plans?.length;
+  const before = previous.get(select);
+  const ground = groundIndex(plan);
+  const old = select.value;
+  const value = sync(select, control, walkPlan(plan), threeD);
+  const choices = storeyChoices(plan);
+  previous.set(select, { plotted, ground, choices });
+  if (threeD || control.hidden) return value;
+  if (before && before.plotted !== plotted && old) {
+    const from = before.choices.findIndex((choice) => choice.value === old);
+    const target = choices[from - before.ground + ground];
+    if (from >= 0 && target) return (select.value = target.value);
+  }
+  if (plotted && !value && !before?.plotted)
+    return (select.value = choices[ground].value);
+  return value;
 }
 
 export function connectWalkPress(drawing, host) {
@@ -31,12 +95,13 @@ export function connectWalkPress(drawing, host) {
 // The SVG renderer draws each placed building's ground storey. Supply a
 // single-storey slice for this drawing only, preserving its plot transform.
 // Garden features without upper levels remain as context, never as floors.
-function atLevel(plan, index) {
+function atLevel(plan, levelIndex) {
+  const index = levelIndex - groundIndex(plan);
   if (index === 0) return plan;
   return {
     ...plan,
     plans: plan.plans.map((p) => {
-      const level = p.plan.storeys?.filter((s) => !s.basement)[index];
+      const level = atStorey(p.plan, index);
       return level ? { ...p, plan: storeyPlan(p.plan, level.name) } : p;
     }),
   };
