@@ -4,14 +4,6 @@
   align-items: center;
   gap: 9px;
 }
-#layer-tools button:not([hidden]) {
-  font-size: 12px;
-  padding: 8px;
-  white-space: nowrap;
-}
-#layer-tools button[hidden] {
-  display: none;
-}
 #explode {
   white-space: nowrap;
 }
@@ -267,9 +259,6 @@ body.touring #layer-actions {
     font-size: 12px;
     max-width: min(38vw, 150px);
   }
-  #layer-tools button:not([hidden]) {
-    padding: 6px;
-  }
   #layer-spacing {
     width: 105px;
   }
@@ -296,8 +285,5 @@ body.touring #layer-actions {
   }
   #layer-tools select {
     max-width: calc(100vw - 235px);
-  }
-  #layer-tools button:not([hidden]) {
-    padding: 5px;
   }
 }

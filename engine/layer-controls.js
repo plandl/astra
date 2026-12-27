@@ -29,7 +29,6 @@ export function layerControls(stage, launch, finish) {
   const label = button.querySelector("span");
   const panel = document.querySelector("#layer-tools");
   const choice = panel.querySelector("select");
-  const back = panel.querySelector("button");
   const range = panel.querySelector("input");
   const output = panel.querySelector("output");
   const annotations = document.createElement("div");
@@ -39,10 +38,6 @@ export function layerControls(stage, launch, finish) {
   button.onclick = () => (active ? active.toggle(true) : launch());
   choice.onchange = () =>
     active.inspect(choice.value === "" ? null : Number(choice.value));
-  back.onclick = () => {
-    active.inspect(null);
-    choice.focus({ preventScroll: true });
-  };
   range.oninput = () => active.scrub(Number(range.value) / 100);
   stage.addEventListener(
     "click",
@@ -104,7 +99,6 @@ export function layerControls(stage, launch, finish) {
     },
     state(focus, closing) {
       choice.value = focus ?? "";
-      back.hidden = focus == null;
       range.parentElement.hidden = focus != null;
       label.textContent = closing ? "Closing…" : "Back";
       button.disabled = closing;

@@ -116,17 +116,13 @@ body.basic .astra-weather,
 #demos .demo-links strong {
   width: 100%;
 }
-#demos .demo-links button,
-#layer-tools button {
+#demos .demo-links button {
   color: var(--color-accent);
   background: var(--color-paper-2);
-}
-#demos .demo-links button {
   padding: 7px 6px;
   font-size: 12px;
 }
-#demos .demo-links button:hover,
-#layer-tools button:hover {
+#demos .demo-links button:hover {
   background: var(--color-accent-wash);
 }
 #demos small,
