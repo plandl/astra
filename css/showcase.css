@@ -43,8 +43,52 @@ input {
   inset-inline-end: 0;
 }
 .astra-picker #plans {
-  padding: 0 20px 0 0;
+  padding: 0 20px 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+}
+#plans option {
+  padding: 7px 14px;
+}
+/* Style the desktop list where the browser exposes it. Keep phone pickers native. */
+@media (pointer: fine) {
+  @supports (appearance: base-select) {
+    .astra-picker #plans,
+    #plans::picker(select) {
+      appearance: base-select;
+    }
+    #plans > button,
+    #plans selectedcontent {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #plans::picker-icon {
+      display: none;
+    }
+    #plans::picker(select) {
+      margin-block: 8px;
+      padding-block: 5px;
+      border: 1px solid var(--color-rule);
+      border-radius: 9px;
+      background: var(--color-paper);
+      color: var(--color-ink);
+      box-shadow: 0 6px 18px #15233b21;
+    }
+    #plans option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+    }
+    #plans option:checked {
+      color: var(--color-accent);
+    }
+    #plans option:is(:hover, :focus-visible, :checked) {
+      background: var(--color-accent-wash);
+    }
+  }
 }
 header .plandl-caret,
 .plandl-controls .plandl-caret {
@@ -323,7 +367,7 @@ header:has(details[open]) .tools {
 }
 @media (max-width: 500px) {
   #plans {
-    max-width: max(65px, calc(100vw - 289px));
+    max-width: max(65px, calc(100vw - 255px));
   }
   .brand img {
     display: none;
