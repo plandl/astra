@@ -57,9 +57,19 @@ function subject(plan, r, offsets) {
 
 export function tourRooms(plan) {
   const offsets = new Map(plan.plans?.map((p) => [p.name + "/", p.offset]));
+  const merged = new Set(
+    plan.rooms.flatMap((r) =>
+      (r.merge ?? []).map((id) => (r.prefix ?? "") + id),
+    ),
+  );
   return plan.rooms
     .filter((r) => r.type === "ROOM")
-    .map((r) => ({ ...r, focus: subject(plan, r, offsets) }));
+    .map((r) => ({
+      ...r,
+      focus: subject(plan, r, offsets),
+      passage:
+        r.roomType === "CIRCULATION" || (!r.roomType && merged.has(r.name)),
+    }));
 }
 
 // The named corner of a half room lies on the occupied side of its diagonal.

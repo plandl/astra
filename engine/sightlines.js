@@ -34,19 +34,23 @@ export function screens(solids) {
   return edges;
 }
 
-function obstruction(edges, p, rays, wallsOnly = false) {
-  const costs = new Float64Array(rays.length);
+// The moving camera needs a weighted near-obstacle penalty. For framing
+// and verification use actual first-hit distances, with a longer range.
+function traceRays(edges, p, rays, { depth = 0, wallsOnly = false } = {}) {
+  const values = new Float64Array(rays.length).fill(depth);
+  const limit = depth || reach,
+    extra = limit - reach;
   const eye = p.z + EYE_HEIGHT,
     slope = Math.tan(p.pitch);
   for (const edge of edges) {
     if (wallsOnly && edge.weight < 1) continue;
     if (
-      p.x < edge.minX ||
-      p.x > edge.maxX ||
-      p.y < edge.minY ||
-      p.y > edge.maxY ||
+      p.x < edge.minX - extra ||
+      p.x > edge.maxX + extra ||
+      p.y < edge.minY - extra ||
+      p.y > edge.maxY + extra ||
       eye < edge.bottom ||
-      eye + reach * slope > edge.top
+      eye + limit * slope > edge.top
     )
       continue;
     const { dx, dy } = edge,
@@ -57,14 +61,55 @@ function obstruction(edges, p, rays, wallsOnly = false) {
       const det = u * dy - v * dx;
       if (!det) continue;
       const t = (x * dy - y * dx) / det;
-      if (t <= 0 || t >= reach) continue;
+      if (t <= 0 || t >= limit) continue;
       const along = (x * v - y * u) / det;
       const z = eye + t * slope;
       if (along < 0 || along > 1 || z <= edge.bottom || z >= edge.top) continue;
-      costs[i] = Math.max(costs[i], edge.weight * 1200 * (1 - t / reach) ** 4);
+      values[i] = depth
+        ? Math.min(values[i], t)
+        : Math.max(values[i], edge.weight * 1200 * (1 - t / reach) ** 4);
     }
   }
-  return costs;
+  return values;
+}
+
+// At an unfurnished transition, look for a broad opening towards the
+// next walkable segment. A long centre ray alone can pick a tiny gap
+// between a column and a cupboard, or look back out the front door.
+export function passageView(edges, leg, next) {
+  const p = leg.points.at(-1);
+  const far = (q) => Math.hypot(q.x - p.x, q.y - p.y) >= 900;
+  const before = leg.points.findLast(far) ?? leg.points[0];
+  const after = next?.points.find(far) ?? next?.points.at(-1);
+  const incoming =
+    before === p ? leg.look : Math.atan2(p.y - before.y, p.x - before.x);
+  const outgoing =
+    after && (after.x !== p.x || after.y !== p.y)
+      ? Math.atan2(after.y - p.y, after.x - p.x)
+      : leg.look;
+  const rays = Array.from({ length: count }, (_, i) => {
+    const yaw = outgoing + i * step;
+    return { yaw, u: Math.cos(yaw), v: Math.sin(yaw) };
+  });
+  const distances = traceRays(edges, { ...p, pitch: leg.pitch }, rays, {
+    depth: 5200,
+  });
+  const range = (i) => distances[(i + count) % count];
+  let best = -Infinity,
+    look = leg.look;
+  for (const [i, { yaw }] of rays.entries()) {
+    const score =
+      0.4 * Math.min(range(i - 2), range(i), range(i + 2)) +
+      0.2 * (range(i - 5) + range(i + 5)) +
+      0.1 * (range(i - 10) + range(i + 10)) +
+      1350 * Math.cos(yaw - outgoing) +
+      640 * Math.cos(yaw - incoming);
+    if (score > best) {
+      best = score;
+      look = yaw;
+    }
+  }
+  return look;
 }
 
 // Dynamic programming over possible bearings, with a hard speed limit of
@@ -83,7 +128,7 @@ export function planGaze(shot, edges) {
   const moves = new Int8Array((n + 1) * count);
   for (let j = 1; j <= n; j++) {
     const p = shot.pose(j * dt),
-      blocked = obstruction(edges, p, rays);
+      blocked = traceRays(edges, p, rays);
     const next = new Float64Array(count);
     // Check both sides of a bearing to avoid cutting a corner between samples.
     const conservative = blocked.map((c, i) =>
@@ -143,12 +188,12 @@ export function gazeAt(yaw, fraction) {
 }
 
 // Centre-ray clearance to the nearest wall, capped at the lookahead radius.
-export function wallDistance(edges, p) {
-  const [cost] = obstruction(
+export function wallDistance(edges, p, depth = reach) {
+  const [distance] = traceRays(
     edges,
     p,
     [{ u: Math.cos(p.heading), v: Math.sin(p.heading) }],
-    true,
+    { wallsOnly: true, depth },
   );
-  return reach * (1 - (cost / 1200) ** 0.25);
+  return distance;
 }

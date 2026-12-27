@@ -1,4 +1,4 @@
-import { planGaze, screens, wallDistance } from "./sightlines.js";
+import { passageView, planGaze, screens, wallDistance } from "./sightlines.js";
 import { stroll } from "./cinematic.js";
 import { WalkWorld } from "@plandl/3d";
 import { STEP_UP } from "../node_modules/@plandl/3d/dist/walk.js";
@@ -60,6 +60,7 @@ export function tourRoute(model, rooms) {
         roomType: r.roomType,
         half: r.half,
         focus: r.focus,
+        passage: r.passage && !r.focus,
         index,
         candidates: [],
         minX,
@@ -238,6 +239,7 @@ export function tourRoute(model, rooms) {
       label: room.label,
       floor: room.floor,
       points,
+      passage: room.passage,
       ...composition(room, points),
     });
     current = room.stop;
@@ -276,7 +278,12 @@ export function tourRoute(model, rooms) {
   }
   const edges = screens(model.solids);
   let previous = start;
-  for (const leg of legs) {
+  for (const [index, leg] of legs.entries()) {
+    const next = legs[index + 1];
+    if (leg.passage) {
+      leg.look = passageView(edges, leg, next?.cut ? undefined : next);
+      leg.pan = 0;
+    }
     // Recheck the smoothed path between samples. Give a tight doorway
     // more time only if an ordinary walking pace would sweep past a wall.
     for (const pace of [1, 1.25, 1.55, 1.9, 2.25]) {

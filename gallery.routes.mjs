@@ -34,6 +34,16 @@ for (const { id } of catalog)
         let previous = route.start;
         for (const leg of route.legs) {
           const shot = stroll(leg, previous);
+          if (id === "barn-loft" && leg === route.legs[0]) {
+            // At the threshold the longest axis leads to a 1.7 m-deep
+            // dead end. Turn into the open living space before stopping.
+            assert.match(leg.label, /Entrance$/);
+            const at = shot.pose(shot.duration);
+            const next = route.legs[1].points.at(-1);
+            const onward = Math.atan2(next.y - at.y, next.x - at.x);
+            assert.ok(Math.cos(at.heading - onward) > 0.9);
+            assert.ok(wallDistance(walls, at, 5000) > 4000);
+          }
           let angle = previous.heading,
             speed = 0;
           if (!leg.cut) assert.equal(shot.pose(0).heading, angle);

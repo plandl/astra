@@ -191,7 +191,9 @@ export function stroll(leg, initial, lens = 70) {
   const arrive = lead + travel + ramp;
   const frame = wrap(look - pan - heading);
   const settle = arrive + 0.24 + Math.abs(frame) * 0.62;
-  const duration = settle + 2.15;
+  // A passage is a waypoint. Let the turn lead into the following room
+  // instead of holding a static shot as long as for a furnished room.
+  const duration = settle + (leg.passage ? 0.45 : 2.15);
 
   function sample(t) {
     if (t <= 0) return points[0];
@@ -216,7 +218,7 @@ export function stroll(leg, initial, lens = 70) {
     const near = sample(d - 0.28),
       far = sample(d + 0.28);
     const slope = Math.atan2(far.z - near.z, 820);
-    const startAim = Math.max(0, arrive - 0.65);
+    const startAim = Math.max(0, arrive - (leg.passage ? 1.25 : 0.65));
     const aim = smooth((time - startAim) / (settle - startAim));
     const reveal = smooth((time - settle) / 1.95);
     let yaw = initial.heading;
