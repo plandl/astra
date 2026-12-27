@@ -1,3 +1,11 @@
+import { bakeShadows } from "./shadows.js";
+import {
+  skyLight,
+  sunColour,
+  sunStrength,
+  lampsOn,
+} from "../node_modules/@plandl/3d/dist/daylight.js";
+import { lightingUniforms, buildFixtures, updateLights } from "./lighting.js";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
@@ -6,11 +14,7 @@ import {
   coverGrid,
   SUMMER,
   occlusionFor,
-  skyLight,
-  sunColour,
   sunVector,
-  sunStrength,
-  lampsOn,
 } from "@plandl/3d";
 import { SkyDome } from "../node_modules/@plandl/3d/dist/sky.js";
 import {
@@ -39,12 +43,13 @@ export class Studio extends Interaction {
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(40, 1, 0.05, 500);
   sky = new SkyDome();
-  ambient = new T.AmbientLight();
+
   fill = new T.HemisphereLight();
   key = new T.DirectionalLight();
   masks = new SeasonUniforms();
   library = new SkinLibrary(this.masks);
   materials = this.library.materials;
+  lighting = lightingUniforms(this.materials);
   ghost = new T.MeshBasicMaterial({
     colorWrite: false,
     depthWrite: false,
@@ -91,12 +96,22 @@ export class Studio extends Interaction {
     this.sky.mesh.userData.noAO = true;
     // Compress solar scattering before bloom, preserving a blue horizon.
     const dome = this.sky.mesh.material;
-    dome.fragmentShader = dome.fragmentShader.replace(
-      "gl_FragColor = vec4( sky, 1.0 );",
-      `
+    dome.uniforms.midnightMix = { value: 0 };
+    dome.fragmentShader =
+      "uniform float midnightMix;\n" +
+      dome.fragmentShader.replace(
+        "gl_FragColor = vec4( sky, 1.0 );",
+        `
       vec3 skyDay=sky/(1.0+sky)*vec3(.48,.79,1.22);
+      vec2 cell=direction.xz/max(.01,direction.y+.35)*330.;
+      vec2 id=floor(cell);
+      float star=fract(sin(dot(id,vec2(41.13,73.72)))*43758.54);
+      float spark=smoothstep(.993,1.,star)*(1.-smoothstep(.0,.32,length(fract(cell)-.5)));
+      vec3 midnight=mix(vec3(.026,.055,.132),vec3(.002,.006,.032),smoothstep(.0,.55,direction.y));
+      midnight+=spark*smoothstep(.02,.26,direction.y)*.85;
+      sky=mix(sky,midnight,midnightMix);
       gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);`,
-    );
+      );
     this.porch = new T.PointLight(0xffc474, 0, 6, 2);
     this.porch.position.set(4.8, -0.37, 2.45);
     this.scene.add(this.porch);
@@ -114,7 +129,6 @@ export class Studio extends Interaction {
     this.beamMaterial.color.set(0xeefaff);
     this.festive = new FestiveLights(this.materials.get("evergreen"));
     this.scene.add(
-      this.ambient,
       this.fill,
       this.key,
       this.key.target,
@@ -128,10 +142,61 @@ export class Studio extends Interaction {
   meshOf(key, sink) {
     return meshFor(this.materials, key, sink);
   }
+  addBatches(model) {
+    for (const batch of batches(model, this.styleName)) {
+      const { storey, ceiling, material, plants } = batch;
+      const mesh = this.meshOf(material, batch);
+      const plant = plants.length
+        ? new PlantMesh(
+            mesh,
+            new Float32Array(plants),
+            PLANT_ROLES[material],
+            new T.Color(LOOKS[material].colour),
+          )
+        : null;
+      this.buckets.push({
+        mesh,
+        phase: batch.phase,
+        plant,
+        material,
+        storey,
+        ceiling,
+      });
+      this.scene.add(mesh);
+    }
+  }
   styleName = "Modern";
   setStyle(name) {
+    const changed = this.styleName !== name;
     this.styleName = name;
+    if (changed && this.model) {
+      const rest = [];
+      for (const b of this.buckets) {
+        if (b.phase !== "furnish") {
+          rest.push(b);
+          continue;
+        }
+        b.mesh.removeFromParent();
+        b.mesh.geometry.dispose();
+      }
+      this.buckets = rest;
+      this.addBatches({
+        solids: this.model.solids.filter((s) =>
+          ["furniture", "curtain", "mat"].includes(s.kind),
+        ),
+      });
+      bakeShadows(this);
+      this.set(this.options);
+    }
     this.library.style(name);
+    for (const l of this.lamps)
+      l.trim.color.set(
+        name === "Art Deco"
+          ? 0xd7aa53
+          : name === "Country"
+            ? 0x8a5030
+            : 0x303536,
+      );
     if (this.detail) {
       this.clearOrnaments();
       this.ornaments = ornaments(this.site.local, name);
@@ -152,6 +217,23 @@ export class Studio extends Interaction {
     this.ornaments = null;
   }
   clearModel() {
+    for (const l of this.lamps) {
+      l.group.removeFromParent();
+      l.group.traverse((o) => o.geometry?.dispose());
+      l.trim.dispose();
+      l.shade.dispose();
+    }
+    this.lamps = [];
+    this.lighting.floorShadow.value?.dispose();
+    this.lighting.floorShadow.value = null;
+    for (const { mesh } of this.spills) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    this.spills = [];
+    this.beams?.removeFromParent();
+    this.beams?.geometry.dispose();
     this.clearOrnaments();
     for (const { mesh } of this.buckets) {
       mesh.removeFromParent();
@@ -186,30 +268,10 @@ export class Studio extends Interaction {
         model.bounds,
       ),
     );
-    for (const batch of batches(model)) {
-      const { storey, ceiling, material, plants } = batch;
-      const mesh = this.meshOf(material, batch);
-      const plant = plants.length
-        ? new PlantMesh(
-            mesh,
-            new Float32Array(plants),
-            PLANT_ROLES[material],
-            new T.Color(LOOKS[material].colour),
-          )
-        : null;
-      this.buckets.push({
-        mesh,
-        phase: batch.phase,
-        plant,
-        material,
-        storey,
-        ceiling,
-      });
-      this.scene.add(mesh);
-    }
+    this.addBatches(model);
     this.buildDoors(model);
     this.buildFires(model);
-    this.buildLights(model);
+    this.beams = this.patches(model.beams, this.beamMaterial);
     this.buildMirrors(model);
     this.festive.build(model.festive);
     this.aimDoors(this.isWalking, true);
@@ -219,6 +281,8 @@ export class Studio extends Interaction {
     this.season = null;
     if (this.demoGarden) {
       this.site = siteFrame(model);
+      buildFixtures(this, this.plan);
+      bakeShadows(this);
       this.garden = landscape(this);
       this.garden.applyMatrix4(this.site.matrix);
       this.porch.position.set(4.8, -0.37, 2.45).applyMatrix4(this.site.matrix);
@@ -285,6 +349,7 @@ export class Studio extends Interaction {
       this.garden.visible = whole;
       // Context planting must not change the plan's daylight study.
       this.detail.castShadow = !options.sun;
+      for (const m of this.ornaments.children) m.castShadow = !options.sun;
       for (const m of this.garden.children) {
         m.castShadow = !options.sun;
         m.visible = !m.userData.grass || season.snow < 0.45;
@@ -293,12 +358,18 @@ export class Studio extends Interaction {
           .lerp(new T.Color(0xffbb72), season.turn * 0.5);
       }
     }
-    const sun = options.sun ?? { azimuth: 230, altitude: 23, north: 0 };
+    const sun = options.sun ?? {
+      azimuth: 230,
+      altitude: this.night ? -15 : 23,
+      north: 0,
+    };
     const dusk = lampsOn(sun.altitude);
     this.dusk = dusk;
-    this.porch.intensity = this.demoGarden && roof ? dusk * 14 : 0;
+    this.porch.intensity = this.demoGarden && roof ? dusk * 7 : 0;
     this.festive.show(season.festive, dusk, cut, roof);
-    this.lightHouse(dusk, cut, walking);
+    this.carLights(dusk);
+    updateLights(this, dusk, cut, walking);
+    this.materials.get("pane").emissiveIntensity = 0;
     for (const name of ["pane", "glass"]) {
       const mat = this.materials.get(name);
       mat.opacity = walking ? 0.19 : 0.63 + dusk * 0.22;
@@ -314,6 +385,11 @@ export class Studio extends Interaction {
     const cold = this.season.cold;
     this.sky.setHaze(cold);
     this.sky.update(v, sun.altitude, sky.background);
+    this.sky.mesh.material.uniforms.midnightMix.value = T.MathUtils.smoothstep(
+      -sun.altitude,
+      4,
+      12,
+    );
     this.scene.background = new T.Color(sky.background);
     this.ground.material.setHaze(sky.background);
     this.scene.fog = roof ? new T.FogExp2(sky.background, 0.0065) : null;
@@ -324,17 +400,21 @@ export class Studio extends Interaction {
     this.fill.intensity = sky.hemisphere * (roof ? 0.83 : 1.14);
     if (this.dusk > 0) {
       this.fill.color.lerp(new T.Color(0x91b8ff), this.dusk);
-      this.fill.intensity += 0.48 * this.dusk;
+      this.fill.intensity += 0.26 * this.dusk;
       this.renderer.toneMappingExposure += 0.42 * this.dusk;
     }
     const key = this.key;
-    key.visible = sun.altitude > 0;
-    if (!key.visible) return;
+    key.visible = true;
     const { r, g, b } = sunColour(sun.altitude);
     key.color
       .setRGB(r, g, b, T.SRGBColorSpace)
       .lerp(new T.Color(0xcadeff), cold * 0.28);
     key.intensity = (1.4 + 2.8 * sunStrength(sun.altitude)) * (1 - cold * 0.22);
+    if (sun.altitude <= 0) {
+      key.color.set(0x89b6ff);
+      key.intensity = 0.86 * T.MathUtils.smoothstep(-sun.altitude, 0, 10);
+      Object.assign(v, sunVector({ azimuth: 131, altitude: 36 }, 0));
+    }
     const { min, max } = this.model.bounds;
     const radius = Math.max(
       5,

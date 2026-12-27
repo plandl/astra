@@ -1,3 +1,4 @@
+import { furnitureParts } from "./furniture.js";
 import { BufferGeometry, Float32BufferAttribute, Mesh } from "three";
 import {
   hash,
@@ -10,7 +11,7 @@ import { PLANT_ROLES, NO_SHADOW, SEE_THROUGH } from "./catalog.js";
 
 // Batch by cut plane and finish. All dimensions enter in millimetres.
 // The PlanDL shape tessellators output metres in a right-handed Z-up world.
-export function batches(model) {
+export function batches(model, style) {
   const groups = new Map();
   for (const [index, s] of model.solids.entries()) {
     if (s.open && s.parts && s.grip) continue;
@@ -37,7 +38,7 @@ export function batches(model) {
       return groups.get(key);
     }
     if (s.parts) {
-      for (const [j, p] of s.parts.entries()) {
+      for (const [j, p] of furnitureParts(s, style).entries()) {
         const group = layer(p.material),
           start = group.positions.length;
         shaped(

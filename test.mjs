@@ -150,3 +150,87 @@ test("each style supplies a different set of architectural details", () => {
   assert.equal(new Set(counts).size, 3);
   assert.ok(counts.every((n) => n > 0));
 });
+
+import {
+  layoutLights,
+  lightingUniforms,
+  updateLights,
+} from "./engine/lighting.js";
+import { furnitureParts } from "./engine/furniture.js";
+import { project } from "./engine/shadows.js";
+
+const sample = resolveSource(readFileSync("house.json", "utf8")).plan;
+const home = buildScene(sample);
+const frame = siteFrame(home).matrix;
+test("room profiles include the open kitchen, two living pendants and eight bedside lamps", () => {
+  const lights = layoutLights(sample, home, frame);
+  assert.equal(new Set(lights.map((l) => l.key)).size, 24);
+  for (const [type, count] of [
+    ["LIVING", 2],
+    ["BEDSIDE", 8],
+    ["KITCHEN", 1],
+    ["BEDROOM", 4],
+  ])
+    assert.equal(lights.filter((l) => l.type === type).length, count);
+  for (const { bounds: b, point: p, floor, ceiling } of lights) {
+    assert.ok(p.x > b.x && p.x < b.y && p.y > b.z && p.y < b.w);
+    assert.ok(p.z > floor && p.z < ceiling);
+  }
+});
+test("individual switches override the sun and respect floor cuts and walking", () => {
+  const lamps = layoutLights(sample, home, frame).map((l) => ({
+    ...l,
+    group: {},
+    shade: {},
+  }));
+  const upstairs = lamps.findIndex((l) => l.storey === 1);
+  const mesh = { material: {} };
+  const v = {
+    lamps,
+    lighting: lightingUniforms([]),
+    switches: new Map(),
+    spills: [{ mesh, lights: [lamps[0]] }],
+  };
+  updateLights(v, 1, 1, false);
+  assert.ok(mesh.visible && lamps.every((l) => l.level === 1));
+  v.switches.set(lamps[0].key, false);
+  updateLights(v, 1, 0, false);
+  assert.ok(!mesh.visible && lamps[1].level === 1);
+  assert.equal(v.lighting.lampTint.value[upstairs].x, 0);
+  v.switches.set(lamps[1].key, true);
+  updateLights(v, 0, 1, true);
+  assert.equal(v.lighting.windowGain.value, 0);
+  assert.equal(lamps[1].level, 1);
+  assert.equal(lamps[2].level, 0);
+});
+test("furniture silhouettes vary with the style and leave the compiler model intact", () => {
+  const saved = JSON.stringify(home.solids);
+  for (const id of [
+    "furniture@38",
+    "furniture@38:chair:0",
+    "furniture@39",
+    "furniture@22",
+  ]) {
+    const item = home.solids.find((s) => s.id === id);
+    const shapes = Object.keys(designs).map((style) =>
+      JSON.stringify(furnitureParts(item, style)),
+    );
+    assert.equal(new Set(shapes).size, 3);
+  }
+  for (const style of Object.keys(designs))
+    for (const b of batches(home, style).filter((b) => b.phase === "furnish")) {
+      assert.ok(
+        b.positions.every(Number.isFinite) && b.normals.every(Number.isFinite),
+      );
+    }
+  assert.equal(JSON.stringify(home.solids), saved);
+});
+test("different pendants project different dining table shadows within their room", () => {
+  const lights = layoutLights(sample, home, frame);
+  const table = home.solids.find((s) => s.id === "furniture@38").parts[0];
+  const shadow = (l) => project(table, l, frame.clone().invert());
+  const [a, b] = lights.filter((l) => l.type === "LIVING").map(shadow);
+  assert.ok(a.length && b.length);
+  assert.notDeepEqual(a, b);
+  assert.deepEqual(shadow(lights.find((l) => l.type === "KITCHEN")), []);
+});

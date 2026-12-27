@@ -1,3 +1,4 @@
+import { resolveSource } from "@plandl/core";
 import { mountViewer } from "@plandl/viewer";
 import { Studio } from "./engine/renderer.js";
 import { designs } from "./engine/styles.js";
@@ -13,11 +14,44 @@ let style = "Modern",
   moving = false,
   previousSheet;
 
+const switches = new Map();
+let night = false;
+let previousLights;
+function syncLights() {
+  const lamps = viewer.lamps;
+  if (previousLights !== lamps) {
+    previousLights = lamps;
+    const box = $("#fixtures");
+    box.replaceChildren();
+    for (const [i, level] of viewer.model.storeys.entries()) {
+      const h = document.createElement("strong");
+      h.textContent = level.label || level.name;
+      box.append(h);
+      for (const l of lamps.filter((l) => l.storey === i)) {
+        const b = (l.button = document.createElement("button"));
+        b.className = "lamp";
+        b.textContent = l.label;
+        b.onclick = () => viewer.toggleLamp(l);
+        box.append(b);
+      }
+    }
+  }
+  for (const l of lamps) l.button.setAttribute("aria-pressed", l.level >= 0.5);
+  $("#night").setAttribute("aria-pressed", viewer.dusk >= 0.5);
+  $("#rooms [data-mode=auto]").setAttribute(
+    "aria-pressed",
+    switches.size === 0,
+  );
+}
 class Demo extends Studio {
   constructor(host) {
     super(host);
     viewer = this;
     this.demoGarden = true;
+    this.plan = resolveSource(JSON.stringify(house)).plan;
+    this.night = night;
+    this.switches = switches;
+    this.onLights = syncLights;
     this.setStyle(style);
   }
 }
@@ -69,6 +103,8 @@ function shot(look) {
 }
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
+  $("#lighting").hidden = plan;
+  if (plan) closeLights();
   $("#build").innerHTML = plan
     ? "Build in 3D <span>↗</span>"
     : "<span>↙</span> Floor plan";
@@ -139,11 +175,40 @@ async function switchView(look) {
     sync();
   }
 }
+function closeLights() {
+  $("#rooms").hidden = true;
+  $("#lights").setAttribute("aria-expanded", "false");
+}
 if (original) {
   $("footer").remove();
   $(".tools").remove();
   handle.apply(JSON.parse(decodeURIComponent(location.hash.slice(1) || "{}")));
 } else {
+  $("#lights").onclick = () => {
+    $("#rooms").hidden = !$("#rooms").hidden;
+    $("#lights").setAttribute("aria-expanded", !$("#rooms").hidden);
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLights();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest("#lighting")) closeLights();
+  });
+  $("#night").onclick = async () => {
+    night = viewer.dusk < 0.5;
+    viewer.night = night;
+    if (handle.state().sun) await handle.apply({ sun: undefined });
+    viewer.set(viewer.options);
+  };
+  for (const b of document.querySelectorAll("#rooms [data-mode]")) {
+    b.onclick = () => {
+      switches.clear();
+      if (b.dataset.mode !== "auto")
+        for (const l of viewer.lamps)
+          switches.set(l.key, b.dataset.mode === "on");
+      viewer.set(viewer.options);
+    };
+  }
   $("#original").onclick = () => {
     const state = handle.state();
     if (state.mode === "2d")

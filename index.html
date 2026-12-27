@@ -298,6 +298,98 @@
         display: none;
       }
     }
+
+    #lighting {
+      position: fixed;
+      right: 18px;
+      top: 75px;
+      display: flex;
+      gap: 3px;
+    }
+    #lighting[hidden],
+    #rooms[hidden] {
+      display: none;
+    }
+    #lighting button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+      font: 600 13px system-ui;
+      color: inherit;
+      padding: 8px 11px;
+      border-radius: 10px;
+    }
+    #lighting button:hover {
+      background: #dcece8;
+    }
+    #lighting button[aria-pressed="true"],
+    #lighting button[aria-expanded="true"] {
+      background: #164841;
+      color: white;
+    }
+    #rooms {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 267px;
+      max-height: calc(100dvh - 285px);
+      overflow: auto;
+      padding: 12px;
+    }
+    #rooms p {
+      font-size: 12px;
+      line-height: 1.45;
+      margin: 4px 6px 10px;
+    }
+    #rooms strong {
+      display: block;
+      margin: 13px 6px 6px;
+      font-size: 12px;
+      color: #586764;
+    }
+    #rooms .lamp {
+      display: flex;
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+      margin: 3px 0;
+      font-weight: 500;
+      text-align: left;
+    }
+    #rooms .lamp:after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background: #b7c4c2;
+      border-radius: 50%;
+    }
+    #rooms .lamp[aria-pressed="true"]:after {
+      background: #ffdb92;
+      box-shadow: 0 0 8px #ffcd7c;
+    }
+    @media (max-width: 1149px) and (min-height: 581px) {
+      #lighting {
+        position: static;
+      }
+      #rooms {
+        top: 118px;
+        right: 0;
+      }
+    }
+    @media (max-width: 540px) {
+      .brand {
+        display: none;
+      }
+      #lighting button,
+      .tools button {
+        padding: 7px;
+      }
+    }
+    @media (max-height: 580px) {
+      #rooms {
+        max-height: calc(100dvh - 145px);
+      }
+    }
   </style>
   <div id="scene"></div>
   <header>
@@ -305,6 +397,21 @@
       <svg viewBox="0 0 24 24">
         <path d="M2 10 12 3l10 7v10H2zM8 20v-8l7-5M15 20v-7l-6-5" /></svg
       >PlanDL
+    </div>
+    <div class="panel" id="lighting" hidden>
+      <button id="night" aria-pressed="false">☾ Night</button>
+      <button id="lights" aria-expanded="false" aria-controls="rooms">
+        Lights
+      </button>
+      <section id="rooms" aria-label="Interior lights" class="panel" hidden>
+        <p>Click a fixture in 3D or switch it here. Auto follows the sun.</p>
+        <div>
+          <button data-mode="auto">Auto</button
+          ><button data-mode="on">All on</button
+          ><button data-mode="off">All off</button>
+        </div>
+        <div id="fixtures"></div>
+      </section>
     </div>
     <div class="panel tools">
       <button id="original">Compare ↗</button

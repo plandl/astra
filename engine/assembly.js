@@ -90,7 +90,8 @@ export function assemble(v, layout, overlay, backwards) {
     v.ornaments,
     v.garden,
     v.festive.group,
-    v.glow,
+    ...v.spills.map((s) => s.mesh),
+    ...v.lamps.map((l) => l.group),
     v.beams,
     ...v.reflections.map((m) => m.mesh),
   ]) {

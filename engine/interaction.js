@@ -30,10 +30,6 @@ import {
   swing,
   swingEase,
 } from "../node_modules/@plandl/3d/dist/doors.js";
-import {
-  kelvinColour,
-  LAMP_TEMPERATURE,
-} from "../node_modules/@plandl/3d/dist/daylight.js";
 import { northInView } from "../node_modules/@plandl/3d/dist/sun.js";
 
 import { OVAL_MIRROR_SEGMENTS } from "../node_modules/@plandl/3d/dist/furniture.js";
@@ -51,19 +47,6 @@ import {
   walkFlight,
 } from "../node_modules/@plandl/3d/dist/flight.js";
 import { LOOKS, SEE_THROUGH } from "./catalog.js";
-const LAMP_LIMIT = { desktop: 12, phone: 8 };
-const LAMP_CANDELA = 7;
-const LAMP_ROOM = 4000;
-/**
- * The colour of a room lamp's light, K: whiter than the glow of a lit window seen from outside (LAMP_TEMPERATURE), as an
- * eye inside gets used to it, so a white wall looks cream and not brown.
- */
-const LAMP_LIGHT_TEMPERATURE = 3500;
-/**
- * At night, walking, the light the lamps throw back off the walls and the ceiling onto everything, so the ceiling and
- * the sides turned from a lamp are not a muddy brown: an ambient light of the lamps' colour, this strong at full night.
- */
-const LAMP_FILL = 0.7;
 /** How far past an upright face clicked while walking to look for the tread it is the riser of, mm: half a going. */
 const STEP_PROBE = 130;
 /**
@@ -77,11 +60,6 @@ const FIRE = {
   flicker: 0.25,
   step: 70,
 };
-/** A lit window pane's glow, and how much of the pane shows, by day and at night. */
-const PANE_GLOW = 1.6;
-/** How strong the window light on the ground is at night, at its brightest by the wall. */
-const GLOW_STRENGTH = 0.65;
-const PANE_OPACITY = { day: 0.25, night: 0.75 };
 /** How strong a headlight's light on the floor ahead is at night, at its brightest by the nose. */
 const BEAM_STRENGTH = 0.6;
 /** A car's lamps at night: its headlights' cool white and its tail lights' red, and how brightly each glows. */
@@ -168,17 +146,16 @@ const WALK_EASE = 600;
 /** How fast a walker at rest glides out of something its eyes are in (WalkWorld.settle), mm a second. */
 const SETTLE_SPEED = 900;
 export class Interaction {
-  /** The room lamps, brightest rooms first, lit at night; and the window light on the ground outside. */
   lamps = [];
+  spills = [];
+  switches = new Map();
   /** The Christmas lights and the front door's garland, shown in their season (festive.ts). */
   festive;
-  glow;
   /** Cars' headlights on the floor ahead of them, at night. */
   beams;
   beamMaterial;
   glowMaterial;
   // Set by the device, not by the Shading choice: changing the number of lights recompiles every material's shader.
-  lampLimit = deviceWantsOcclusion() ? LAMP_LIMIT.desktop : LAMP_LIMIT.phone;
   mirrorLimit = deviceWantsOcclusion()
     ? MIRROR_LIMIT.desktop
     : MIRROR_LIMIT.phone;
@@ -197,11 +174,6 @@ export class Interaction {
   flameMaterial = new MeshBasicMaterial({
     color: new Color(LOOKS.flame.colour),
   });
-  /** A room lamp's light (LAMP_LIGHT_TEMPERATURE). */
-  lampColour = (() => {
-    const colour = kelvinColour(LAMP_LIGHT_TEMPERATURE);
-    return new Color().setRGB(colour.r, colour.g, colour.b, SRGBColorSpace);
-  })();
   /** A grip is never drawn: it only catches clicks. */
   gripMaterial = new MeshBasicMaterial({ visible: false });
   /** The fireplaces' fires, lit and put out by a click; and the frame that makes the lit ones flicker. */
@@ -284,6 +256,8 @@ export class Interaction {
         Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4
       )
         return;
+      const lamp = this.pickLamp(event);
+      if (lamp) return this.toggleLamp(lamp);
       const door = this.pickDoor(event);
       if (door) this.toggleDoor(door);
       else {
@@ -626,6 +600,8 @@ export class Interaction {
     const clicked = !walking.drag.moved;
     walking.drag = undefined;
     if (!clicked) return;
+    const lamp = this.pickLamp(event);
+    if (lamp) return this.toggleLamp(lamp);
     // A door's handle: shut the door, or open it again.
     const door = this.pickDoor(event);
     if (door) {
@@ -894,7 +870,9 @@ export class Interaction {
       if (!this.hover) return;
       const at = { clientX: this.hover.x, clientY: this.hover.y };
       this.canvas.style.cursor =
-        this.pickDoor(at) || this.pickFire(at) ? "pointer" : "";
+        this.pickLamp(at) || this.pickDoor(at) || this.pickFire(at)
+          ? "pointer"
+          : "";
     });
   }
   /**
@@ -1249,37 +1227,34 @@ export class Interaction {
     };
     walking.loop = requestAnimationFrame(tick);
   }
-  /** The model's room lamps, brightest first, and one mesh of the window light on the ground outside. */
-  buildLights(model) {
-    for (const { light } of this.lamps) {
-      this.scene.remove(light);
-      light.dispose();
-    }
-    const order = model.lamps
-      .map((lamp, index) => ({ lamp, index }))
-      .sort((a, b) => b.lamp.reach - a.lamp.reach || a.index - b.index);
-    this.lamps = order.map(({ lamp }) => {
-      const light = new PointLight(
-        "#ffffff",
-        0,
-        (lamp.reach / 1000) * 1.2,
-        1.6,
-      );
-      light.color.copy(this.lampColour);
-      light.position.set(lamp.x / 1000, lamp.y / 1000, lamp.z / 1000);
-      light.userData.strength =
-        LAMP_CANDELA * Math.pow(lamp.reach / LAMP_ROOM, 1.6);
-      light.visible = false;
-      this.scene.add(light);
-      return { light, storey: lamp.storey };
-    });
-    for (const mesh of [this.glow, this.beams]) {
-      if (!mesh) continue;
-      this.scene.remove(mesh);
-      mesh.geometry.dispose();
-    }
-    this.glow = this.patches(model.glows, this.glowMaterial);
-    this.beams = this.patches(model.beams, this.beamMaterial);
+  pickLamp(event) {
+    if (
+      !this.model ||
+      this.flight !== undefined ||
+      this.walking?.arriving ||
+      this.assembly
+    )
+      return;
+    const lamps = this.lamps.filter((l) => l.group.visible);
+    this.aim(event);
+    const hit = this.raycaster.intersectObjects(
+      lamps.map((l) => l.grip),
+      false,
+    )[0];
+    if (!hit) return;
+    const blockers = this.drawnMeshes().filter(
+      (m) => !SEE_THROUGH.has(this.materialOf(m)),
+    );
+    this.raycaster.far = hit.distance;
+    const blocked = this.raycaster
+      .intersectObjects(blockers, false)
+      .some((h) => Number.isFinite(h.distance));
+    this.raycaster.far = Infinity;
+    if (!blocked) return lamps.find((l) => l.grip === hit.object);
+  }
+  toggleLamp(l) {
+    this.switches.set(l.key, l.level < 0.5);
+    this.set(this.options);
   }
   /**
    * A reflection in front of each mirror's glass, hidden until walking brings the mirror near (aimMirrors). Its plane
@@ -1421,39 +1396,12 @@ export class Interaction {
     this.scene.add(mesh);
     return mesh;
   }
-  /**
-   * The house lit from inside, `on` from 0 by day to 1 at night: the window panes glow, light falls on the ground
-   * outside them, and a lamp lights each room on the storeys shown, the largest rooms first up to the lamp limit.
-   * The glow is the lamplight seen from outside. From inside, `walking`, a window at night shows the dark outside,
-   * so its panes stay as clear as by day and do not glow: both faces of a pane share one material. A car's lamps come
-   * on with the house's, seen from outside and inside alike.
-   */
-  lightHouse(on, cut, walking) {
-    for (const [name, lamp] of Object.entries(CAR_LAMPS)) {
+  carLights(on) {
+    for (const [name, lamp] of Object.entries(CAR_LAMPS))
       this.materials.get(name).emissiveIntensity = on * lamp.glow;
-    }
-    const pane = this.materials.get("pane");
-    const glow = walking ? 0 : on;
-    pane.emissiveIntensity = glow * PANE_GLOW;
-    pane.opacity =
-      PANE_OPACITY.day + (PANE_OPACITY.night - PANE_OPACITY.day) * glow;
     if (this.beams) {
       this.beams.visible = on > 0.01;
       this.beamMaterial.opacity = on * BEAM_STRENGTH;
-    }
-    if (this.glow) {
-      this.glow.visible = on > 0.01;
-      this.glowMaterial.opacity = on * GLOW_STRENGTH;
-    }
-    this.ambient.color.copy(this.lampColour);
-    this.ambient.intensity = walking ? on * LAMP_FILL : 0;
-    let lit = 0;
-    for (const { light, storey } of this.lamps) {
-      const shown = on > 0.01 && storey <= cut && lit < this.lampLimit;
-      // Switching lights on or off recompiles the materials, so a lamp stays on, dimmed, until night is over.
-      light.visible = shown;
-      light.intensity = shown ? on * light.userData.strength : 0;
-      if (shown) lit += 1;
     }
   }
   /**

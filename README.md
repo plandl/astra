@@ -27,6 +27,16 @@ Choose a finish and click **Build in 3D** for the exterior or **3D** for a cutaw
 
 Switch finishes in 3D to compare them from the same viewpoint. Use **Walk** to explore indoors, **Sun** to study shadows and **Compare** to open the [original PlanDL viewer](http://127.0.0.1:4317/?original) in a separate tab.
 
+## Night and lights
+
+Select **Night** in 3D to preview the house under moonlight. Open **Sun** for a particular date and time. Clicking **Night** again while the sun study is open closes it and switches to the opposite lighting preset.
+
+Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. **Lights** lists every indoor switch by storey, including fixtures hidden by the roof. **All on** and **All off** affect the interior. **Auto** clears overrides and lets the lamps follow the sun again. Choices persist through style changes and replay until the page reloads.
+
+[Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The example has 24 fixtures. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
+
+[Furniture](engine/furniture.js) reshapes the sofa, beds and dining set using the compiled parts. Try the ground floor in 3D to compare the Modern rectangular table, Art Deco oval table and Country plank table. The original walk collision shapes stay in place.
+
 ## Renderer
 
 [Studio](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. The decorative geometry and landscaping are tailored to [the included house](house.json).
