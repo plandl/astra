@@ -38,6 +38,12 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 | Timber Hearth | 221.74 m² | 2 | Side porch and double-height hearth |
 | Three Wings | 242.53 m² | 1 | Three wings with an office and a self-contained guest flat |
 
+## Rotate and mirror
+
+Open **More (…)** in either renderer. **Rotate 90°** turns the view clockwise. **Mirror** flips it left to right. Both work in 2D, 3D, Outside and Walk. In Walk you turn in place. The animations respect reduced motion.
+
+The same orientation follows the house when you switch floors, change renderer or toggle **Plot**. Each floor stays on its own sheet with readable labels. The whole site turns together, including roads, gates and shadows. These controls leave the PlanDL file and surveyed north unchanged.
+
 ## Demos
 
 The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.

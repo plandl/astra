@@ -1,3 +1,4 @@
+import { yawOf } from "./orientation.js";
 // Keep a full-bleed canvas and shift its optical centre into the free space.
 // Offsets are in CSS pixels, just like the rectangles and pointer coordinates.
 export function mobileFrame(canvas, toolbar, footer, overview) {
@@ -95,7 +96,8 @@ export function overviewShot(viewer, look) {
       out.y + 0.62 * out.x,
       top ? 1.72 : viewer.plan.plot?.edges?.length ? 1.05 : 0.32,
     )
-    .normalize();
+    .normalize()
+    .applyAxisAngle(viewer.camera.up, yawOf(viewer.orientation));
   const right = direction.clone().cross(viewer.camera.up).normalize(),
     up = right.clone().cross(direction);
   const tan = Math.tan((19 * Math.PI) / 180);

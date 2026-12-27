@@ -1,3 +1,4 @@
+import { worldOffset, yawOf } from "./orientation.js";
 import { Group, Quaternion, Vector3 } from "three";
 
 export function ease(value, start = 0, end = 1) {
@@ -8,7 +9,7 @@ export function ease(value, start = 0, end = 1) {
 // Tilt down over the walker's feet before moving sideways across walls.
 // Separating pitch from heading keeps the horizon level even when the
 // walker faces the bottom of the drawing and must turn almost 180 degrees.
-export function planLift(from, top) {
+export function planLift(from, top, bearing = 0) {
   const right = new Vector3(1, 0, 0).applyQuaternion(from.quaternion);
   const yaw = Math.atan2(right.y, right.x);
   const up = new Vector3(0, 0, 1);
@@ -26,7 +27,11 @@ export function planLift(from, top) {
         : from.position.z + Math.sign(height) * 3 * Math.expm1(range * rise);
     const quaternion = from.quaternion.clone().slerp(down, ease(t, 0, 0.51));
     quaternion.premultiply(
-      new Quaternion().setFromAxisAngle(up, -yaw * ease(t, 0.18, 1)),
+      new Quaternion().setFromAxisAngle(
+        up,
+        Math.atan2(Math.sin(bearing - yaw), Math.cos(bearing - yaw)) *
+          ease(t, 0.18, 1),
+      ),
     );
     return {
       position,
@@ -39,7 +44,7 @@ export function planLift(from, top) {
 export async function leaveWalk(v, storey, showDrawing) {
   const options = v.options;
   const top = v.topCamera();
-  const lift = planLift(v.cameraPose(), top);
+  const lift = planLift(v.cameraPose(), top, yawOf(v.orientation));
   // The native exit schedules its own orbit flight. Take over before its
   // first frame and expose only the floor we are leaving.
   v.stopWalk("top");
@@ -78,18 +83,10 @@ export function sheetLayout(root) {
   const positions = new Map();
   let scale;
   for (const level of levels) {
+    if (!level.hasAttribute("data-storey")) continue;
     const transform = level.getScreenCTM();
-    const margin = 500;
-    const span =
-      levels.length > 1
-        ? (levels[1].transform.baseVal[0]?.matrix.e ?? 0) / 1.12
-        : svg.viewBox.baseVal.width - margin * 2;
-    const header =
-      (level.querySelector("text")?.getAttribute("font-size") ?? 0) * 2.2;
-    const center = new DOMPoint(
-      margin + span / 2,
-      (svg.viewBox.baseVal.height + header) / 2,
-    ).matrixTransform(transform);
+    const [x, y] = level.dataset.center.split(",").map(Number);
+    const center = new DOMPoint(x, y).matrixTransform(transform);
     scale = 1000 * Math.hypot(transform.a, transform.b);
     positions.set(level.dataset.storey, {
       x: (center.x - rect.x - rect.width / 2) / scale,
@@ -137,6 +134,14 @@ export function assemble(v, layout, overlay, backwards) {
     Math.max(-1, Math.min(1, offset.z / offset.length())),
   );
   const yaw = Math.atan2(offset.x, -offset.y);
+  const bearing = yawOf(v.orientation);
+  const sweep = Math.atan2(Math.sin(yaw - bearing), Math.cos(yaw - bearing));
+  const positions = new Map(
+    [...layout.positions].map(([key, p]) => [
+      key,
+      worldOffset(p, v.orientation),
+    ]),
+  );
   const groups = new Map(),
     hidden = [];
   function group(i, phase, node) {
@@ -229,7 +234,7 @@ export function assemble(v, layout, overlay, backwards) {
             height: 3000,
           },
           p =
-            layout.positions.get(v.plan.plot ? String(i) : storey.name) ??
+            positions.get(v.plan.plot ? String(i) : storey.name) ??
             (!layout.positions.size ? { x: 0, y: 0 } : undefined);
         const h = storey.elevation / 1000;
         const f = phaseAt(t, phase, i);
@@ -259,18 +264,18 @@ export function assemble(v, layout, overlay, backwards) {
         endTilt * ease(t, 0.1, 0.92) +
           0.34 * Math.sin(Math.PI * ease(t, 0.09, 0.89)),
       );
-      const a = yaw * ease(t, 0.17, 0.88);
+      const a = bearing + sweep * ease(t, 0.17, 0.88);
       const r = distance + (offset.length() - distance) * ease(t, 0.38, 0.99);
       const target = center.clone().lerp(end, ease(t, 0.28, 0.87));
       camera.position
         .set(
           Math.sin(a) * Math.sin(tilt),
-          -Math.cos(a) * Math.sin(tilt) - 0.000001,
+          -Math.cos(a) * Math.sin(tilt),
           Math.cos(tilt),
         )
         .multiplyScalar(r)
         .add(target);
-      camera.lookAt(target);
+      camera.rotation.set(tilt, 0, a, "ZXY");
     };
     v.afterFrame = () => {
       start ??= performance.now();

@@ -1,3 +1,4 @@
+import { worldOffset, yawOf } from "./orientation.js";
 import { Group, Vector3 } from "three";
 import {
   ease,
@@ -28,7 +29,7 @@ export function phaseAt(t, phase, storey) {
 // The sheet and final shot describe the whole site. During the fold, only
 // enclosed buildings are on the paper. Use their placed bounds for the
 // registration marks, camera and spacing between storeys.
-export function paperLayout({ plan, model, options }) {
+export function paperLayout({ plan, model, options, orientation }) {
   const { min, max } = model.bounds;
   const names = houseNames(plan);
   const homes = plan.plans?.filter((p) => names.has(p.name)) ?? [];
@@ -49,12 +50,14 @@ export function paperLayout({ plan, model, options }) {
       )
     : center;
   // Leave space for overhangs and the steps outside the placed rectangle.
-  const width = bounds
+  const xSpan = bounds
     ? (bounds.maxX - bounds.minX) / 1000 + 2
     : (max.x - min.x) / 1000;
-  const depth = bounds
+  const ySpan = bounds
     ? (bounds.maxY - bounds.minY) / 1000 + 1
     : (max.y - min.y) / 1000;
+  const [width, depth] =
+    orientation?.rotate % 180 ? [ySpan, xSpan] : [xSpan, ySpan];
   const single = !options.roof && options.storey === 0;
   const panels = single ? 1 : model.storeys.length;
   function spread(i, t) {
@@ -72,6 +75,8 @@ export function cameraTrack(v, layout, sheet) {
     Math.max(-1, Math.min(1, offset.z / offset.length())),
   );
   const yaw = Math.atan2(offset.x, -offset.y);
+  const bearing = yawOf(v.orientation);
+  const sweep = Math.atan2(Math.sin(yaw - bearing), Math.cos(yaw - bearing));
   const lens = 1 / (2 * Math.tan((camera.fov * Math.PI) / 360));
   const both = layout.span * lens;
   const { center, focus, width, depth, panels, single } = sheet;
@@ -106,7 +111,7 @@ export function cameraTrack(v, layout, sheet) {
     r = mix(r, span(24, 21.7), stack);
     r = mix(r, offset.length(), land);
     const tilt = mix(0.71 * unfold - 0.34 * close + rise * 0.68, endTilt, land);
-    const a = mix(-0.22 * unfold + 0.84 * rise, yaw, land);
+    const a = bearing + mix(-0.22 * unfold + 0.84 * rise, sweep, land);
     const target = center.clone().lerp(focus, ease(t, 0.077, 0.172));
     target.z = 1.1 * unfold + rise * 2.1 + 1.95 * ease(t, 0.64, 0.8);
     target.lerp(end, land);
@@ -221,7 +226,12 @@ function gardenTrack(v) {
 // Temporary parents move a whole storey, independent of the folds within it.
 export function assemble(v, layout, overlay, backwards) {
   const sheet = paperLayout(v);
-  const positions = layout.positions;
+  const positions = new Map(
+    [...layout.positions].map(([key, p]) => [
+      key,
+      worldOffset(p, v.orientation),
+    ]),
+  );
   const camera = cameraTrack(v, layout, sheet);
   v.cancelFlight();
   v.stopSpin();
@@ -265,15 +275,15 @@ export function assemble(v, layout, overlay, backwards) {
       // After registration, centre even a panned drawing and allow enough
       // space between the two levels for both sets of hinges to swing out.
       const open = ease(t, 0.077, 0.163);
-      const gap = sheet.spread(i, t);
+      const gap = worldOffset({ x: sheet.spread(i, t), y: 0 }, v.orientation);
       const lift =
         i * ease(t, 0.434, 0.552) * (1 - ease(t, 0.618, 0.749)) * 2.72;
       const reveal = p ? 1 : ease(t, 0.108, 0.18);
       g.root.visible = reveal > 0 && (!single || !i || t > 0.73);
       g.root.scale.z = reveal;
       g.root.position.set(
-        ((p?.x ?? 0) * (1 - open) + gap * open) * (1 - join),
-        (p?.y ?? 0) * (1 - open) * (1 - join),
+        ((p?.x ?? 0) * (1 - open) + gap.x * open) * (1 - join),
+        ((p?.y ?? 0) * (1 - open) + gap.y * open) * (1 - join),
         lift + h * (ease(t, 0.434, 0.55) - reveal),
       );
       for (const phase of ["shell", "base", "furnish"])

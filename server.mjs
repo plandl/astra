@@ -124,6 +124,54 @@ const bundle = await build({
             return { contents, loader: "js" };
           },
         );
+        // Rotate the view, not the source: orientPlan intentionally rejects
+        // surveyed plots. Keep the native state, menus and redraw path.
+        b.onLoad(
+          { filter: /\/@plandl\/viewer\/dist\/mount\.js$/ },
+          async ({ path }) => {
+            const source = await readFile(path, "utf8");
+            const contents = source
+              .replace(
+                "const stage = viewer.stage;",
+                "const stage = viewer.stage; options.presentation.connect(viewer);",
+              )
+              .replace(
+                /let source;\s*try \{[\s\S]*?(?=showTurnedSource\(element, source, source !== written\);)/,
+                "const source = written; ",
+              )
+              .replace(
+                "renderSvg(plan, {",
+                "renderSvg(plan, { roomLabel: options.presentation.roomLabel,",
+              )
+              .replace(
+                /    rotateButton\?\.addEventListener[\s\S]*?(?=    function state\(\))/,
+                `
+    rotateButton?.addEventListener("click", () => options.presentation.change("rotate"));
+    mirrorButton?.addEventListener("click", () => options.presentation.change("mirror"));
+`,
+              );
+            if (
+              (contents.match(/options\.presentation/g) ?? []).length !== 4 ||
+              !contents.includes("const source = written;")
+            )
+              throw Error("Viewer orientation hooks changed");
+            return { contents, loader: "js" };
+          },
+        );
+        // Retain PlanDL's own line wrapping and furniture avoidance, but
+        // let the sheet supply the orientation used to measure free space.
+        b.onLoad(
+          { filter: /\/@plandl\/svg\/dist\/index\.js$/ },
+          async ({ path }) => {
+            const source = await readFile(path, "utf8");
+            const contents = source.replace(
+              "const label = placeLabel({ value: room.",
+              "const fit = options.roomLabel ? request => options.roomLabel(request, placeLabel) : placeLabel; const label = fit({ value: room.",
+            );
+            if (contents === source) throw Error("SVG room label hook changed");
+            return { contents, loader: "js" };
+          },
+        );
         // Keep the native clock, compass and redraw scheduling. An unchanged
         // 2D sheet only needs its sunlight layers refreshed on a clock tick.
         b.onLoad(
@@ -141,6 +189,22 @@ const bundle = await build({
               'import { updateStudy } from "@plandl/svg";\n' +
               source
                 .replace(
+                  "controls.issues, controls.rotate, controls.mirror, ...controls.units",
+                  "controls.issues, ...controls.units",
+                )
+                .replace(
+                  "this.plan = plan;",
+                  "this.plan = plan; this.presentation.draw();",
+                )
+                .replace(
+                  'this.mode === "2d" || !this.viewer ? bearing : bearing - this.viewer.northOnScreen(0)',
+                  "this.presentation.northAt(bearing)",
+                )
+                .replace(
+                  "(three ? this.viewer.northOnScreen(north) : north).toFixed(1)",
+                  "this.presentation.bearing(north).toFixed(1)",
+                )
+                .replace(
                   light,
                   "if (this.sun || this.panel.element.astraClock.selected)",
                 )
@@ -151,6 +215,13 @@ const bundle = await build({
                     updateStudy(this.drawing, this.plan, this.panel.state())) return;
                 this.parts.redraw();`,
                 );
+            if (
+              !contents.includes("this.presentation.draw()") ||
+              !contents.includes("this.presentation.bearing(") ||
+              !contents.includes("this.presentation.northAt(") ||
+              contents.includes("controls.rotate, controls.mirror")
+            )
+              throw Error("Viewer stage orientation hooks changed");
             return { contents, loader: "js" };
           },
         );

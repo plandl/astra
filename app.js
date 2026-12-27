@@ -10,6 +10,7 @@ import { mountViewer } from "@plandl/viewer";
 import { FullscreenToggle } from "./node_modules/@plandl/viewer/dist/fullscreen.js";
 import { PlanViewer3D } from "@plandl/3d/viewer";
 import { basicFireplaces } from "./engine/chimney.js";
+import { presentation, turnShot } from "./engine/orientation.js";
 import { Comparison } from "./engine/comparison.js";
 import { conditions } from "./engine/conditions.js";
 import {
@@ -190,12 +191,59 @@ let style = Object.hasOwn(designs, query.get("style"))
   previousSheet;
 
 const switches = new Map();
-class Basic extends PlanViewer3D {
+const orientation = presentation({
+  reduced,
+  busy: () => moving || plot.disabled,
+  start() {
+    moving = true;
+    previousSheet = undefined;
+    $("#message").textContent = "";
+    if (demos.current) demos.close(false);
+    for (const node of [root, $("header"), $("footer")]) node.inert = true;
+  },
+  finish() {
+    for (const node of [root, $("header"), $("footer")]) node.inert = false;
+    moving = false;
+    if (comparison?.isWalking)
+      comparison.active.canvas.focus({ preventScroll: true });
+    else $(".plandl-more summary")?.focus({ preventScroll: true });
+    sync();
+  },
+  fail(error) {
+    $("#message").textContent = error.message;
+    console.error(error);
+  },
+});
+// Both Fit commands and the first camera after a floor-plan change use
+// the same bearing as the drawing, including when switching renderers.
+const oriented = (Renderer) =>
+  class extends Renderer {
+    get orientation() {
+      return orientation.state;
+    }
+    homeCamera() {
+      return turnShot(super.homeCamera(), this.orientation);
+    }
+    topCamera() {
+      const shot = super.topCamera();
+      if (this.orientation?.rotate % 180) {
+        const { min, max } = this.model.bounds;
+        const radius =
+          Math.max(max.y - min.y, (max.x - min.x) * this.camera.aspect) / 2000;
+        shot.position.z =
+          (radius / Math.tan((shot.fov * Math.PI) / 360) / this.camera.aspect) *
+            1.1 +
+          max.z / 1000;
+      }
+      return turnShot(shot, this.orientation);
+    }
+  };
+class Basic extends oriented(PlanViewer3D) {
   show(model, options, resetCamera) {
     super.show(basicFireplaces(model), options, resetCamera);
   }
 }
-class Demo extends Studio {
+class Demo extends oriented(Studio) {
   constructor(host, preparing = false) {
     super(host);
     if (!preparing) viewer = this;
@@ -244,6 +292,7 @@ if (!original) {
   }
 }
 const handle = mountViewer(root, {
+  presentation: orientation,
   source,
   fullscreen: false,
   placed: example === "site-three-houses" ? placed : undefined,
