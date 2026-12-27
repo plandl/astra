@@ -3,11 +3,11 @@
 export const reviews = {
   christmas: [
     "barn-loft",
-    [6450, -18150, 4270],
-    [2280, -3250, 4180],
+    [4500, 36700, 5000],
+    [600, 18200, 4070],
     "outside",
     undefined,
-    56,
+    50,
   ],
   shower: [
     "shower-shapes",

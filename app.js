@@ -562,8 +562,8 @@ if (reviewShot) {
     clock.selected = { dayOfYear: 359, minutes: 1020 };
     clock.set(clock.selected);
     if (innerWidth < innerHeight * 0.7) {
-      reviewShot.camera.target.x = 960;
-      reviewShot.camera.fov = 64;
+      reviewShot.camera.target.x = -1550;
+      reviewShot.camera.fov = 58;
     }
   }
   if (reviewHouse && onPlot) {

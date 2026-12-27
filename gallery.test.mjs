@@ -303,6 +303,17 @@ for (const h of catalog)
           assert.ok(model.trees.length >= 3);
           const spruce = model.trees.find((t) => t.type === "CONIFER");
           assert.ok(spruce);
+          // All gallery plots face the road along the bottom edge.
+          // Keep the whole crown behind the house, clear of the pool deck.
+          const house = raw.sockets.find((s) => s.name === "House").bounds;
+          assert.ok((spruce.y - spruce.r) * 1000 > house.maxY);
+          for (const { bounds } of raw.sockets) {
+            const x = spruce.x * 1000,
+              y = spruce.y * 1000;
+            const dx = Math.max(bounds.minX - x, 0, x - bounds.maxX);
+            const dy = Math.max(bounds.minY - y, 0, y - bounds.maxY);
+            assert.ok(Math.hypot(dx, dy) > spruce.r * 1000);
+          }
           const strand = model.festive.find((s) => s.kind === "tree");
           assert.ok(strand?.bulbs.length > 0);
           assert.equal(strand.star.x, Math.round(spruce.x * 1000));
