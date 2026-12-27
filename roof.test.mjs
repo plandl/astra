@@ -10,6 +10,43 @@ import { changeRoof } from "./engine/roof-transition.js";
 import { VIEW_FLIGHT } from "./engine/interaction.js";
 import { movingParts, roofStart, roofEnd } from "./engine/origami.js";
 import { sitePlan } from "./engine/site-plan.js";
+import { siteFeatures } from "./engine/site-features.js";
+import { houseSource } from "./houses.js";
+import { SLAB_THICKNESS } from "@plandl/core/geometry";
+
+test("double-height fireplaces have a continuous shaft up to the roof on and off a plot", () => {
+  for (const name of ["library-lodge", "timber-hearth"]) {
+    const source = JSON.parse(
+      readFileSync("houses/" + name + ".plandl.json", "utf8"),
+    );
+    for (const plot of [false, true]) {
+      const { plan } = resolveSource(houseSource(source, plot));
+      const model = buildScene(plan);
+      const styled = siteFeatures(model, sitePlan(plan, model));
+      const shaft = (s) => /chimney@/.test(s.id) && s.sides === "inner-wall";
+      const [lower, upper] = styled.solids.filter(shaft);
+      assert.equal(upper.bottom, lower.top);
+      assert.deepEqual(upper.footprint, lower.footprint);
+      assert.equal(
+        upper.top,
+        styled.solids.find((s) => s.id.endsWith(":stack")).bottom,
+      );
+      assert.equal(
+        model.solids.filter(shaft)[1].bottom,
+        lower.top + SLAB_THICKNESS,
+      );
+      for (const style of ["Modern", "Art Deco", "Country"]) {
+        const sides = batches({ solids: [lower, upper] }, style).filter(
+          (g) => g.material === "inner-wall",
+        );
+        const heights = sides.map((g) =>
+          g.positions.filter((_, i) => i % 3 === 2),
+        );
+        assert.equal(Math.max(...heights[0]), Math.min(...heights[1]));
+      }
+    }
+  }
+});
 
 test("Barn Loft chimney profiles change shape without shifting the flue or the roof cut", () => {
   const { plan } = resolveSource(

@@ -1,4 +1,5 @@
 import { treeSpecs } from "./trees.js";
+import { shaftBases } from "./chimney.js";
 import {
   FURNITURE_HEIGHTS,
   area,
@@ -127,6 +128,7 @@ export function siteFeatures(model, plan) {
     0,
   );
   const trees = treeSpecs(plan, model);
+  const bases = shaftBases(model.solids);
   const treeIds = new Set(trees.flatMap((t) => [t.id, t.id + ":trunk"]));
   const pools = new Set(
     model.solids
@@ -137,6 +139,7 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (bases.has(s)) return { ...s, bottom: bases.get(s) };
       if (
         s.material === "terrace" &&
         ((s.id.startsWith("path:") &&

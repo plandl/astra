@@ -1,3 +1,27 @@
+import { SLAB_THICKNESS } from "@plandl/core/geometry";
+
+// The compiler stops each shaft at the ceiling. Where the next floor is
+// open to below, the slab depth is visible. Carry the upper plaster down
+// to the section below so a cutaway still ends at the lower ceiling.
+export function shaftBases(solids) {
+  const levels = new Map(),
+    sections = [];
+  for (const s of solids) {
+    if (s.kind !== "post" || s.sides !== "inner-wall") continue;
+    const shaft = s.id.match(/^(?:.*\/)?(?:chimney|vent)@\d+:/)?.[0];
+    if (!shaft) continue;
+    levels.set(shaft + s.storey, s.top);
+    sections.push([s, shaft]);
+  }
+  const bases = new Map();
+  for (const [s, shaft] of sections) {
+    const top = levels.get(shaft + (s.storey - 1));
+    if (top !== undefined && Math.abs(s.bottom - top - SLAB_THICKNESS) < 1)
+      bases.set(s, top);
+  }
+  return bases;
+}
+
 // Work within the compiler's stack and cap heights. The flue centre and
 // outlet stay fixed so smoke and roof penetrations follow the same plan.
 export function isStack(s) {
