@@ -114,8 +114,7 @@ export class SkinLibrary {
         mat.opacity = 0.93;
       }
       if (key === "pane") mat.emissive.set("#ffbc72");
-      if (key === "lens" || key === "brake")
-        mat.emissive.set(key === "lens" ? "#eef4ff" : "#ff2a12");
+      if (key === "lens") mat.emissive.set("#eef4ff");
       this.materials.set(key, mat);
       this.defaults.set(key, {
         color: mat.color.clone(),
@@ -130,6 +129,11 @@ export class SkinLibrary {
     const design = designs[name];
     if (!this.styles.has(name)) this.styles.set(name, finishes(name));
     this.apply(this.styles.get(name));
+    // Keep the Rover's narrow LED strips red under the night exposure and
+    // leave headroom for the brighter brake pulse during departure.
+    this.materials
+      .get("brake")
+      .emissive.set(name === "Art Deco" ? "#960019" : "#ff2a12");
     for (const [key, color] of Object.entries({
       ...gardenColors(name),
       ...poolColors(name),

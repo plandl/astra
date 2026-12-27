@@ -15,18 +15,31 @@ const model = buildScene(plan);
 const { car, axle, gate } = driveway(plan, model);
 const styles = ["Modern", "Art Deco", "Country"];
 
-test("the Rover has two flush vertical tail lamps and a continuous bonnet shoulder", () => {
+test("the Rover has one flush vertical red strip on each side of its tailgate", () => {
   const parts = vehicleParts(car, "Art Deco");
   const lamps = parts.filter((p) => p.material === "brake");
   assert.equal(lamps.length, 2);
   const [a, b, , rear] = car.footprint;
-  for (const lamp of lamps) {
+  const middle = (a.x + b.x) / 2;
+  const width = b.x - a.x;
+  for (const side of [-1, 1]) {
+    const onSide = lamps.filter((lamp) =>
+      lamp.footprint.every((p) => (p.x - middle) * side > 0.36 * width),
+    );
+    assert.equal(onSide.length, 1, side < 0 ? "left strip" : "right strip");
+    const [lamp] = onSide;
     assert.ok(lamp.top - lamp.bottom > 400);
+    const xs = lamp.footprint.map((p) => p.x);
+    assert.ok(Math.max(...xs) - Math.min(...xs) < 0.03 * width);
     for (const p of lamp.footprint) {
       assert.ok(p.y >= rear.y && p.y <= rear.y + 12);
-      assert.ok(Math.abs(p.x - (a.x + b.x) / 2) < (b.x - a.x) * 0.425);
+      assert.ok(Math.abs(p.x - middle) < width * 0.425);
     }
   }
+});
+
+test("the Rover has a continuous bonnet shoulder", () => {
+  const parts = vehicleParts(car, "Art Deco");
   const isHood = (p) =>
     p.material === "car" && p.form?.sections?.[0].ring.length === 23;
   const hood = parts.find(isHood).form.sections;
@@ -121,10 +134,12 @@ test("the day drive uses the same body as the parked car, even mid-turn", (t) =>
     assert.equal(v.scene.children.length, 1);
     assert.ok(root.visible && root.rotation.z !== 0);
     if (previous) assert.deepEqual(root.position, previous.position);
-    assert.deepEqual(
-      meshes.filter((p) => p.material === "lens"),
-      vehicleParts(car, name).filter((p) => p.material === "lens"),
-    );
+    const parked = vehicleParts(car, name);
+    for (const material of ["lens", "brake"])
+      assert.deepEqual(
+        meshes.filter((p) => p.material === material),
+        parked.filter((p) => p.material === material),
+      );
     previous = root;
     meshes = [];
   }
