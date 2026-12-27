@@ -357,20 +357,24 @@ test("table flowers follow the compiled table without duplicating the native vas
   assert.ok(Math.abs(plainModel.decor[0].position.x - 2.35) < 1e-6);
 });
 
-test("Art Deco backrests recline away from the table across the whole cushion", () => {
-  for (const chair of home.solids.filter((s) => s.id.includes(":chair:"))) {
-    const back = furnitureParts(chair, "Art Deco").find(
-      (p) => p.form?.shape === "loft",
-    );
-    for (const { ring } of back.form.sections) {
-      const lower = ring.filter(([, w]) => w < 0.18).map(([u]) => u);
-      const upper = ring.filter(([, w]) => w > 0.72).map(([u]) => u);
-      // Loft depth spans half a 450 mm seat from the centre towards the rear rail.
-      assert.ok((Math.min(...upper) - Math.min(...lower)) * 225 > 35);
-      assert.ok((Math.max(...upper) - Math.max(...lower)) * 225 > 10);
-    }
-  }
-});
+for (const style of Object.keys(designs))
+  test(
+    style + " backrests recline away from the table across the whole cushion",
+    () => {
+      for (const chair of home.solids.filter((s) => s.id.includes(":chair:"))) {
+        const back = furnitureParts(chair, style).find(
+          (p) => p.form?.shape === "loft",
+        );
+        for (const { ring } of back.form.sections) {
+          const lower = ring.filter(([, w]) => w < 0.18).map(([u]) => u);
+          const upper = ring.filter(([, w]) => w > 0.72).map(([u]) => u);
+          // Loft depth spans half a 450 mm seat from the centre towards the rear rail.
+          assert.ok((Math.min(...upper) - Math.min(...lower)) * 225 > 35);
+          assert.ok((Math.max(...upper) - Math.max(...lower)) * 225 > 10);
+        }
+      }
+    },
+  );
 
 import { wallRuns, interior } from "./engine/interior.js";
 test("PlanDL owns the tabletop outline and supports across all styles", () => {

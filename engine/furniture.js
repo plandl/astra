@@ -110,17 +110,16 @@ function diningChair(s, deco, country) {
     const t = i / steps,
       v = (15 + 420 * t) / 450;
     const side = (2 * v - 1) ** 2;
-    const curl = side * (country ? 0.075 : deco ? 0.025 : 0.225);
+    const curl = side * (country ? 0.033 : deco ? 0.025 : 0.068);
     const edge = Math.max(0, 1 - Math.min(t, 1 - t) * 18);
     // Shallow channels in one continuous upholstered back.
     const seam = deco ? 0.011 * Math.pow(Math.cos(5 * Math.PI * t), 12) : 0;
     const ring = profile.map(([u, w]) => {
       const rise = Math.max(0, (w - 0.2) / 0.8);
-      // Carry the Deco curve up from the base. Taper the padding at
-      // shoulder height so both faces recline inside the chair footprint.
-      const lean = deco
-        ? (0.103 - 0.071 * u) * rise - curl
-        : (0.029 - curl) * rise;
+      // Wrap the whole section, including its base. Varying the wrap
+      // with height reverses the recline at the shoulders.
+      const frontLean = deco ? 0.103 : country ? 0.089 : 0.097;
+      const lean = (frontLean * (1 - u) + 0.032 * u) * rise - curl;
       const depth =
         0.8 +
         0.166 * u +

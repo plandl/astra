@@ -7,7 +7,7 @@ export const reviews = {
   gate: ["garden-plants", [10800, -4300, 1600], [9150, 0, 1060]],
   canopy: ["garden-plants", [20400, 1500, 2400], [15400, 10300, 3400]],
   entrance: ["", [5000, -4500, 1550], [4800, 1500, 1350]],
-  dining: ["", [6100, 7350, 1500], [7640, 9300, 840], "top", "Ground"],
+  dining: ["", [4090, 7620, 1150], [2430, 9070, 640], "top", "Ground"],
 };
 export function reviewState(key) {
   if (!Object.hasOwn(reviews, key)) return;
