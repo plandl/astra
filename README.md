@@ -54,7 +54,9 @@ Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-
 
 ## Explore the house
 
-Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. From **Walk**, **2D** and **Floor plan** lift the camera above the current floor and fade into the drawing. Choose **Paper to house** to replay the assembly. The viewer respects reduced motion preferences.
+Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. On phones, tap the room name to jump to another room. Drag to look around, then choose **Continue** or **Exit**. Pinch to zoom the plan or the orbit view.
+
+Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. From **Walk**, **2D** and **Floor plan** lift the camera above the current floor and fade into the drawing. Choose **Paper to house** to replay the assembly. The viewer respects reduced motion preferences.
 
 - **Modern** pairs vertical timber with a dark metal roof and slim awnings.
 - **Art Deco** uses limestone, slate, stepped trim and brass accents.

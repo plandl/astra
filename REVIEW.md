@@ -14,6 +14,10 @@ For an automated WebGL pass, run `PORT=4451 npm run gallery` and open [the galle
 
 ## Review queue
 
+- Room tour. At 320 × 568 and 390 × 844, use the room title to change stops, then pause, change style and advance. Drag the canvas and verify Continue and Exit. At 844 × 390, check that styles and playback share one row. Return to 2D and check that the zoom buttons are hidden on phones and present on desktop.
+- Fireplace. Take the Library Lodge tour to the living room, look up above the mantel and toggle Plot. The shaft must cross the cornice without an open seam. Check the same join in Timber Hearth.
+- Showers. Use the shower, quadrant, pentagon and walkin review cameras in all three styles. Check for glass seams through the curve, a clear walk-in entry and no panels against solid walls. Check the Atrium House downstairs bathroom where the window sill meets the shower.
+
 - Pool and loungers. Inspect the inner rim, steps, water scale, cushion seams, headrest supports and ground contact.
 - Garden and boundaries. Inspect branching, palm attachment, close foliage, density, winter appearance, gates and foreground visibility.
 - Movement. Verify 2D arming, chosen heading, 3D entrance approach, door and gate clearance, camera roll and interrupted transitions.

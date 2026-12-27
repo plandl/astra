@@ -4,15 +4,12 @@ import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
-// A tour is timed in both the worker and the main bundle. Changing either
-// should also change the URL the browser uses to load it.
-const versioned = (path, bundle) =>
+// Keep the tour worker, controller and responsive controls in sync with
+// the markup when a returning browser already has the old assets cached.
+const versioned = (path, contents) =>
   path +
   "?v=" +
-  createHash("sha256")
-    .update(bundle.outputFiles[0].contents)
-    .digest("hex")
-    .slice(0, 10);
+  createHash("sha256").update(contents).digest("hex").slice(0, 10);
 const routeWorker = await build({
   entryPoints: ["engine/route-worker.js"],
   bundle: true,
@@ -24,7 +21,7 @@ const bundle = await build({
   entryPoints: ["app.js"],
   define: {
     __ROUTE_WORKER__: JSON.stringify(
-      versioned("./route-worker.js", routeWorker),
+      versioned("./route-worker.js", routeWorker.outputFiles[0].contents),
     ),
     __GALLERY__: String(
       process.argv.includes("--gallery") && !process.argv.includes("--build"),
@@ -152,17 +149,12 @@ const bundle = await build({
     },
   ],
 });
-const html = (await readFile("index.html", "utf8")).replace(
-  "./app.js",
-  versioned("./app.js", bundle),
-);
 const routes = new Map([
   ["/plandl.svg", ["image/svg+xml", await readFile("plandl.svg")]],
   [
     "/route-worker.js",
     ["text/javascript", routeWorker.outputFiles[0].contents],
   ],
-  ["/", ["text/html; charset=utf-8", html]],
   [
     "/viewer.css",
     ["text/css", await readFile("node_modules/@plandl/viewer/dist/viewer.css")],
@@ -185,6 +177,11 @@ for (const dir of ["css", "fonts"]) {
       ]);
   }
 }
+const html = (await readFile("index.html", "utf8")).replace(
+  /(?:href|src)="\.(\/[^"]+\.(?:css|js))"/g,
+  (attr, path) => attr.replace(path, versioned(path, routes.get(path)[1])),
+);
+routes.set("/", ["text/html; charset=utf-8", html]);
 if (process.argv.includes("--build")) {
   for (const [path, [, data]] of routes) {
     const file = resolve(

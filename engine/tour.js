@@ -31,6 +31,11 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
   const opening = flyover(model, camera, controls.target.clone());
   let shot = opening;
 
+  function action(button, text) {
+    (button.querySelector("span") ?? button).textContent = text;
+    button.title = text;
+  }
+
   function stop(message = "") {
     if (closed) return;
     closed = true;
@@ -100,7 +105,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
       chapterName(item.label),
     );
     jump.value = String(i);
-    next.textContent = i === route.legs.length - 1 ? "Finish" : "Next room";
+    action(next, i === route.legs.length - 1 ? "Finish" : "Next room");
     startPose = walk.walker;
     startLens = fov;
     shot = stroll(item, startPose, startLens);
@@ -115,7 +120,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
   function advance() {
     if (shot === opening && route.outside) {
       title("Exterior", route.start.house || "Entrance");
-      next.textContent = "First room";
+      action(next, "First room");
       shot = entranceShot(
         model,
         opening.pose(opening.duration),
@@ -153,9 +158,10 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
   }
   function buttons() {
     ui.toggleAttribute("data-interrupted", interrupted);
+    ui.toggleAttribute("data-paused", paused);
     pause.disabled = reduced.matches && !interrupted;
-    pause.textContent = interrupted || paused ? "Continue" : "Pause";
-    exit.textContent = interrupted || paused ? "Exit" : "Stop";
+    action(pause, interrupted || paused ? "Continue" : "Pause");
+    action(exit, interrupted || paused ? "Exit" : "Stop");
   }
   // Manual navigation owns the camera until Continue. The current shot,
   // its clock and the room list stay intact, including during the flyover.
@@ -197,7 +203,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
   jump.replaceChildren(new Option("Choose a room", "", true, true));
   jump.options[0].disabled = true;
   jump.disabled = next.disabled = true;
-  next.textContent = "Entrance";
+  action(next, "Entrance");
   motion();
   reduced.addEventListener("change", motion);
   pause.onclick = () => {
@@ -219,7 +225,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
     for (const [i, leg] of route.legs.entries())
       jump.add(new Option(i + 1 + " · " + chapterName(leg.label), String(i)));
     jump.disabled = next.disabled = false;
-    if (!route.outside) next.textContent = "First room";
+    if (!route.outside) action(next, "First room");
     if (resume && !resume.opening) {
       if (resume.index < 0) advance();
       else {
