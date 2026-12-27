@@ -25,6 +25,7 @@ import {
   buildScene as drawingScene,
 } from "./engine/drawing-scene.js";
 import { groundShadows } from "./engine/plot-sun.js";
+import { patchShapes, updateStudy } from "./engine/sun-study.js";
 
 function load(id, plot = true) {
   const site = JSON.parse(
@@ -33,6 +34,65 @@ function load(id, plot = true) {
   return resolveSource(houseSource(site, plot)).plan;
 }
 const options = { grid: true, keepGridSpace: true, labels: true };
+
+test("Sun study refreshes a loft sheet in place and matches a full drawing with Grid off", () => {
+  const at = { azimuth: 90, altitude: 35 };
+  for (const plot of [true, false]) {
+    const plan = load("barn-loft", plot);
+    const sunlight = sunPatches(plan, at);
+    const svg = renderSvg(plan, {
+      ...options,
+      grid: false,
+      sunlight,
+      storey: plot ? "1" : "Upper",
+    });
+    const offset = svg.match(
+      /class="astra-plot-sun"[^>]*translate\(([-.\d]+) ([-.\d]+)\)/,
+    );
+    const frame = plot
+      ? { x: Number(offset[1]), y: Number(offset[2]) }
+      : sheetFrame(svg, plan.grid);
+    const shapes = patchShapes(sunlight, {
+      frame,
+      house: plot ? "House" : undefined,
+      storey: "Upper",
+    });
+    assert.ok(shapes && svg.includes(shapes));
+    const group = {
+      closest: () => (plot ? { dataset: { plan: "House" } } : null),
+    };
+    const attributes = {};
+    const yard = {
+      transform: {
+        baseVal: { getItem: () => ({ matrix: { e: frame.x, f: frame.y } }) },
+      },
+      querySelectorAll: () =>
+        Array(3).fill({ setAttribute: (k, v) => (attributes[k] = v) }),
+    };
+    const sheet = {
+      dataset: { storey: plot ? "1" : "Upper" },
+      querySelector: () => (plot ? yard : { outerHTML: svg }),
+      querySelectorAll: () => [group],
+    };
+    let binds = 0;
+    const paper = {
+      querySelectorAll: () => {
+        binds++;
+        return [sheet];
+      },
+    };
+    const drawing = { querySelector: () => paper };
+    assert.ok(updateStudy(drawing, plan, { position: at }));
+    assert.equal(group.innerHTML, shapes);
+    if (plot) assert.ok(attributes.d.length > 0 && svg.includes(attributes.d));
+    assert.ok(
+      updateStudy(drawing, plan, { position: { azimuth: 0, altitude: -5 } }),
+    );
+    assert.equal(group.innerHTML, "");
+    if (plot) assert.equal(attributes.d, "");
+    assert.equal(binds, 1);
+  }
+});
 
 test("plot sun casts towards the opposite bearing and preserves the room study on each sheet", () => {
   const plan = load("barn-loft");

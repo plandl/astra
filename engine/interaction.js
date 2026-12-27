@@ -65,7 +65,7 @@ const CAR_LAMPS = {
 /** The field of view from outside and while walking, degrees; and how long the camera takes between views, ms. */
 const VIEW_FOV = 40;
 const WALK_FOV = 70;
-const VIEW_FLIGHT = 1450;
+export const VIEW_FLIGHT = 1450;
 const WALK_FLIGHT = 2200;
 const MIRROR_LIMIT = { desktop: 2, phone: 1 };
 const MIRROR_RESOLUTION = { desktop: 0.75, phone: 0.5 };

@@ -35,7 +35,9 @@ export function exteriorDemo(viewer) {
     season(day) {
       if (date === day) return;
       date = day;
-      angle = viewer.motion.matches ? -0.68 : -1.04 + 3.48 * ((day - 1) / 364);
+      angle = viewer.motion.matches
+        ? -0.68
+        : -1.04 + 2 * Math.PI * ((day - 1) / 365);
       draw();
     },
     weather(mode) {

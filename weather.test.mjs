@@ -6,6 +6,35 @@ import { SeasonUniforms } from "./node_modules/@plandl/3d/dist/season-look.js";
 import { Weather } from "./engine/weather.js";
 import { weather as autumn } from "./engine/phenology.js";
 import { seasonFrame } from "./engine/seasons.js";
+import { figures } from "./engine/neighbourhood/figures.js";
+import { walker } from "./engine/neighbourhood/walk.js";
+
+test("walkers carry an umbrella in the free hand only during rain and storms", () => {
+  const rig = figures(new T.Group());
+  const street = { half: 10, left: -28, right: 28 };
+  const walkers = [1, -1].map((direction) =>
+    walker(rig, () => {}, street, direction),
+  );
+  const pose = rig.finish();
+  for (const [i, weather] of ["clear", "rain", "storm", "fog"].entries()) {
+    for (const step of walkers) step(i, 0, weather);
+    pose(true);
+    for (const actor of rig.root.children) {
+      const grip = actor.getObjectByName("Umbrella");
+      assert.equal(grip.scale.x, Number(i === 1 || i === 2));
+      assert.ok(grip.matrixWorld.elements.every(Number.isFinite));
+      if (grip.scale.x) {
+        assert.ok(
+          actor.children.some(
+            (node) => node !== grip && node.position.equals(grip.position),
+          ),
+        );
+        const top = grip.children[0].getWorldPosition(new T.Vector3());
+        assert.ok(top.z > 2 && top.z < 2.4);
+      }
+    }
+  }
+});
 
 function setup(t) {
   const scene = new T.Scene();

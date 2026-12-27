@@ -67,8 +67,7 @@ export function layerControls(stage, launch, finish) {
         )
       )
         return;
-      if (active.focus != null) active.inspect(null);
-      else active.toggle(true);
+      active.toggle(true);
     },
     true,
   );
@@ -109,7 +108,10 @@ export function layerControls(stage, launch, finish) {
       range.parentElement.hidden = focus != null;
       label.textContent = closing ? "Closing…" : "Back";
       button.disabled = closing;
-      button.title = "Reassemble and return to the previous view (Esc)";
+      button.title =
+        focus != null
+          ? "Return to all layers (Esc)"
+          : "Reassemble and return to the previous view (Esc)";
     },
     padding(canvas) {
       const top = document

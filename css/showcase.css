@@ -107,6 +107,25 @@ body.basic .astra-weather,
   font-weight: 650;
   font-size: 13px;
 }
+#demos .demo-links {
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+#demos .demo-links strong {
+  width: 100%;
+}
+#demos .demo-links button {
+  color: var(--color-accent);
+  background: var(--color-paper-2);
+  padding: 7px 9px;
+  font-size: 12px;
+}
+#demos .demo-links button:hover {
+  background: var(--color-accent-wash);
+}
 #demos small,
 .chapter small {
   display: block;
@@ -116,7 +135,8 @@ body.basic .astra-weather,
   margin-top: 3px;
 }
 body:not(.exploded) #layer-actions,
-body[data-demo] #build,
+body[data-demo="unfold"] footer,
+body[data-demo]:not([data-demo="home"], [data-demo="weather"]) #build,
 body[data-demo] .plandl-hint,
 .player[hidden],
 .player button[hidden] {
@@ -293,6 +313,91 @@ body.moving #assembly {
   }
 }
 
+/* The header is an independent row until it fits on either side of the
+   toolbar. Short landscape phones need the same separation as portrait. */
+@media (max-width: 1149px) and (max-height: 580px) {
+  .plandl-view-caption {
+    top: 58px;
+    max-width: 96%;
+  }
+}
+#scene .plandl-zoom,
+#scene .plandl-north,
+body.exploded #scene :is(.plandl-zoom, .plandl-north) {
+  bottom: var(--tool-inset, 22px);
+}
+#scene .plandl-hint {
+  top: var(--bar-edge, 135px);
+}
+#scene .plandl-drawing {
+  padding-top: min(var(--bar-edge, 130px), 55dvh);
+  padding-bottom: max(80px, var(--tool-inset, 72px));
+}
+@media (max-width: 500px) {
+  #demos .demo-links {
+    padding: 6px 4px;
+    gap: 3px;
+  }
+  #demos .demo-links strong {
+    padding: 0 5px;
+  }
+  #demos .demo-links button {
+    flex: 1;
+    padding: 8px 2px;
+    text-align: center;
+  }
+  body[data-demo] .styles button {
+    font-size: 12px;
+    padding: 5px;
+    gap: 4px;
+  }
+  body[data-demo] .styles i {
+    width: 18px;
+    height: 21px;
+  }
+  .plandl-controls[data-mode="3d"] .plandl-sun-toggle {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .plandl-mode button svg {
+    display: none;
+  }
+  #demos .demo-links button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 480px) and (min-width: 500px) {
+  #scene .plandl-controls[data-layout="rows"] {
+    --plandl-control: 34px;
+  }
+  #scene .plandl-view-bar {
+    gap: 4px;
+  }
+  #scene .plot-north {
+    bottom: 0;
+    right: calc(100% + 6px);
+    font-size: 11px;
+  }
+  #scene .plandl-controls {
+    padding: 4px;
+  }
+  body[data-demo]:not(.exploded) footer {
+    flex-flow: row wrap;
+  }
+  #scene .plandl-controls[data-layout="rows"] > .plandl-sun-panel {
+    flex-wrap: nowrap;
+  }
+  #scene .plandl-sun-panel input.plandl-sun-slider {
+    flex: 1 1 100px;
+    min-width: 60px;
+  }
+  #scene .plandl-sun-panel .plandl-sun-pop {
+    max-width: 110px;
+  }
+}
+
 #paste-plan {
   width: min(660px, 94vw);
   max-height: 92dvh;
@@ -325,7 +430,7 @@ body.moving #assembly {
   background: var(--color-paper-2);
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius-input);
-  font: var(--text-xs)/1.55 var(--font-mono);
+  font: var(--text-xs) / 1.55 var(--font-mono);
   tab-size: 2;
 }
 #plan-code:focus {

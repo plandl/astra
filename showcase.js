@@ -14,9 +14,11 @@ const actions = {
   miniature: ["Scale model", "Orbit a tabletop miniature"],
   seasons: ["Four seasons", "From blossom to first snow"],
   day: ["Day to night", "Follow the sun and room lights"],
-  weather: ["Weather", "Mist, rain and thunderstorms"],
-  home: ["At home", "Discover the little details"],
+  weather: ["Weather", ["Fog", "Rain", "Storm"]],
+  home: ["At home", ["Cat", "Coffee", "TV"]],
 };
+const details = { cat: "Sleeping cat", coffee: "Coffee", tv: "Television" };
+const forecasts = ["fog", "rain", "storm"];
 const closeupNames = ["Sleeping cat", "Coffee", "Television", "Curtain"];
 export function closeups(viewer) {
   const items = viewer.life?.root.children ?? [];
@@ -70,6 +72,8 @@ export function showcase({
     grid = $("#demos"),
     panel = $("#player");
   let current,
+    link,
+    orbit,
     stop,
     launching = false;
   // Capture the previous view before a demo changes the camera, including
@@ -102,7 +106,13 @@ export function showcase({
     if (!v?.model || busy()) return;
     selectedWeather = weather.value;
     if (current === "weather") {
-      panel.querySelector("div").children[weather.selectedIndex].click();
+      if (weather.value === "clear") close(false);
+      else {
+        link = weather.value;
+        v.weather.mode = link;
+        orbit.weather(link);
+        v.set(v.options);
+      }
       return;
     }
     if (["exploded", "miniature"].includes(current)) close(false);
@@ -113,7 +123,7 @@ export function showcase({
     v.set(v.options);
   };
   function clear() {
-    current = stop = undefined;
+    current = stop = link = orbit = undefined;
     delete document.body.dataset.demo;
     document.body.classList.remove("touring");
     panel.hidden = true;
@@ -189,7 +199,8 @@ export function showcase({
       ? await planApproach(source)
       : undefined;
     await dissolve(async () => {
-      const mode = current;
+      const mode = current,
+        priorLink = link;
       const resume = stop?.checkpoint?.();
       if (resume && approach && playing === stop && resume.approaching)
         resume.approach = approach;
@@ -202,11 +213,12 @@ export function showcase({
       handle.setSource(source);
       if (resume) {
         current = mode;
+        link = priorLink;
         document.body.dataset.demo = mode;
         v.fly(shot("outside"), 0);
         tour(v, resume);
       } else if (mode) {
-        await open(mode);
+        await open(priorLink ?? mode);
         if (chosen && !panel.hidden) {
           const buttons = panel.querySelectorAll("div button");
           [...buttons].find((b) => b.textContent === chosen)?.click();
@@ -218,7 +230,12 @@ export function showcase({
       sync();
     });
   }
-  async function open(mode) {
+  async function open(request) {
+    const mode = forecasts.includes(request)
+      ? "weather"
+      : Object.hasOwn(details, request)
+        ? "home"
+        : request;
     if (
       busy() ||
       launching ||
@@ -237,7 +254,7 @@ export function showcase({
       if (mode === "exploded" && current !== mode) {
         const state = handle.state();
         beforeLayers = current
-          ? { demo: current }
+          ? { demo: link ?? current }
           : {
               mode: state.mode,
               look: state.look,
@@ -248,7 +265,9 @@ export function showcase({
       }
       const enter = async () => {
         close(false);
+        view()?.roofTransition?.dispose();
         current = mode;
+        link = request;
         document.body.dataset.demo = mode;
         if (view()?.isWalking) view().stopWalk("top");
         if (mode === "unfold" || mode === "build") {
@@ -296,30 +315,26 @@ export function showcase({
           );
         }
         if (mode === "weather") {
-          const camera = exteriorDemo(v);
-          stop = camera.stop;
-          showChoices(
-            "Weather",
-            [...weather.options].map(({ value: name, text }) => [
-              text,
-              () => {
-                weather.value = v.weather.mode = name;
-                camera.weather(name);
-                refresh();
-              },
-            ]),
-            2,
-          );
+          orbit = exteriorDemo(v);
+          stop = orbit.stop;
+          link = request === "weather" ? "rain" : request;
+          weather.value = v.weather.mode = link;
+          orbit.weather(link);
+          refresh();
         }
         if (mode === "home") {
           const items = closeups(v);
-          if (!items.length)
-            throw Error("This plan has no furnished living area.");
-          showChoices(
-            "At home",
-            items.map((p) => [p.name, () => v.fly(p, 0)]),
-            0,
-          );
+          const item =
+            request === "home"
+              ? items[0]
+              : items.find((p) => p.name === details[request]);
+          if (!item)
+            throw Error(
+              request === "home"
+                ? "This plan has no furnished living area."
+                : details[request] + " is unavailable in this plan.",
+            );
+          v.fly(item, 0);
         }
       };
       if (switching) await dissolve(enter);
@@ -347,6 +362,24 @@ export function showcase({
     }
   }
   for (const [id, [title, subtitle]] of Object.entries(actions)) {
+    if (Array.isArray(subtitle)) {
+      const group = document.createElement("div");
+      group.className = "demo-links";
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", title);
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      group.append(heading);
+      for (const name of subtitle) {
+        const b = document.createElement("button");
+        b.textContent = name;
+        b.dataset.demo = name.toLowerCase();
+        b.onclick = () => open(b.dataset.demo);
+        group.append(b);
+      }
+      grid.append(group);
+      continue;
+    }
     const b = document.createElement("button");
     b.dataset.demo = id;
     b.innerHTML =
@@ -388,6 +421,9 @@ export function showcase({
     swapPlot,
     get current() {
       return current;
+    },
+    get link() {
+      return link ?? current;
     },
   };
 }

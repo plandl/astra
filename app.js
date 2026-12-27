@@ -77,7 +77,7 @@ plot.onchange = async () => {
     else url.searchParams.delete("plot");
     url.searchParams.set("house", selected.id);
     url.searchParams.set("style", style);
-    if (demos.current) url.searchParams.set("demo", demos.current);
+    if (demos.current) url.searchParams.set("demo", demos.link);
     else url.searchParams.delete("demo");
     if (handle.state().mode === "3d") url.searchParams.set("view", "outside");
     else url.searchParams.delete("view");
@@ -100,7 +100,7 @@ function navigate(id) {
   }
   params.set("style", style);
   if (handle.state().mode === "3d") params.set("view", "outside");
-  if (!original && demos?.current) params.set("demo", demos.current);
+  if (!original && demos?.current) params.set("demo", demos.link);
   location.search = params.toString();
 }
 const paste = $("#paste-plan");
@@ -234,6 +234,23 @@ const fullscreen = new FullscreenToggle(document.documentElement, () => {
 });
 $(".plandl-tools").append(fullscreen.button());
 const stage = $(".plandl-stage");
+// Footer rows change with the tour, the selected layer and the viewport.
+// Keep the floating tools clear even when a phone wraps the style choices.
+const footer = $("footer");
+const toolbar = $(".plandl-view-caption");
+function fitControls() {
+  const box = footer.getBoundingClientRect();
+  const space = box.width && box.left < 186 ? innerHeight - box.top + 10 : 18;
+  root.style.setProperty("--tool-inset", Math.ceil(space) + "px");
+  root.style.setProperty(
+    "--bar-edge",
+    Math.ceil(toolbar.getBoundingClientRect().bottom) + 10 + "px",
+  );
+}
+const layoutObserver = new ResizeObserver(fitControls);
+layoutObserver.observe(footer);
+layoutObserver.observe(toolbar);
+layoutObserver.observe(root);
 // The viewer locks both inputs when the compiled plot supplies north,
 // including 0°. Follow that control so imported plans behave like gallery plots.
 const compass = $(".plandl-north");
@@ -373,9 +390,11 @@ function sync() {
   sun.title = weather
     ? "Set time, date, location and weather"
     : "See sunlight at a chosen date, time and location";
-  $("#build").innerHTML = plan
-    ? "3D Build <span>↗</span>"
-    : "<span>↙</span> Floor plan";
+  $("#build").innerHTML = ["home", "weather"].includes(demos?.current)
+    ? "<span>←</span> Back"
+    : plan
+      ? "3D Build <span>↗</span>"
+      : "<span>↙</span> Floor plan";
 }
 function sheet() {
   const drawing = $(".plandl-drawing"),
@@ -395,6 +414,7 @@ async function switchView(look, fold = false, trigger) {
   const backwards = look === "plan",
     state = handle.state();
   if ((state.mode === "2d") === backwards) return;
+  viewer?.roofTransition?.dispose();
   const animated = !reduced.matches;
   moving = true;
   trigger?.setAttribute("aria-busy", "true");
@@ -547,6 +567,7 @@ function wireAstra() {
   });
   $("#build").onclick = async () => {
     if (moving) return;
+    if (["home", "weather"].includes(demos.current)) return demos.close();
     if (handle.state().mode === "2d") return demos.open("build");
     demos.close(false);
     return switchView("plan", false, $("#build"));

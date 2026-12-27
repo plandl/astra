@@ -15,6 +15,32 @@ const model = buildScene(plan);
 const { car, axle, gate } = driveway(plan, model);
 const styles = ["Modern", "Art Deco", "Country"];
 
+test("the Rover has two flush vertical tail lamps and a continuous bonnet shoulder", () => {
+  const parts = vehicleParts(car, "Art Deco");
+  const lamps = parts.filter((p) => p.material === "brake");
+  assert.equal(lamps.length, 2);
+  const [a, b, , rear] = car.footprint;
+  for (const lamp of lamps) {
+    assert.ok(lamp.top - lamp.bottom > 400);
+    for (const p of lamp.footprint) {
+      assert.ok(p.y >= rear.y && p.y <= rear.y + 12);
+      assert.ok(Math.abs(p.x - (a.x + b.x) / 2) < (b.x - a.x) * 0.425);
+    }
+  }
+  const isHood = (p) =>
+    p.material === "car" && p.form?.sections?.[0].ring.length === 23;
+  const hood = parts.find(isHood).form.sections;
+  const original = car.parts.find(isHood).form.sections;
+  for (const [i, { ring }] of hood.entries()) {
+    if (i > 0)
+      for (const j of [9, 10, 11, 12, 13, 14, 15])
+        assert.ok(ring[j][1] >= hood[i - 1].ring[j][1]);
+    for (const j of [0, 1, 2, 3, 21, 22])
+      assert.deepEqual(ring[j], original[i].ring[j]);
+  }
+  assert.deepEqual(hood.at(-1), original.at(-1));
+});
+
 test("car styles reshape the roofline and keep lights, doors, tyres and bounds", () => {
   const original = structuredClone(car);
   const doors = model.solids.filter((s) => s.id.startsWith(car.id + ":door:"));

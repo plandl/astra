@@ -226,15 +226,18 @@ export function vehicleParts(car, style) {
       pickup ? 0.453 : 0.503,
       pickup ? 0.522 : 0.529,
     );
+    // The Rover's vertical lights sit entirely in the dark tailgate frame.
+    // A side wrap here sticks through both rounded corners of its body.
+    if (rover) continue;
     wrap(
       "brake",
       [
-        [pickup ? 0.954 : rover ? 0.976 : 0.933, 0.5],
+        [pickup ? 0.954 : 0.933, 0.5],
         [0.985, 0.493],
         [1 - 13 / L, 0.439],
         [1 - 7 / L, 0.431],
       ],
-      pickup ? 0.364 : rover ? 0.421 : 0.519,
+      pickup ? 0.364 : 0.519,
       pickup ? 0.577 : 0.566,
     );
   }
@@ -275,8 +278,33 @@ function recessFenders(part) {
 // Keep the cowl seam and wheel opening fixed. Raise the leading edge of the
 // pickup and give the Rover a broad, nearly horizontal clamshell bonnet.
 function bonnet(part, pickup, rover) {
-  const sections = part.form.sections.map(({ v, ring }) => {
-    const rise = (pickup ? 0.19 : rover ? 0.116 : 0) * Math.pow(1 - v, 3.5);
+  const profiles = part.form.sections;
+  const cowl = profiles.at(-1).ring;
+  const sections = profiles.map(({ v, ring }) => {
+    if (rover && ring.length === 23) {
+      // The upper arc ends at 9 and 15. Follow a single rising shoulder
+      // from the rolled leading edge to the exact door section. Adding a
+      // bump to the original profile left a trough above the front tyres.
+      const front = profiles[0].ring[9][1] + 0.131;
+      const shoulder =
+        front +
+        (cowl[9][1] - front) * v -
+        0.035 * Math.max(0, 1 - v / 0.05) ** 2;
+      const lift = shoulder - ring[9][1];
+      return {
+        v,
+        ring: ring.map(([x, z], i) => {
+          const j = Math.min(i, 24 - i);
+          if (j >= 10)
+            return [
+              x,
+              shoulder + (cowl[i][1] - cowl[9][1]) * (0.12 + 0.88 * v),
+            ];
+          return [x, z + lift * Math.max(0, Math.min(1, (j - 4) / 2))];
+        }),
+      };
+    }
+    const rise = (pickup ? 0.19 : 0) * Math.pow(1 - v, 3.5);
     return {
       v,
       ring: ring.map(([x, z]) => {
@@ -495,7 +523,7 @@ function rangeRover(nose, tail) {
     nose("trim", 8, -0.255, 0.255, z, z + 0.005, 0.001);
   nose("dark", 3, -0.371, 0.371, 0.236, 0.341, 0.018);
   nose("trim", 6, -0.355, 0.355, 0.239, 0.251);
-  tail("tint", 3, -0.43, 0.43, 0.525, 0.607);
+  tail("tint", 3, -0.425, 0.425, 0.525, 0.607);
   tail("dark", 3, -0.395, 0.395, 0.257, 0.31, 0.018);
   tail("trim", 6, -0.368, 0.368, 0.263, 0.273);
   for (const s of [-1, 1]) {
@@ -503,8 +531,8 @@ function rangeRover(nose, tail) {
     nose("tint", 3, x - 0.078, x + 0.078, 0.457, 0.538, 0.008);
     nose("lens", 6, x - 0.074, x + 0.074, 0.503, 0.532);
     nose("lens", 6, x - 0.051, x + 0.051, 0.47, 0.483);
-    tail("tint", 3, s * 0.399 - 0.031, s * 0.399 + 0.031, 0.332, 0.525);
-    tail("brake", 8, s * 0.4 - 0.01, s * 0.4 + 0.01, 0.35, 0.593);
+    tail("tint", 3, s * 0.395 - 0.03, s * 0.395 + 0.03, 0.332, 0.525);
+    tail("brake", 8, s * 0.395 - 0.011, s * 0.395 + 0.011, 0.35, 0.593, 0.009);
   }
 }
 

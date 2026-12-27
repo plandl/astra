@@ -35,9 +35,10 @@ export function transport(viewer, draw, backwards, frame) {
     done = true;
     viewer.render();
   }
-  panel.hidden = false;
+  const automatic = document.body.dataset.demo === "unfold";
+  panel.hidden = automatic;
   pause(frame !== undefined);
-  toggle.focus({ preventScroll: true });
+  if (!automatic) toggle.focus({ preventScroll: true });
   toggle.addEventListener("click", () => pause(!paused), { signal });
   seek.addEventListener(
     "input",
@@ -52,7 +53,11 @@ export function transport(viewer, draw, backwards, frame) {
     "keydown",
     (event) => {
       if (event.key === "Escape") skip();
-      else if (event.code === "Space" && !event.target.closest("button")) {
+      else if (
+        !automatic &&
+        event.code === "Space" &&
+        !event.target.closest("button")
+      ) {
         event.preventDefault();
         pause(!paused);
       }

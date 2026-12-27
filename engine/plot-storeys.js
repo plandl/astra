@@ -14,6 +14,7 @@ import { atStorey, groundIndex } from "./plot-levels.js";
 import { drawn } from "./drawing-scene.js";
 import { lightPlot } from "./plot-sun.js";
 export { groundIndex, onlyHouse, walkHouses };
+export { updateStudy } from "./sun-study.js";
 
 export function storeyChoices(plan) {
   const choices = nativeChoices(plan);
@@ -125,8 +126,19 @@ export function renderSvg(plan, options = {}) {
   drawn(plan);
   const levels = plan.plans?.length ? storeyChoices(plan) : [];
   const sun = options.sunlight?.plotSun;
-  if (!levels.length)
-    return lightPlot(draw(plan, options), plan, sun, groundIndex(plan));
+  if (!levels.length) {
+    // The native viewer reserves the grid band even with Grid off. Keep
+    // its coordinate reference for subsequent lighting and Walk updates.
+    const hiddenGrid =
+      !plan.plot && options.sunlight && !options.grid && options.keepGridSpace;
+    let svg = draw(plan, hiddenGrid ? { ...options, grid: true } : options);
+    if (hiddenGrid)
+      svg = svg.replaceAll(
+        '<g class="plandl-grid"',
+        '<g class="plandl-grid" display="none"',
+      );
+    return lightPlot(svg, plan, sun, groundIndex(plan));
+  }
   const selected = levels.find((choice) => choice.value === options.storey);
   const sheets = (selected ? [selected] : levels).map(({ value, label }) => {
     // Keep the grid reference available to the native pointer mapper even

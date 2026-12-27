@@ -56,10 +56,10 @@ function frontage(street, posts) {
     new T.Vector3(left, road ? -9 : -3, 0),
     new T.Vector3(right, 0.4, 4.5),
   ).applyMatrix4(street.frame);
-  group.update = (t, dusk, sun, frustum) => {
+  group.update = (t, dusk, sun, frustum, weather) => {
     group.visible = actors.length > 0 && frustum.intersectsBox(bounds);
     if (!group.visible) return;
-    for (const animate of actors) animate(t, dusk);
+    for (const animate of actors) animate(t, dusk, weather);
     pose(sun);
   };
   return group;
@@ -106,7 +106,7 @@ export function neighbourhood(plot, model, fires) {
     frustum = new T.Frustum();
   let last;
   group.elapsed = 0;
-  group.update = (camera, now, { outside, playing, dusk, sun }) => {
+  group.update = (camera, now, { outside, playing, dusk, sun, weather }) => {
     group.visible = outside;
     if (outside && playing && last !== undefined)
       group.elapsed += Math.min(0.1, (now - last) / 1000);
@@ -118,7 +118,8 @@ export function neighbourhood(plot, model, fires) {
         camera.matrixWorldInverse,
       ),
     );
-    for (const lane of lanes) lane.update(group.elapsed, dusk, sun, frustum);
+    for (const lane of lanes)
+      lane.update(group.elapsed, dusk, sun, frustum, weather);
     let active = lanes.some((lane) => lane.visible);
     for (const { mesh, fires } of plumes) {
       mesh.visible =

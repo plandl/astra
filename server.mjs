@@ -32,9 +32,13 @@ const bundle = await build({
               contents = contents.replace(before, after);
             }
             extend(
+              "const start = () => {",
+              "const start = (continuing = false) => {",
+            );
+            extend(
               "const from = year ? 1 : span.start;",
               `
-            const track = !year && element.astraDay?.(state().settings, paused);
+            const track = !year && element.astraDay?.(state().settings, paused, continuing);
             const from = track ? track.elapsed : year ? 1 : span.start;`,
             );
             extend(
@@ -62,9 +66,35 @@ const bundle = await build({
             } else minutes = at;`,
             );
             extend(
-              " : dayTitle;",
-              ' : element.astraDay ? "Play from dawn to the next dawn" : dayTitle;',
+              "apply();\n            if (!playing)",
+              `apply();
+            if (!playing && element.astraLoop === (year ? "date" : "time")) return start(true);
+            if (!playing)`,
             );
+            extend(
+              " : dayTitle;",
+              ' : element.astraDay ? "Loop from dawn to dawn" : dayTitle;',
+            );
+            return { contents, loader: "js" };
+          },
+        );
+        // Keep the native clock, compass and redraw scheduling. An unchanged
+        // 2D sheet only needs its sunlight layers refreshed on a clock tick.
+        b.onLoad(
+          { filter: /\/@plandl\/viewer\/dist\/stage\.js$/ },
+          async ({ path }) => {
+            const source = await readFile(path, "utf8");
+            const hook = /this\.redrawing = 0;\s*this\.parts\.redraw\(\);/;
+            if (!hook.test(source)) throw Error("Viewer sun redraw changed");
+            const contents =
+              'import { updateStudy } from "@plandl/svg";\n' +
+              source.replace(
+                hook,
+                `this.redrawing = 0;
+                if (this.mode === "2d" && this.sun && this.plan &&
+                    updateStudy(this.drawing, this.plan, this.panel.state())) return;
+                this.parts.redraw();`,
+              );
             return { contents, loader: "js" };
           },
         );

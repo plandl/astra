@@ -21,7 +21,7 @@ import { walkEntry, walkingEntrances } from "./engine/course.js";
 import { driveway, driveAt } from "./engine/departure.js";
 import { designs } from "./engine/styles.js";
 import { inhabited, isDrape } from "./engine/inhabited/index.js";
-import { layerLayout, offsets } from "./engine/exploded.js";
+import { Exploded, layerLayout, offsets } from "./engine/exploded.js";
 import { movingParts } from "./engine/origami.js";
 import { frontage, streets } from "./engine/neighbourhood/street.js";
 import { miniatureCamera } from "./engine/miniature.js";
@@ -69,6 +69,20 @@ function finite(...values) {
     if (!Number.isFinite(value)) assert.fail("Invalid coordinate");
 }
 
+test("Back takes one step from inspection to the stack and then to the prior view", () => {
+  const diagram = Object.create(Exploded.prototype);
+  const calls = [];
+  diagram.go = (amount, focus, duration, closing = false) => {
+    calls.push([amount, focus, closing]);
+    diagram.focus = focus;
+  };
+  diagram.focus = 0;
+  diagram.toggle(true);
+  assert.deepEqual(calls, [[1, null, false]]);
+  diagram.toggle(true);
+  assert.deepEqual(calls.at(-1), [0, null, true]);
+});
+
 test("Day to night gives the car ten seconds and finishes at the following dawn", () => {
   for (const dayOfYear of [80, 172, 365]) {
     const settings = {
@@ -100,6 +114,13 @@ test("Day to night gives the car ten seconds and finishes at the following dawn"
     const end = clock.sample(clock.duration);
     assert.equal(end.dayOfYear, tomorrow);
     assert.ok(Math.abs(end.minutes - next.sunrise - 10) < 0.01);
+    const repeat = dayClock({ ...settings, ...end }, true, true);
+    assert.deepEqual(repeat.sample(0), end);
+    assert.ok(repeat.leave > end.minutes);
+    assert.equal(
+      repeat.sample(repeat.duration).dayOfYear,
+      (tomorrow % 365) + 1,
+    );
   }
 });
 
@@ -352,6 +373,7 @@ for (const h of catalog)
         for (const name of Object.keys(designs)) {
           life.style(name);
           const details = closeups({ plan, life });
+          assert.ok(details.some((d) => d.name === "Television"));
           for (const subject of ["Sleeping cat", "Coffee"]) {
             assert.ok(details.some((d) => d.name === subject));
             const anchor = life.root.getObjectByName(subject);

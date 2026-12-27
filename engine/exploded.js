@@ -352,15 +352,8 @@ export class Exploded {
     v.render();
   }
   toggle(closing = !this.closing) {
-    // Return from an inspection to the stack before bringing the layers home.
-    if (closing && this.focus != null && !this.viewer.motion.matches) {
-      this.inspect(null);
-      this.animation.reassemble = true;
-      this.closing = true;
-      this.ui.state(null, true);
-    } else {
-      this.go(closing ? 0 : 1, null, closing ? 1650 : 1800, closing);
-    }
+    if (closing && this.focus != null) return this.inspect(null);
+    this.go(closing ? 0 : 1, null, closing ? 1650 : 1800, closing);
   }
   inspect(index) {
     this.go(1, index, 850);
@@ -414,11 +407,8 @@ export class Exploded {
       aim(v, a.from, a.to, travel);
       if (t === 1) {
         this.animation = null;
-        if (a.reassemble) this.toggle(true);
-        else {
-          v.controls.enabled = true;
-          v.controls.update();
-        }
+        v.controls.enabled = true;
+        v.controls.update();
       } else v.render();
     }
     const lines = this.lines;
@@ -430,7 +420,7 @@ export class Exploded {
     lines.material.scale = lines.scale.z;
     lines.material.color.set(v.dusk > 0.5 ? "#b4d6d2" : "#315c54");
     lines.material.opacity = this.amount * 0.48;
-    lines.visible = this.focus == null && !a?.reassemble && this.amount > 0;
+    lines.visible = this.focus == null && this.amount > 0;
     drawLayers(
       v,
       this.layout,

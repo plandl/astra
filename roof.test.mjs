@@ -1,12 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Mesh, MeshStandardMaterial } from "three";
+import { MeshStandardMaterial } from "three";
 import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
-import { batches } from "./engine/geometry.js";
+import { batches, meshFor } from "./engine/geometry.js";
 import { isStack, stackParts } from "./engine/chimney.js";
-import { changeRoof, roofPose } from "./engine/roof-transition.js";
+import { changeRoof } from "./engine/roof-transition.js";
+import { VIEW_FLIGHT } from "./engine/interaction.js";
+import { movingParts, roofStart, roofEnd } from "./engine/origami.js";
+import { sitePlan } from "./engine/site-plan.js";
 
 test("Barn Loft chimney profiles change shape without shifting the flue or the roof cut", () => {
   const { plan } = resolveSource(
@@ -49,42 +52,72 @@ test("Barn Loft chimney profiles change shape without shifting the flue or the r
   assert.equal(profiles.size, 3);
 });
 
-test("reversing a roof lift continues from the same pose and restores cutaway materials after each frame", () => {
+test("3D reverses the exact Paper to house roof folds and restores the cutaway", () => {
+  const { plan } = resolveSource(
+    readFileSync("houses/barn-loft.plandl.json", "utf8"),
+  );
+  const model = buildScene(plan);
+  const bucket = batches(model, "Modern", true).find(
+    (b) => b.ceiling && b.material === "roof-tile",
+  );
   const material = new MeshStandardMaterial();
   const ghost = new MeshStandardMaterial();
-  const mesh = new Mesh(undefined, material);
+  const materials = new Map([[bucket.material, material]]);
+  const mesh = meshFor(materials, bucket.material, bucket);
+  const rest = mesh.geometry;
+  const slab = batches(model, "Modern", true).find(
+    (b) => b.ceiling && b.material === "roof" && b.storey === bucket.storey,
+  );
+  const deck = meshFor(materials, slab.material, slab);
+  const deckVertices = () => deck.geometry.attributes.position.array;
+  const originalDeck = deckVertices().slice();
+  const vertices = () => mesh.geometry.attributes.position.array.slice();
+  const initial = vertices();
   const frames = [];
   const v = {
-    model: {},
+    model,
+    plan: sitePlan(plan, model),
+    doors: [],
     options: { roof: true },
     motion: { matches: false },
-    materials: new Map([["roof", material]]),
-    buckets: [{ mesh, ceiling: true, material: "roof" }],
+    materials,
+    buckets: [
+      { ...bucket, mesh },
+      { ...slab, mesh: deck },
+    ],
     render() {},
     drawScene() {
-      frames.push({ lift: mesh.position.z, opacity: mesh.material.opacity });
+      frames.push(vertices());
     },
   };
+  const paper = movingParts(v, []);
+  paper.draw(roofStart + (roofEnd - roofStart) / 2);
+  const folded = vertices();
+  assert.ok(deckVertices().every((x) => x === 0));
+  paper.dispose();
+  assert.deepEqual(deckVertices(), originalDeck);
+  assert.notDeepEqual(folded, initial);
   changeRoof(v, false);
   v.options.roof = false;
   mesh.material = ghost;
   v.roofTransition.draw(0);
-  assert.deepEqual(frames.at(-1), { lift: 0, opacity: 1 });
-  v.roofTransition.draw(590);
-  const half = frames.at(-1);
-  assert.deepEqual(half, roofPose(0.5));
-  assert.ok(half.lift > 0 && half.opacity > 0 && half.opacity < 1);
+  assert.deepEqual(frames.at(-1), initial);
+  v.roofTransition.draw(VIEW_FLIGHT / 2);
+  assert.ok(deckVertices().every((x) => x === 0));
+  assert.deepEqual(frames.at(-1), folded);
   assert.equal(mesh.material, ghost);
   assert.equal(mesh.position.z, 0);
   changeRoof(v, true);
   v.options.roof = true;
   mesh.material = material;
-  v.roofTransition.draw(600);
-  assert.deepEqual(frames.at(-1), half);
-  v.roofTransition.draw(1800);
+  v.roofTransition.draw(VIEW_FLIGHT);
+  assert.deepEqual(frames.at(-1), folded);
+  v.roofTransition.draw(2 * VIEW_FLIGHT);
   assert.equal(v.roofTransition, undefined);
   assert.equal(mesh.material, material);
-  assert.deepEqual(frames.at(-1), { lift: 0, opacity: 1 });
+  assert.equal(mesh.geometry, rest);
+  assert.deepEqual(deckVertices(), originalDeck);
+  assert.deepEqual(frames.at(-1), initial);
   v.motion.matches = true;
   changeRoof(v, false);
   assert.equal(v.roofTransition, undefined);

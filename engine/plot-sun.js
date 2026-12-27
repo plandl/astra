@@ -86,6 +86,16 @@ export function groundShadows(model, sun) {
   return path;
 }
 
+export function plotLight(model, sun) {
+  const daylight = Math.min(1, Math.max(0, sun.z * 8));
+  return {
+    warmth: 0.24 * daylight,
+    night: (0.34 * (1 - daylight)).toFixed(3),
+    shade: 0.31 * daylight,
+    shadows: groundShadows(model, sun),
+  };
+}
+
 // Apply a single wash across the plot, including paths and placed terraces.
 // Mask out the floors so the window study remains legible on every storey.
 export function lightPlot(svg, plan, sun, level) {
@@ -108,17 +118,15 @@ export function lightPlot(svg, plan, sun, level) {
     .map((s) => polygon(s.footprint))
     .join("");
   const land = polygon(points);
-  const daylight = Math.min(1, Math.max(0, sun.z * 8));
-  const night = (0.34 * (1 - daylight)).toFixed(3);
-  const shadows = groundShadows(model, sun);
+  const { warmth, night, shade, shadows } = plotLight(model, sun);
   const overlay = `<g class="astra-plot-sun" pointer-events="none" transform="translate(${dx} ${dy}) scale(1 -1)">
     <mask id="plandl-yard" maskUnits="userSpaceOnUse" x="${b.minX}" y="${b.minY}" width="${b.maxX - b.minX}" height="${b.maxY - b.minY}">
       <path fill="white" d="${land}"/><path fill="black" d="${rooms}"/>
     </mask>
     <g mask="url(#plandl-yard)">
-      <path fill="#ffcc55" opacity="${0.24 * daylight}" d="${land}"/>
+      <path fill="#ffcc55" opacity="${warmth}" d="${land}"/>
       <path fill="#263967" opacity="${night}" d="${land}"/>
-      <path fill="#203560" opacity="${0.31 * daylight}" d="${shadows}"/>
+      <path fill="#203560" opacity="${shade}" d="${shadows}"/>
     </g>
   </g>`;
   return svg.replace("</svg>", overlay + "</svg>");

@@ -40,15 +40,15 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 
 The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
 
-- **Paper to house** folds the walls up, furnishes the rooms, stacks storeys and grows the garden. Scrub the assembly to inspect a stage.
+- **Paper to house** plays straight through as the walls fold up, furniture arrives, storeys stack and the garden grows. **3D Build** keeps the construction controls for pausing, seeking or skipping to the tour.
 - **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
-- **Exploded view** separates the foundation, walls, furnishings and roof. Select a layer to inspect it. **Back** reassembles the house and returns to the previous view.
+- **Exploded view** separates the foundation, walls, furnishings and roof. From a single layer, **Back** shows all layers. Press it again to reassemble the house and return to the previous view.
 - **Scale model** puts the house on a tabletop with selective focus and optional orbit.
 - **Four seasons** circles the house as the calendar advances in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
-- **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
-- **Weather** orbits the house through clear skies, mist, rain or a storm. Drag to take over the camera.
+- **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Both calendar demos loop until paused or closed. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
+- Under **Weather**, choose **Fog**, **Rain** or **Storm** for an orbit around the house. Drag to take over the camera.
   Pick a snowy winter date and **Storm** for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes.
-- **At home** frames the details available in each house, such as a sleeping cat, coffee or a television.
+- Under **At home**, choose **Cat**, **Coffee** or **TV** for a close-up. The six shortcuts also work as direct links using `?demo=fog`, `rain`, `storm`, `cat`, `coffee` or `tv`.
 
 Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
 
@@ -68,7 +68,7 @@ Astra loads the route planner at startup and prepares the selected 3D scene and 
 
 The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. For a niche without standing space, the camera looks in from a nearby position. Any rooms with no usable viewpoint are reported at the end. With reduced motion enabled, advance through the stops manually.
 
-Astra assembles each plan from its drawing when motion is enabled. The roof and chimneys lift away in **3D** and settle into place in **Outside**. Switching **Plot** in Walk keeps your position relative to the house, using a nearby clear point if the new landscaping blocks it. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
+Astra assembles each plan from its drawing when motion is enabled. Switching between **3D** and **Outside** replays the roof folds from **Paper to house** in the corresponding direction. Switching **Plot** in Walk keeps your position relative to the house, using a nearby clear point if the new landscaping blocks it. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
 ## Night and lights
 

@@ -88,11 +88,11 @@ export async function check({
         opening =
           mode === "outside"
             ? handle.apply({ mode: "3d", look: "outside", storey: "" })
-            : demos.open(mode);
+            : demos.open(
+                mode === "weather" ? "storm" : mode === "home" ? "cat" : mode,
+              );
         if (mode === "unfold") {
-          await until(
-            () => !$("#assembly").hidden || $("#message").textContent,
-          );
+          await until(() => v.assembly || $("#message").textContent);
           $("#assembly .play").click();
         } else await opening;
         if ($("#message").textContent) throw Error($("#message").textContent);
@@ -131,8 +131,11 @@ export async function check({
           if (year ? !v.showcase?.season : v.dayMinutes !== 1260)
             fail("Sun slider did not update the demo");
         }
-        if (mode === "weather") $("#player div button:last-child").click();
-        if (mode === "home" && !$("#player div button")) fail("no close-up");
+        if (mode === "weather" && v.weather.mode !== "storm")
+          fail("missing storm");
+        if (mode === "home" && demos.link !== "cat") fail("no cat close-up");
+        if (["weather", "home"].includes(mode) && !$("#player").hidden)
+          fail("duplicate demo controls");
         for (style of Object.keys(designs)) {
           choose(style);
           if (mode === "unfold") {
@@ -160,7 +163,7 @@ export async function check({
       } catch (error) {
         fail(error.message);
       } finally {
-        if (mode === "unfold" && !$("#assembly").hidden) {
+        if (mode === "unfold" && v.assembly) {
           $("#assembly .skip").click();
           await opening;
         }

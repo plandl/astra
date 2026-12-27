@@ -95,8 +95,9 @@ export function startDay(viewer, handle, finish) {
       viewer.departure?.dispose();
       viewer.dayMinutes = undefined;
     },
-    (settings, paused) => {
-      if (!paused || !clock) clock = dayClock(settings, !!viewer.departure);
+    (settings, paused, continuing) => {
+      if (!paused || !clock)
+        clock = dayClock(settings, !!viewer.departure, continuing);
       if (viewer.departure) viewer.departure.leave = clock.leave;
       return clock;
     },

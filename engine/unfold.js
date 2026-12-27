@@ -1,5 +1,12 @@
 import { Group, Vector3 } from "three";
-import { ease, growGrove, movingParts } from "./origami.js";
+import {
+  ease,
+  growGrove,
+  movingParts,
+  roofStart,
+  roofEnd,
+  setRoofPose,
+} from "./origami.js";
 import { blueprint } from "./blueprint.js";
 import { transport } from "./transport.js";
 import { houseNames } from "./geometry.js";
@@ -12,7 +19,7 @@ export function phaseAt(t, phase, storey) {
     case "furnish":
       return ease(t, 0.247 + lag, 0.49 + lag);
     case "roof":
-      return ease(t, 0.65, 0.92);
+      return ease(t, roofStart, roofEnd);
     default:
       return ease(t, 0.075 + lag, 0.35 + lag);
   }
@@ -271,11 +278,7 @@ export function assemble(v, layout, overlay, backwards, frame) {
       );
       for (const phase of ["shell", "base", "furnish"])
         g[phase].visible = phaseAt(t, phase, i) > 0;
-      const deck = phaseAt(t, "roof", i);
-      g.roof.visible = deck > 0;
-      const thickness = ease(deck, 0, 0.18);
-      g.roof.scale.z = thickness;
-      g.roof.position.z = (h + level.height / 1000) * (1 - thickness);
+      setRoofPose(g.roof, level, t);
       g.trim.visible = t > 0.35 + i * 0.02;
       g.decor.visible = t > 0.459;
     }

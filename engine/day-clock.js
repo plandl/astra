@@ -2,7 +2,7 @@ import { daylight } from "@plandl/3d";
 
 // Use the selected place's standard time. The timeline is unwrapped past
 // midnight, while the Sun panel receives ordinary dates and clock minutes.
-export function dayClock(settings, withCar) {
+export function dayClock(settings, withCar, continuing = false) {
   const day = settings.dayOfYear;
   const tomorrow = (day % 365) + 1;
   const today = daylight(settings);
@@ -13,7 +13,8 @@ export function dayClock(settings, withCar) {
   const set = today?.sunset && today.sunset < 1440 ? today.sunset : 1080;
   const dawn = 1440 + (next?.sunrise || 360);
   const leave = Math.min(1380, Math.max(445, Math.ceil(rise + 26)));
-  let minute = Math.max(0, rise - 28);
+  // The previous lap has already played the sunrise of this day.
+  let minute = continuing ? settings.minutes : Math.max(0, rise - 28);
   const shots = [];
   let duration = 0;
   function until(end, seconds) {

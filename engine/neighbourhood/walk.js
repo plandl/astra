@@ -1,4 +1,10 @@
-import { Vector3 } from "three";
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  DoubleSide,
+  MeshStandardMaterial,
+  Vector3,
+} from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { grade, passage } from "./street.js";
 
@@ -97,6 +103,77 @@ function dog(rig, parent, shadow, golden) {
   };
 }
 
+// Eight arched fabric panels meet at the ferrule. The outer edge dips at
+// each rib. Build this once per street and instance it in both colours.
+function canopy() {
+  const positions = [],
+    colors = [];
+  const sectors = 8,
+    slices = 4,
+    rings = 4;
+  function point(i, j) {
+    const angle = (tau * i) / (sectors * slices),
+      r = j / rings;
+    const seam = Math.sin((Math.PI * (i % slices)) / slices);
+    const radius = 0.545 * r * (1 - 0.044 * seam * r);
+    return [
+      radius * cos(angle),
+      radius * sin(angle),
+      -0.25 * r * r + 0.032 * seam * r,
+    ];
+  }
+  for (let i = 0; i < sectors * slices; i++)
+    for (let j = 0; j < rings; j++) {
+      const a = point(i, j),
+        b = point(i, j + 1),
+        c = point(i + 1, j + 1),
+        d = point(i + 1, j);
+      const value = Math.floor(i / slices) % 2 ? 0.73 : 1;
+      for (const p of j ? [a, b, c, a, c, d] : [a, b, c]) {
+        positions.push(...p);
+        colors.push(value, value, value);
+      }
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function umbrella(rig, person, first) {
+  const { joint, rod, bone } = rig;
+  const grip = joint(person);
+  grip.name = "Umbrella";
+  const cloth = (rig.canopy ??= rig.shape(
+    canopy(),
+    new MeshStandardMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      roughness: 0.62,
+    }),
+  ));
+  cloth(grip, first ? 0x204e96 : 0xc63929, 0, 0, 0.91, 1, 1, 1);
+  rod(grip, 0x454650, 0, 0, 0.49, 0.014, 0.014, 0.94);
+  rod(grip, dark, 0, 0, 0, 0.034, 0.034, 0.21);
+  rod(grip, dark, 0, 0, 0.931, 0.03, 0.03, 0.06);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * tau) / 8;
+    bone(
+      grip,
+      dark,
+      0.009,
+    )([0, 0, 0.61], [0.36 * cos(a), 0.36 * sin(a), 0.802]);
+  }
+  return (hand, weather, t) => {
+    const storm = weather === "storm";
+    const open = storm || weather === "rain";
+    grip.position.fromArray(hand);
+    grip.scale.setScalar(open ? 1 : 0);
+    grip.rotation.set(0.16, (storm ? -0.26 : -0.16) + 0.025 * sin(2 * t), 0);
+  };
+}
+
 export function walker(rig, shadow, street, direction) {
   const { root, joint, oval, box, rod, bone } = rig;
   const first = direction > 0;
@@ -138,6 +215,7 @@ export function walker(rig, shadow, street, direction) {
     }
   }
   shadow(person, 0x000000, 0, 0, 0.006, 1.06, 0.63, 1);
+  const shelter = umbrella(rig, person, first);
   const limbs = [];
   for (const side of [-1, 1]) {
     oval(head, dark, 0.088, side * 0.046, 0.027, 0.014, 0.014, 0.022);
@@ -151,7 +229,7 @@ export function walker(rig, shadow, street, direction) {
     const arm = bone(person, jacket, 0.141, oval),
       sleeve = bone(person, jacket, 0.103);
     const palm = oval(person, skin, 0, 0, 0, 0.094, 0.082, 0.142);
-    limbs.push((cycles) => {
+    limbs.push((cycles, weather) => {
       const c = cycles + (side < 0 ? 0 : 0.5);
       const [x, z, roll] = step(c, 1.34, 0.138);
       const hip = [0, side * 0.102, torso.position.z];
@@ -175,6 +253,13 @@ export function walker(rig, shadow, street, direction) {
         side * 0.252,
         h - (holding ? 0.369 : 0.525 - a * 0.055),
       ];
+      if (!holding && (weather === "rain" || weather === "storm")) {
+        elbow[0] = 0.057;
+        elbow[2] = h - 0.26;
+        hand[0] = 0.255;
+        hand[1] = 0.172;
+        hand[2] = h - 0.12;
+      }
       arm(shoulder, elbow);
       sleeve(elbow, hand);
       palm.position.fromArray(hand);
@@ -193,7 +278,7 @@ export function walker(rig, shadow, street, direction) {
     first ? -3.2 : 18,
     first ? 1 : 4,
   );
-  return (t) => {
+  return (t, dusk, weather) => {
     const distance = speed * t + 0.135 * sin(1.2 * t);
     move(distance);
     const cycles = distance / 1.34;
@@ -209,7 +294,7 @@ export function walker(rig, shadow, street, direction) {
       -0.18 + sin(t * 1.27) * 0.13,
     );
     const hand = limbs[0](cycles);
-    limbs[1](cycles);
+    shelter(limbs[1](cycles, weather), weather, t);
     const collar = trot(t, distance);
     let prev = hand;
     for (let i = 0; i < lead.length; i++) {

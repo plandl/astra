@@ -91,13 +91,31 @@ export function wallHinges(plan, model) {
   };
 }
 
+export const roofStart = 0.65,
+  roofEnd = 0.92;
+
+// The deck, flat roof and stacks grow out of the top of their own storey.
+// Both the paper animation and the direct view change use the same clock.
+export function setRoofPose(object, level, t) {
+  const deck = ease(t, roofStart, roofEnd);
+  object.visible = deck > 0;
+  const thickness = ease(deck, 0, 0.18);
+  object.scale.z = thickness;
+  object.position.z =
+    ((level.elevation + level.height) / 1000) * (1 - thickness);
+}
+
 // Find the two slopes from the ridge, including their fascia and soffit.
 // The compiler emits both pitches in one surface, even after a quarter turn.
 export function roofMotion(model, roof) {
   const tiles = roof.surfaces?.find((f) => f.material === "roof-tile");
   if (!tiles)
     return () => (t) =>
-      new Matrix4().makeTranslation(0, 0, 2 * (1 - ease(t, 0.65, 0.92)));
+      new Matrix4().makeTranslation(
+        0,
+        0,
+        2 * (1 - ease(t, roofStart, roofEnd)),
+      );
   const p = tiles.positions;
   let lo = Infinity,
     hi = -Infinity;
@@ -196,13 +214,25 @@ function transform(source, dest, start, end, m) {
 
 // The original buffers stay untouched, including all UV charts and material
 // batches. Only allocate working copies while the transport is open.
-export function movingParts(viewer, storeys) {
-  const hingeFor = wallHinges(viewer.plan, viewer.model);
+export function movingParts(viewer, storeys, roofOnly = false) {
+  const hingeFor = !roofOnly && wallHinges(viewer.plan, viewer.model);
   const placed = new Map(
-    viewer.plan.plans?.map((p) => [p.name, p.offset.x / 1000]),
+    viewer.plan?.plans?.map((p) => [p.name, p.offset.x / 1000]),
   );
   const offset = (s) => placed.get(s.id.split("/")[0]) ?? 0;
   const roofs = new Map();
+  // A pitched roof has an additional horizontal ceiling underneath. Its
+  // triangles can share a buffer with an exposed terrace roof. Suppress
+  // only the covered spans until the last pitch has settled into place.
+  const storeyKey = (s) => s.id.slice(0, s.id.lastIndexOf("/") + 1) + s.storey;
+  const covered = new Set(
+    viewer.model.solids
+      .filter((s) => s.ceiling && s.surfaces && /(^|\/)roof:/.test(s.id))
+      .map(storeyKey),
+  );
+  const coveredSlab = (s) =>
+    s.kind === "roof" && !s.surfaces && covered.has(storeyKey(s));
+  const hidden = new Matrix4().makeScale(0, 0, 0);
   const tracks = [],
     doors = [];
   const normalMatrix = new Matrix4();
@@ -210,13 +240,16 @@ export function movingParts(viewer, storeys) {
   for (const b of viewer.buckets) {
     const { mesh, phase, pieces, storey } = b;
     if (
-      b.site ||
+      (roofOnly
+        ? phase !== "roof"
+        : b.site || mesh.material === viewer.ghost) ||
       !pieces?.length ||
       phase === "fence" ||
       phase === "backdrop" ||
       phase === "base" ||
-      mesh.material === viewer.ghost ||
-      (phase === "roof" && !pieces.some((p) => p.solid.surfaces))
+      (phase === "roof" &&
+        !b.stack &&
+        !pieces.some(({ solid }) => solid.surfaces || coveredSlab(solid)))
     )
       continue;
     const rest = mesh.geometry;
@@ -234,16 +267,38 @@ export function movingParts(viewer, storeys) {
       const end = pieces[j + 1]?.start ?? position.array.length;
       if (end <= start) continue;
       if (phase === "roof") {
+        if (coveredSlab(solid)) {
+          spans.push({
+            start,
+            end,
+            pose: (t) => (t < roofEnd ? hidden : identity),
+          });
+          continue;
+        }
+        if (b.stack) {
+          const base = floor + viewer.model.storeys[storey].height / 1000;
+          spans.push({
+            start,
+            end,
+            pose(t) {
+              const f = ease(t, 0.864, roofEnd);
+              return new Matrix4()
+                .makeScale(1, 1, f)
+                .setPosition(0, 0, base * (1 - f));
+            },
+          });
+          continue;
+        }
+        if (!solid.surfaces) continue;
         if (!roofs.has(solid))
           roofs.set(solid, roofMotion(viewer.model, solid));
         const roof = roofs.get(solid);
-        if (solid.surfaces)
-          for (let i = start; i < end; i += 9)
-            spans.push({
-              start: i,
-              end: i + 9,
-              pose: roof(b.material, src.position.array, i),
-            });
+        for (let i = start; i < end; i += 9)
+          spans.push({
+            start: i,
+            end: i + 9,
+            pose: roof(b.material, src.position.array, i),
+          });
         continue;
       }
       const pose =
@@ -296,7 +351,7 @@ export function movingParts(viewer, storeys) {
       },
     });
   }
-  for (const door of viewer.doors) {
+  for (const door of roofOnly ? [] : viewer.doors) {
     if (door.site || door.solid.id.startsWith("gate@")) continue;
     const parent = new Group();
     parent.matrixAutoUpdate = false;

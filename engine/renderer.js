@@ -713,6 +713,7 @@ export class Studio extends Interaction {
           (this.isWalking || !!this.options?.roof),
         playing: animate,
         dusk: this.dusk,
+        weather: this.weather.mode,
         sun: !!this.options?.sun,
       });
       const rain = this.model && this.weather.frame(this, time.value);
