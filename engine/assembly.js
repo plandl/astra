@@ -32,7 +32,11 @@ export function sheetLayout(root) {
       y: (rect.height / 2 + rect.y - center.y) / scale,
     });
   }
-  return { positions, span: rect.height / scale };
+  if (!scale) {
+    const transform = svg.getScreenCTM();
+    scale = 1000 * Math.hypot(transform.a, transform.b);
+  }
+  return { positions, span: scale ? rect.height / scale : 0 };
 }
 
 export function phaseAt(t, phase, storey) {
@@ -91,6 +95,8 @@ export function assemble(v, layout, overlay, backwards) {
     group(door.solid.storey, "shell", door.raised);
   }
   for (const object of [
+    v.trees,
+    v.context,
     v.detail,
     v.ornaments,
     v.near,
@@ -151,7 +157,9 @@ export function assemble(v, layout, overlay, backwards) {
             elevation: 0,
             height: 3000,
           },
-          p = layout.positions.get(storey.name);
+          p =
+            layout.positions.get(storey.name) ??
+            (!layout.positions.size ? { x: 0, y: 0 } : undefined);
         const h = storey.elevation / 1000;
         const f = phaseAt(t, phase, i);
         parent.visible = f > 0 && (!!p || join > 0.01);

@@ -19,7 +19,7 @@ The server listens on loopback. Voice input and live code generation are inactiv
 
 ## Explore the house
 
-Choose a finish and click **Build in 3D** for the exterior or **3D** for a cutaway. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. **Floor plan** returns to the drawing. **Replay** runs the assembly again. The viewer respects reduced motion preferences.
+Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. **Floor plan** returns to the drawing. **Replay** runs the assembly again. The viewer respects reduced motion preferences.
 
 - **Modern** pairs vertical timber with a dark metal roof and slim awnings.
 - **Art Deco** uses limestone, slate, stepped trim and brass accents.
@@ -27,9 +27,11 @@ Choose a finish and click **Build in 3D** for the exterior or **3D** for a cutaw
 
 Use the plan selector for the published examples or a self-contained local JSON file. The file stays in session storage in this tab. The bundled three-house site includes its hash references. Custom files must include their building plans.
 
-**Standard** and **Studio** reload the same tab with the current viewer state. Compare the camera, floor, options and sun settings. Studio remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate individually or use **Gates** for all of them.
+**Basic** and **Astra** reload the same tab with the current viewer state. Compare the camera, floor, options and sun settings. Astra remembers the selected finish and light switches. In **2D**, **Walk** arms placement. Click a floor or drag to set the heading. In **3D** and **Outside**, **Walk** approaches the entrance, then proceeds through the door or gate if the route is clear. Steering cancels automatic movement. Click a gate individually or use **Gates** for all of them.
 
-The demo has the full assembly sequence. Other plans crossfade between the drawing and the model. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
+The tour worker uses the solid walking model to find an entrance, doorways and stairs. Disconnected rooms with standing space get a separate camera cut. Spaces too tight to stand in are reported at the end. With reduced motion enabled, advance through the stops manually.
+
+Astra assembles each plan from its drawing when motion is enabled. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
 ## Night and lights
 
@@ -43,6 +45,6 @@ Click a pendant, ceiling light or bedside lamp in the cutaway or while walking. 
 
 ## Renderer
 
-[Studio](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. The decorative geometry and landscaping are tailored to [the included house](house.json).
+[Studio](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. Window treatments, entrance canopies, dining rugs and prints adapt to the resolved geometry. Plans without plots get a planted garden and approach paving.
 
 The compiler, 2D drawing, toolbar, geometry primitives, sky and seasonal helpers come from [PlanDL](https://github.com/plandl/plandl). [Interaction](engine/interaction.js) and the base [material catalogue](engine/catalog.js) adapt MIT-licensed PlanDL 0.15.3 code for camera movement, picking, collisions, doors, mirrors, lamps and fireplaces. The two-storey example is adapted from PlanDL. Use the locked dependencies because the engine imports some internal helpers. The stock 3D viewer is used for the comparison page.

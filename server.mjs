@@ -30,6 +30,7 @@ const routeWorker = await build({
   minify: true,
 });
 const routes = new Map([
+  ["/plandl.svg", ["image/svg+xml", await readFile("plandl.svg")]],
   [
     "/route-worker.js",
     ["text/javascript", routeWorker.outputFiles[0].contents],

@@ -1,3 +1,4 @@
+import { wallRuns } from "./interior.js";
 import { tableFlowers } from "@plandl/core/geometry";
 import * as T from "three";
 import { lightMaterials } from "./lighting.js";
@@ -304,7 +305,8 @@ export function diningModel(model, plan, rugs = true) {
       .filter((f) => f.type === "TABLE")
       .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f]),
   );
-  const decor = [];
+  const decor = [],
+    diningRooms = new Set();
   const solids = model.solids.map((s) => {
     const table = tables.get(s.id);
     if (!table || !s.parts) return s;
@@ -326,26 +328,55 @@ export function diningModel(model, plan, rugs = true) {
         scale: tableFlowers(table.width, table.depth) / 300,
       });
     }
+    const room = plan.rooms.find(
+      (r) => r.name === table.room && r.storey === table.storey,
+    );
     if (
-      rugs &&
-      table.room === "Living" &&
-      table.storey === "Ground" &&
-      table.depth >= 700
+      room?.type === "ROOM" &&
+      !room.half &&
+      table.tableType !== "COFFEE" &&
+      table.depth >= 700 &&
+      ["LIVING", "DINING"].includes(room.roomType)
     ) {
-      const span = (key) =>
-        Math.max(...s.footprint.map((p) => p[key])) -
-        Math.min(...s.footprint.map((p) => p[key]));
-      const vertical = span("y") > span("x");
+      diningRooms.add(room);
       const position = center(s.footprint);
+      const { minX, maxX, minY, maxY } = room.bounds;
+      const size = (key, min, max) => {
+        const mid = position[key] * 1000;
+        const span =
+          2 * Math.max(...s.footprint.map((p) => Math.abs(p[key] - mid)));
+        const low = Math.max(min + 85, mid - span / 2 - 810),
+          high = Math.min(max - 85, mid + span / 2 + 810);
+        position[key] = (low + high) / 2000;
+        return high - low >= span + 220 && mid >= low && mid <= high
+          ? (high - low) / 1000
+          : 0;
+      };
+      const x = size("x", minX, maxX),
+        y = size("y", minY, maxY);
       position.z = s.bottom / 1000 + 0.006;
-      decor.push({
-        type: "rug",
-        position,
-        storey: s.storey,
-        angle: vertical ? Math.PI / 2 : 0,
-        width: Math.max(span("x"), span("y")) / 1000 + 1.62,
-        depth: Math.min(span("x"), span("y")) / 1000 + 1.65,
-      });
+      if (
+        rugs &&
+        x &&
+        y &&
+        !decor.some(
+          (d) =>
+            d.type === "rug" &&
+            d.storey === s.storey &&
+            Math.abs(position.x - d.position.x) <
+              (x + (d.angle ? d.depth : d.width)) / 2 &&
+            Math.abs(position.y - d.position.y) <
+              (y + (d.angle ? d.width : d.depth)) / 2,
+        )
+      )
+        decor.push({
+          type: "rug",
+          position,
+          storey: s.storey,
+          angle: y > x ? Math.PI / 2 : 0,
+          width: Math.max(x, y),
+          depth: Math.min(x, y),
+        });
     }
     return {
       ...s,
@@ -353,22 +384,81 @@ export function diningModel(model, plan, rugs = true) {
       parts: start < 0 ? s.parts : s.parts.slice(0, start),
     };
   });
-  return { ...model, solids, decor };
+  return {
+    ...model,
+    solids,
+    decor,
+    artwork: galleryLayout(plan, model, diningRooms),
+  };
 }
 
-export function diningDecor(
-  style,
-  matrix,
-  lighting,
-  decor,
-  galleryEnabled = true,
-) {
+// Hang prints only on continuous wall spans clear of openings and tall furniture.
+function galleryLayout(plan, model, rooms) {
+  const art = [];
+  if (!rooms.size) return art;
+  const runs = wallRuns(plan, model);
+  for (const room of rooms) {
+    let best;
+    for (const run of runs.filter((r) => r.room === room)) {
+      const { vertical, sign, face, storey, start, end } = run;
+      const floor = room.floor ?? model.storeys[storey].elevation;
+      if ((room.roomHeight ?? model.storeys[storey].height) < 2250) continue;
+      const holes = [...run.holes];
+      for (const s of model.solids) {
+        if (
+          s.storey !== storey ||
+          s.top < floor + 970 ||
+          s.bottom > floor + 2150 ||
+          !s.id.includes("furniture@")
+        )
+          continue;
+        const d = s.footprint.map(
+          (p) => sign * ((vertical ? p.x : p.y) - face),
+        );
+        if (Math.min(...d) > 200 || Math.max(...d) < 0) continue;
+        const u = s.footprint.map((p) => (vertical ? p.y : p.x));
+        holes.push({ a: Math.min(...u), b: Math.max(...u) });
+      }
+      let cursor = start;
+      for (const h of [
+        ...holes.sort((a, b) => a.a - b.a),
+        { a: end, b: end },
+      ]) {
+        const span = Math.min(end, h.a) - cursor;
+        if (span >= 1000 && (!best || span > best.span))
+          best = {
+            span,
+            mid: cursor + span / 2,
+            vertical,
+            sign,
+            face,
+            storey,
+            floor,
+          };
+        cursor = Math.max(cursor, h.b);
+      }
+    }
+    if (!best) continue;
+    const { span, mid, vertical, sign, face, storey, floor } = best;
+    const count = Math.min(3, Math.floor((span - 100) / 900));
+    for (let i = 0; i < count; i++) {
+      const u = mid + (i - (count - 1) / 2) * 900,
+        v = face + sign * 22;
+      art.push({
+        x: (vertical ? v : u) / 1000,
+        y: (vertical ? u : v) / 1000,
+        z: (floor + 1560) / 1000,
+        w: 0.68,
+        angle: vertical ? (sign * Math.PI) / 2 : sign === 1 ? Math.PI : 0,
+        storey,
+      });
+    }
+  }
+  return art;
+}
+export function diningDecor(style, lighting, decor, artwork) {
   const root = new T.Group(),
-    gallery = new T.Group(),
     materials = new Map();
-  gallery.applyMatrix4(matrix);
-  gallery.userData.storey = 0;
-  root.add(gallery);
   const deco = style === "Art Deco",
     country = style === "Country";
   const [cream, green, clay, gold, ink] = palettes[style];
@@ -407,43 +497,40 @@ export function diningDecor(
     roughness: 0.38,
   });
   const mount = mat("mat", cream);
-  if (galleryEnabled)
-    for (const [i, [x, y, w]] of [
-      [0.052, 8.37, 0.78],
-      [0.052, 9.38, 0.78],
-      [0.745, 10.748, 0.56],
-    ].entries()) {
-      const frame = new T.Group();
-      frame.position.set(x, y, 1.56);
-      frame.rotation.z = i === 2 ? 0 : Math.PI / 2;
-      gallery.add(frame);
-      const h = w * 1.375;
-      put(
-        frame,
-        new T.BoxGeometry(w + 0.06, 0.043, h + 0.06),
-        trim,
-        0,
-        -0.023,
-        0,
-      );
-      put(
-        frame,
-        new T.BoxGeometry(w + 0.018, 0.01, h + 0.018),
-        mount,
-        0,
-        -0.046,
-        0,
-      );
-      const canvas = put(
-        frame,
-        new T.PlaneGeometry(w, h),
-        mat("art" + i, "white", { map: print(style, i) }),
-        0,
-        -0.052,
-        0,
-      );
-      canvas.rotation.x = Math.PI / 2;
-    }
+  for (const [index, { x, y, z, w, angle, storey }] of artwork.entries()) {
+    const i = index % 3;
+    const frame = new T.Group();
+    frame.position.set(x, y, z);
+    frame.rotation.z = angle;
+    frame.userData.storey = storey;
+    root.add(frame);
+    const h = w * 1.375;
+    put(
+      frame,
+      new T.BoxGeometry(w + 0.06, 0.043, h + 0.06),
+      trim,
+      0,
+      -0.023,
+      0,
+    );
+    put(
+      frame,
+      new T.BoxGeometry(w + 0.018, 0.01, h + 0.018),
+      mount,
+      0,
+      -0.046,
+      0,
+    );
+    const canvas = put(
+      frame,
+      new T.PlaneGeometry(w, h),
+      mat("art" + i, "white", { map: print(style, i) }),
+      0,
+      -0.052,
+      0,
+    );
+    canvas.rotation.x = Math.PI / 2;
+  }
   for (const item of decor.filter((d) => d.type === "bouquet")) {
     const bunch = new T.Group();
     root.add(bunch);

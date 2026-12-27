@@ -35,6 +35,7 @@ export function tourRoute(model, rooms) {
       const { minX, maxX, minY, maxY } = r.bounds;
       return {
         label: r.label || r.name,
+        index,
         minX,
         maxX,
         minY,
@@ -92,7 +93,7 @@ export function tourRoute(model, rooms) {
   }
   const point = ({ x, y, z }) => ({ x, y, z });
   const legs = [];
-  const missing = targets.filter((t) => !t.stop).map((t) => t.label);
+  const missing = [];
   const pending = targets.filter((t) => t.stop);
   // Prefer the front hall on sites with a separate garage entrance.
   const door = entrances.find((e) => e.id.includes("door@"));
@@ -159,6 +160,30 @@ export function tourRoute(model, rooms) {
     legs.push({ label: room.label, points, look });
     current = stop;
     pending.splice(pending.indexOf(room), 1);
+  }
+  // Some tutorial plans have disconnected rooms with no door. Cut to a
+  // valid standing position for those rooms instead of crossing a wall.
+  for (const room of targets.filter((t) => !t.stop)) {
+    let best,
+      score = Infinity;
+    const { minX, maxX, minY, maxY, z } = room;
+    for (let y = minY + 175; y < maxY - 150; y += step)
+      for (let x = minX + 175; x < maxX - 150; x += step) {
+        const cost = Math.hypot(x - room.x, y - room.y);
+        if (cost >= score) continue;
+        const floor = world.standAt(x, y, room.index);
+        if (floor === undefined || Math.abs(floor - z) > 30) continue;
+        score = cost;
+        best = { x, y, z: floor };
+      }
+    if (best)
+      legs.push({
+        label: room.label,
+        points: [best],
+        look: world.viewFrom(best.x, best.y, best.z),
+        cut: true,
+      });
+    else missing.push(room.label);
   }
   return { start, legs, missing };
 }

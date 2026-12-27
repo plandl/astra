@@ -43,7 +43,7 @@ import { meshFor, batches } from "./geometry.js";
 import { film } from "./film.js";
 import { siteFrame } from "./site.js";
 import { ornaments } from "./ornaments.js";
-import { reveals } from "./details.js";
+import { elevations, exteriorWindows, reveals } from "./details.js";
 import { landscape } from "../landscape.js";
 
 export class Studio extends Interaction {
@@ -121,9 +121,7 @@ export class Studio extends Interaction {
       sky=mix(sky,midnight,midnightMix);
       gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);`,
       );
-    this.porch = new T.PointLight(0xffc474, 0, 6, 2);
-    this.porch.position.set(4.8, -0.37, 2.45);
-    this.scene.add(this.porch);
+    this.porches = [];
     this.glowMaterial = new T.MeshBasicMaterial({
       color: 0xffbf79,
       transparent: true,
@@ -233,10 +231,9 @@ export class Studio extends Interaction {
       this.changeSeason(this.options?.season ?? SUMMER);
       this.dining = diningDecor(
         name,
-        this.site.matrix,
         this.lighting,
         this.model.decor,
-        this.demoGarden,
+        this.model.artwork,
       );
       this.trim = interior(
         this.plan,
@@ -248,12 +245,16 @@ export class Studio extends Interaction {
       this.scene.add(this.trim);
       this.showDecor();
       this.scene.add(this.dining);
-      if (this.demoGarden) {
-        this.ornaments = ornaments(this.site.local, name);
-        this.ornaments.applyMatrix4(this.site.matrix);
-        this.scene.add(this.ornaments);
-        this.ornaments.visible = this.detail.visible;
-      }
+      this.ornaments = ornaments(
+        this.windows,
+        name,
+        this.elevation,
+        this.demoGarden ? this.site.matrix : undefined,
+      );
+      this.scene.add(this.ornaments);
+      this.ornaments.visible = this.detail.visible;
+      for (const m of this.ornaments.children)
+        m.castShadow = !this.options?.sun;
     }
     this.render();
   }
@@ -341,11 +342,7 @@ export class Studio extends Interaction {
     if (model.resolvedPlan) this.plan = sitePlan(model.resolvedPlan, model);
     if (this.plan)
       model = siteFeatures(
-        diningModel(
-          bathroomModel(model, this.plan),
-          this.plan,
-          this.demoGarden,
-        ),
+        diningModel(bathroomModel(model, this.plan), this.plan),
         this.plan,
       );
     this.model = model;
@@ -374,16 +371,27 @@ export class Studio extends Interaction {
     if (this.plan) {
       buildFixtures(this, this.plan);
       bakeShadows(this);
-      if (this.demoGarden) {
+      this.elevation = elevations(this.plan, model);
+      for (const light of this.porches) light.removeFromParent();
+      this.porches = this.elevation.entries.map((entry) => {
+        const light = new T.PointLight(0xffc474, 0, 6, 2);
+        const p = entry.point(entry.face + 0.5);
+        light.position.set(p.x, p.y, entry.head + 0.065);
+        this.scene.add(light);
+        return light;
+      });
+      if (!this.plan.plot && !this.plan.plans?.length) {
         this.garden = landscape(this);
         this.garden.applyMatrix4(this.site.matrix);
-        this.porch.position
+      }
+      if (this.demoGarden && this.porches.length) {
+        this.porches[0].position
           .set(4.8, -0.37, 2.45)
           .applyMatrix4(this.site.matrix);
-        this.detail = reveals(this.site.local, this.materials.get("frame"));
-        this.detail.applyMatrix4(this.site.matrix);
-        this.scene.add(this.detail);
       }
+      this.windows = exteriorWindows(this.plan, model);
+      this.detail = reveals(this.windows, this.materials.get("frame"));
+      this.scene.add(this.detail);
       this.setStyle(this.styleName);
     }
     if (this.walking) {
@@ -440,15 +448,18 @@ export class Studio extends Interaction {
     this.aimDoors(walking, false);
     for (const fire of this.fires) fire.shown = fire.solid.storey <= cut;
     this.showFires();
-    if (this.garden) {
-      const whole = roof && cut >= model.storeys.length - 1;
+    const whole = roof && cut >= model.storeys.length - 1;
+    if (this.detail) {
       this.detail.visible = whole;
+      this.detail.castShadow = !options.sun;
+    }
+    if (this.ornaments) {
       this.ornaments.visible = whole;
+      for (const m of this.ornaments.children) m.castShadow = !options.sun;
+    }
+    if (this.garden) {
       this.garden.visible = whole;
       this.near.visible = whole;
-      // Context planting must not change the plan's daylight study.
-      this.detail.castShadow = !options.sun;
-      for (const m of this.ornaments.children) m.castShadow = !options.sun;
       for (const m of this.garden.children) {
         m.castShadow = !options.sun;
         m.visible = !m.userData.grass || season.snow < 0.45;
@@ -464,7 +475,7 @@ export class Studio extends Interaction {
     };
     const dusk = lampsOn(sun.altitude);
     this.dusk = dusk;
-    this.porch.intensity = this.demoGarden && roof ? dusk * 7 : 0;
+    for (const light of this.porches) light.intensity = roof ? dusk * 7 : 0;
     this.festive.show(season.festive, dusk, cut, roof);
     this.carLights(dusk);
     updateLights(this, dusk, cut, walking);

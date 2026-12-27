@@ -224,3 +224,88 @@ test("3D Build walks the demo from outside through the hall and every room upsta
   }
   assert.equal(pose.z, model.storeys[1].elevation);
 });
+
+import { planting } from "./engine/plotless.js";
+import { landscape } from "./landscape.js";
+import { Group } from "three";
+test("plotless homes have repeatable demo planting clear of the building and approaches", () => {
+  for (const key of [
+    "step-by-step-04-more-rooms",
+    "two-storey",
+    "three-bedroom-house",
+  ]) {
+    const [, model] = scene(read(key + ".plandl"));
+    const garden = planting(model);
+    assert.ok(garden.beds.length > 0);
+    const group = landscape({
+      model,
+      scene: new Group(),
+      masks: { snowDepth: { value: 0 } },
+    });
+    assert.ok(group.userData.near.length > 0);
+    for (const t of group.userData.near) {
+      assert.ok(!garden.inside(t.x, t.y) && garden.clear(t.x, t.y, t.r));
+    }
+    for (const [x, y] of garden.beds)
+      assert.ok(!garden.inside(x, y) && garden.clear(x, y));
+    for (const mesh of group.children) {
+      mesh.dispose();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+  }
+});
+
+test("both dishwasher widths carry the cabinet worktop without changing controls", () => {
+  const [plan, m] = scene(read("kitchen-furniture.plandl"));
+  const washers = plan.furniture.filter((f) => f.type === "DISHWASHER");
+  assert.equal(washers.length, 2);
+  for (const f of washers) {
+    const s = m.solids.find((s) => s.id === "furniture@" + f.location.line);
+    const top = s.parts.find((p) => p.material === "stone");
+    const [a, b, c] = top.footprint;
+    assert.deepEqual(
+      [Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(c.x - b.x, c.y - b.y)].sort(
+        (a, b) => a - b,
+      ),
+      [f.width, f.depth].sort((a, b) => a - b),
+    );
+    assert.equal(top.top - s.bottom, 900);
+    assert.equal(top.bottom - s.top, 10);
+    assert.ok(s.parts.some((p) => p.material === "metal"));
+  }
+});
+
+import { exteriorWindows, elevations, reveals } from "./engine/details.js";
+import { ornaments } from "./engine/ornaments.js";
+test("window trim, porches and dining details follow standalone and placed plans", () => {
+  for (const key of [
+    "uneven-stair",
+    "two-storey",
+    "site-three-houses",
+    "sauna-pool-garage",
+  ]) {
+    const [plan, m] = scene(read(key + ".plandl"));
+    const windows = exteriorWindows(plan, m),
+      facade = elevations(plan, m);
+    assert.equal(
+      windows.length,
+      m.solids.filter((s) => s.kind === "window").length,
+    );
+    assert.ok(facade.entries.length >= (key === "site-three-houses" ? 3 : 1));
+    assert.ok(facade.bands.length);
+    assert.ok(m.artwork.length, key);
+    assert.ok(
+      m.decor.some((d) => d.type === "rug"),
+      key,
+    );
+    const frame = reveals(windows);
+    assert.ok(frame.count > 0);
+    finite(frame.instanceMatrix.array);
+    for (const style of styles) {
+      const trim = ornaments(windows, style, facade);
+      assert.ok(trim.children.length);
+      for (const mesh of trim.children) finite(mesh.instanceMatrix.array);
+    }
+  }
+});

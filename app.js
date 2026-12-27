@@ -174,7 +174,12 @@ const swatches = [
 ];
 function choose(name) {
   style = name;
-  viewer?.setStyle(name);
+  // Assembly temporarily owns the mesh groups. Update finishes now,
+  // then rebuild style-dependent shapes after the groups are restored.
+  if (viewer?.assembly) {
+    viewer.library.style(name);
+    viewer.render();
+  } else viewer?.setStyle(name);
   for (const b of $(".styles").children)
     b.setAttribute("aria-pressed", String(b.dataset.style === name));
 }
@@ -196,23 +201,56 @@ for (const [i, [name, design]] of Object.entries(designs).entries()) {
 choose(style);
 
 function shot(look) {
-  if (!demo) return undefined;
-  const k = Math.max(1.13, (1.34 * stage.clientHeight) / stage.clientWidth);
-  const top = look === "top";
+  const { min, max } = viewer.model.bounds;
+  const top = look === "top",
+    target = viewer.controls.target
+      .clone()
+      .set(
+        (min.x + max.x) / 2000,
+        (min.y + max.y) / 2000,
+        (min.z + max.z) / 2000,
+      );
+  const out = viewer.model.entrances[0]?.out ?? { x: 0, y: -1 };
+  const direction = target
+    .clone()
+    .set(
+      out.x - 0.62 * out.y,
+      out.y + 0.62 * out.x,
+      top ? 1.72 : viewer.plan.plot?.edges?.length ? 1.05 : 0.32,
+    )
+    .normalize();
+  const right = direction.clone().cross(viewer.camera.up).normalize(),
+    up = right.clone().cross(direction);
+  const tan = Math.tan((19 * Math.PI) / 180);
+  let distance = 1;
+  for (const x of [min.x, max.x])
+    for (const y of [min.y, max.y])
+      for (const z of [min.z, max.z]) {
+        const d = target
+          .clone()
+          .set(x / 1000, y / 1000, z / 1000)
+          .sub(target);
+        distance = Math.max(
+          distance,
+          d.dot(direction) +
+            (1.17 *
+              Math.max(
+                Math.abs(d.dot(up)),
+                Math.abs(d.dot(right)) / viewer.camera.aspect,
+              )) /
+              tan,
+        );
+      }
   return {
-    position: {
-      x: 4650 + (top ? 7900 : 12600) * k,
-      y: 6150 - (top ? 12200 : 20200) * k,
-      z: (top ? 20400 : 4500) * k + 4050,
-    },
-    target: { x: 4650, y: 6150, z: top ? 3400 : 4000 },
+    target,
+    position: target.clone().addScaledVector(direction, distance),
     fov: 38,
   };
 }
 let stopTour;
 function sync() {
   const plan = stage.dataset.stageMode === "2d";
-  $(".styles").hidden = plan || !!stopTour;
+  $(".styles").hidden = plan;
   $("#lighting").hidden = plan;
   if (plan) closeLights();
   $("#build").innerHTML = plan
@@ -243,7 +281,7 @@ async function switchView(look) {
   document.body.classList.add("moving");
   $("#message").textContent = "";
   const controls = $(".plandl-controls");
-  $("footer").inert = true;
+  $("#build").disabled = true;
   $("header").inert = true;
   controls.inert = true;
   let overlay;
@@ -251,7 +289,6 @@ async function switchView(look) {
     if (!backwards) previousSheet = sheet();
     const anim =
       animated &&
-      demo &&
       !state.walk &&
       previousSheet?.layout.span &&
       (!backwards || previousSheet.storey === state.storey);
@@ -265,10 +302,11 @@ async function switchView(look) {
       await handle.apply({
         mode: "3d",
         look,
-        camera: shot(look),
+
         sun: state.sun,
       });
       if (!viewer) throw Error("This browser could not start WebGL.");
+      if (!state.walk) viewer.fly(shot(look), 0);
       viewer.wheelZooms = true;
       await afterPaint();
     }
@@ -303,7 +341,8 @@ async function switchView(look) {
     $("#message").textContent = error.message;
   } finally {
     overlay?.remove();
-    $("footer").inert = false;
+    $("#build").disabled = false;
+    if (viewer && viewer.styleName !== style) viewer.setStyle(style);
     $("header").inert = false;
     controls.inert = false;
     moving = false;
@@ -316,8 +355,10 @@ function closeLights() {
   $("#lights").setAttribute("aria-expanded", "false");
 }
 const compare = $("#original");
-compare.textContent = original ? "⇄ Studio" : "⇄ Standard";
-compare.onclick = () => {
+for (const [i, button] of [...compare.children].entries())
+  button.setAttribute("aria-pressed", original === (i === 0));
+compare.onclick = (event) => {
+  if (!event.target.matches('button[aria-pressed="false"]')) return;
   const url = new URL(location.href);
   if (original) url.searchParams.delete("original");
   else url.searchParams.set("original", "1");
@@ -382,7 +423,7 @@ if (original) {
     sync();
   };
   function takeControl(e) {
-    if (!stopTour || e.target.closest("#tour")) return;
+    if (!stopTour || e.target.closest("#tour,.styles")) return;
     if (
       e.type === "keydown" &&
       !/^(Escape|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|[wasdWASD])$/.test(

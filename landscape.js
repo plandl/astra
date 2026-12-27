@@ -1,4 +1,4 @@
-// A fixed garden for house.json, in PlanDL's Z-up world coordinates (metres).
+import { planting } from "./engine/plotless.js";
 import {
   BoxGeometry,
   Color,
@@ -12,6 +12,7 @@ import {
 } from "three";
 
 export function landscape(viewer) {
+  const garden = viewer.demoGarden ? null : planting(viewer.model);
   const group = new Group();
   const ground = viewer.model.ground / 1000;
   group.position.z = ground;
@@ -36,16 +37,13 @@ export function landscape(viewer) {
       ]);
     };
   }
-  const box = batch(new BoxGeometry());
   const pine = batch(new ConeGeometry(0.5, 1, 10).rotateX(Math.PI / 2));
   const trunk = batch(
     new CylinderGeometry(0.36, 0.5, 1, 8).rotateX(Math.PI / 2),
   );
-  const leaf = batch(new DodecahedronGeometry(0.5, 0));
-  const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
   group.userData.near = [];
-  function tree(x, y, h) {
-    if (Math.hypot(x - 5, y - 5) < 26) {
+  function tree(x, y, h, nearby) {
+    if (nearby ?? Math.hypot(x - 5, y - 5) < 26) {
       group.userData.near.push({
         x,
         y,
@@ -76,20 +74,90 @@ export function landscape(viewer) {
       );
     }
   }
-  for (let i = 0; i < 620; i++) {
-    const a = rand() * Math.PI * 2,
-      r = 29 + rand() * 60;
-    tree(4.6 + r * Math.cos(a), 5 + r * Math.sin(a), 3 + rand() * 8);
-  }
-  for (let i = 0; i < 40; i++)
-    tree(-7 + rand() * 24, 15 + rand() * 9, 3 + rand() * 5);
-  for (let i = 0; i < 18; i++)
-    tree(-4 - rand() * 6, rand() * 18 - 5, 4 + rand() * 5);
-  for (let j = 0; j < 24; j++) {
-    box(4.8, -0.36 - j * 0.73, 0.022, 1.52, 0.69, 0.05, 0xbab3a1);
+  const box = batch(new BoxGeometry());
+  const leaf = batch(new DodecahedronGeometry(0.5, 0));
+  const blade = batch(new ConeGeometry(0.5, 1, 4).rotateX(Math.PI / 2));
+  if (garden) {
+    const { cx, cy, w, d, clear } = garden;
+    for (const entry of viewer.elevation?.entries ?? []) {
+      for (let j = 0; j < 18; j++) {
+        const { x, y } = entry.point(entry.face + 0.365 + j * 0.73);
+        const width = entry.width + 0.52;
+        if (
+          viewer.model.solids.some(
+            (s) =>
+              s.kind === "wall" &&
+              s.bottom <= viewer.model.ground + 500 &&
+              s.top > viewer.model.ground &&
+              Math.min(...s.footprint.map((p) => p.x)) <
+                x * 1000 +
+                  Math.max(
+                    350,
+                    Math.abs(Math.cos(entry.angle)) * width * 500,
+                  ) &&
+              Math.max(...s.footprint.map((p) => p.x)) >
+                x * 1000 -
+                  Math.max(
+                    350,
+                    Math.abs(Math.cos(entry.angle)) * width * 500,
+                  ) &&
+              Math.min(...s.footprint.map((p) => p.y)) <
+                y * 1000 +
+                  Math.max(
+                    350,
+                    Math.abs(Math.sin(entry.angle)) * width * 500,
+                  ) &&
+              Math.max(...s.footprint.map((p) => p.y)) >
+                y * 1000 -
+                  Math.max(350, Math.abs(Math.sin(entry.angle)) * width * 500),
+          )
+        )
+          break;
+        box(x, y, 0.022, width, 0.69, 0.05, 0xbab3a1, entry.angle);
+      }
+    }
+    const radius = Math.hypot(w, d) / 2;
+    for (let i = 0; i < 620; i++) {
+      const angle = rand() * Math.PI * 2,
+        r = radius * 2.4 + 18 + rand() * 55;
+      tree(
+        cx + r * Math.cos(angle),
+        cy + r * Math.sin(angle),
+        3 + rand() * 8,
+        false,
+      );
+    }
+    for (let i = 0; i < 74; i++) {
+      const angle = i * 2.4 + rand() * 0.4;
+      const x = cx + (w * 0.66 + 5 + rand() * 9) * Math.cos(angle);
+      const y = cy + (d * 0.66 + 5 + rand() * 9) * Math.sin(angle);
+      const h = 3 + rand() * 5;
+      if (!clear(x, y, h * 0.29) || garden.inside(x, y)) continue;
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(x - cx) - w / 2),
+        Math.max(0, Math.abs(y - cy) - d / 2),
+      );
+      if (gap < h * 0.29 + 2) continue;
+      // Keep the default front camera's line of sight open.
+      if (y < cy && Math.abs(x - cx) < w * 0.56 + 2) continue;
+      tree(x, y, h, true);
+    }
+  } else {
+    for (let i = 0; i < 620; i++) {
+      const a = rand() * Math.PI * 2,
+        r = 29 + rand() * 60;
+      tree(4.6 + r * Math.cos(a), 5 + r * Math.sin(a), 3 + rand() * 8);
+    }
+    for (let i = 0; i < 40; i++)
+      tree(-7 + rand() * 24, 15 + rand() * 9, 3 + rand() * 5);
+    for (let i = 0; i < 18; i++)
+      tree(-4 - rand() * 6, rand() * 18 - 5, 4 + rand() * 5);
+    for (let j = 0; j < 24; j++) {
+      box(4.8, -0.36 - j * 0.73, 0.022, 1.52, 0.69, 0.05, 0xbab3a1);
+    }
   }
   // Foundation beds with flowering perennials, low shrubs and ornamental grasses.
-  for (const [x, y, w, d] of [
+  for (const [x, y, w, d] of garden?.beds ?? [
     [1.8, -0.82, 3.65, 1.6],
     [7.45, -0.82, 3.7, 1.6],
     [10.05, 5, 1.5, 11],
@@ -98,12 +166,12 @@ export function landscape(viewer) {
     box(x, y, 0.018, w, d, 0.04, 0x493725);
     for (let i = 0; i < w * d * 8; i++) {
       // Keep foliage, including its full radius, outside the side walls.
-      const side = x < 0 || x > 9.3;
+      const side = !garden && (x < 0 || x > 9.3);
       const u =
           x +
           (side ? Math.sign(x) * 0.23 : 0) +
-          (rand() - 0.5) * (side ? w - 0.46 : w),
-        v = y + (rand() - 0.5) * d,
+          (rand() - 0.5) * (garden ? w - 0.48 : side ? w - 0.46 : w),
+        v = y + (rand() - 0.5) * (garden ? d - 0.48 : d),
         s = 0.29 + rand() * 0.57;
       leaf(
         u,
@@ -138,11 +206,17 @@ export function landscape(viewer) {
     }
   }
   for (let i = 0; i < 22000; i++) {
-    const x = rand() * 34 - 12,
-      y = rand() * 29 - 12;
+    const x = garden
+        ? garden.cx + (rand() - 0.5) * (garden.w + 22)
+        : rand() * 34 - 12,
+      y = garden
+        ? garden.cy + (rand() - 0.5) * (garden.d + 22)
+        : rand() * 29 - 12;
     if (
-      (x > 0 && x < 9.3 && y > 0 && y < 10.8) ||
-      (Math.abs(x - 4.8) < 0.78 && y < 0)
+      garden
+        ? garden.inside(x, y) || !garden.clear(x, y)
+        : (x > 0 && x < 9.3 && y > 0 && y < 10.8) ||
+          (Math.abs(x - 4.8) < 0.78 && y < 0)
     )
       continue;
     const h = 0.04 + rand() ** 3 * 0.19;
@@ -158,6 +232,10 @@ export function landscape(viewer) {
       0.42,
     );
   }
+  return finish(group, batches, viewer.masks.snowDepth);
+}
+
+function finish(group, batches, snow) {
   for (const [geometry, items] of batches) {
     const mesh = new InstancedMesh(
       geometry,
@@ -170,7 +248,6 @@ export function landscape(viewer) {
     });
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.grass = mesh.userData.noAO = items.length > 15000;
-    const snow = viewer.masks.snowDepth;
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.coverSnow = snow;
       shader.fragmentShader =

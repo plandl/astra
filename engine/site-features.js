@@ -1,5 +1,6 @@
 import { treeSpecs } from "./trees.js";
 import {
+  FURNITURE_HEIGHTS,
   area,
   anticlockwise,
   clipConvex,
@@ -61,6 +62,11 @@ export function siteFeatures(model, plan) {
         polygon: anticlockwise(polygon),
       };
     });
+  const dishwashers = new Set(
+    plan.furniture
+      .filter((f) => f.type === "DISHWASHER")
+      .map((f) => (f.prefix ?? "") + "furniture@" + f.location.line),
+  );
   const loungers = new Set(
     plan.furniture
       .filter((f) => f.type === "LOUNGER")
@@ -102,6 +108,23 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (dishwashers.has(s.id) && s.parts) {
+        // Match the continuous 40 mm stone cap on PlanDL base units.
+        const top = s.bottom + FURNITURE_HEIGHTS.CABINET;
+        if (s.top <= top - 40)
+          return {
+            ...s,
+            parts: [
+              ...s.parts,
+              {
+                material: "stone",
+                footprint: s.footprint,
+                bottom: top - 40,
+                top,
+              },
+            ],
+          };
+      }
       if (backdrops.has(s.id))
         return { ...s, visualFootprint: backdrops.get(s.id) };
       if (loungers.has(s.id) && s.parts?.length === 7)

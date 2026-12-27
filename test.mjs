@@ -105,6 +105,7 @@ import { orientPlan } from "@plandl/core";
 import { Vector3 } from "three";
 import { siteFrame } from "./engine/site.js";
 import { designs } from "./engine/styles.js";
+import { exteriorWindows } from "./engine/details.js";
 import { ornaments } from "./engine/ornaments.js";
 import { phaseAt } from "./engine/assembly.js";
 
@@ -144,7 +145,7 @@ test("each style supplies a different set of architectural details", () => {
     resolveSource(readFileSync("house.json", "utf8")).plan,
   );
   const counts = Object.keys(designs).map((name) => {
-    const trim = ornaments(model, name);
+    const trim = ornaments(exteriorWindows(sample, model), name);
     return trim.children.reduce((sum, mesh) => sum + mesh.count, 0);
   });
   assert.equal(new Set(counts).size, 3);

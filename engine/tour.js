@@ -116,6 +116,12 @@ export function startTour(viewer, ui, finish) {
     }
     label.textContent =
       index + 1 + " / " + route.legs.length + " · " + item.label;
+    if (item.cut && !reduced && !paused) {
+      viewer.canvas.animate([{ opacity: 0.15 }, { opacity: 1 }], {
+        duration: 420,
+        easing: "ease-out",
+      });
+    }
     leg = stroll(item, walk.walker);
     elapsed = 0;
     next.disabled = false;

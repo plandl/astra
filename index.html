@@ -2,6 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="/plandl.svg" />
   <title>PlanDL · Architectural viewer</title>
   <link rel="stylesheet" href="/viewer.css" />
   <style>
@@ -101,13 +102,6 @@
       font-weight: 660;
       padding: 9px 13px;
     }
-    .brand svg {
-      width: 23px;
-      stroke: #155447;
-      stroke-width: 1.8;
-      stroke-linejoin: round;
-      fill: none;
-    }
     .tools button,
     footer button {
       border: 0;
@@ -189,8 +183,25 @@
     body.moving :is(header, footer, #scene) {
       pointer-events: none;
     }
-    body.moving footer {
+    body.moving footer .styles {
+      pointer-events: auto;
+    }
+    body.moving #build {
       opacity: 0.35;
+    }
+    body.touring footer {
+      flex-direction: column-reverse;
+      gap: 7px;
+    }
+    body.touring .styles small {
+      display: none;
+    }
+    body.touring .styles button {
+      padding: 5px 8px;
+    }
+    body.touring .styles i {
+      width: 22px;
+      height: 22px;
     }
     #message {
       position: fixed;
@@ -419,7 +430,7 @@
         display: flex;
         padding: 8px;
       }
-      .brand svg,
+      .brand img,
       #replay {
         display: none;
       }
@@ -436,7 +447,7 @@
       }
     }
     @media (max-height: 580px) {
-      .brand svg {
+      .brand img {
         display: none;
       }
       #plans {
@@ -444,7 +455,20 @@
       }
     }
     #original {
-      display: inline-block;
+      display: flex;
+      background: #e9efec;
+      border-radius: 10px;
+      padding: 2px;
+    }
+    #original button {
+      padding: 6px 8px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    #original button[aria-pressed="true"] {
+      background: #155447;
+      color: white;
+      cursor: default;
     }
     @media (max-width: 520px) {
       #plans {
@@ -504,9 +528,8 @@
   <div id="scene"></div>
   <header>
     <div class="brand panel">
-      <svg viewBox="0 0 24 24">
-        <path d="M2 10 12 3l10 7v10H2zM8 20v-8l7-5M15 20v-7l-6-5" /></svg
-      ><select id="plans" aria-label="PlanDL examples"></select>
+      <img src="/plandl.svg" alt="PlanDL" width="24" height="24" />
+      <select id="plans" aria-label="PlanDL examples"></select>
       <input type="file" id="file" accept=".json" hidden />
     </div>
     <div class="panel" id="lighting" hidden>
@@ -527,8 +550,15 @@
       </section>
     </div>
     <div class="panel tools">
-      <button id="original">Compare ↗</button
-      ><button id="replay">↻ Replay</button>
+      <div id="original" role="group" aria-label="3D renderer">
+        <button title="Basic PlanDL viewer">Basic</button
+        ><button
+          title="Astra adds architectural styles, room lighting and guided 3D tours"
+        >
+          Astra
+        </button>
+      </div>
+      <button id="replay">↻ Replay</button>
     </div>
   </header>
   <div id="message" role="status"></div>
