@@ -1,11 +1,31 @@
 import { dirname, resolve } from "node:path";
 import { build } from "esbuild";
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
+// A tour is timed in both the worker and the main bundle. Changing either
+// should also change the URL the browser uses to load it.
+const versioned = (path, bundle) =>
+  path +
+  "?v=" +
+  createHash("sha256")
+    .update(bundle.outputFiles[0].contents)
+    .digest("hex")
+    .slice(0, 10);
+const routeWorker = await build({
+  entryPoints: ["engine/route-worker.js"],
+  bundle: true,
+  write: false,
+  platform: "browser",
+  minify: true,
+});
 const bundle = await build({
   entryPoints: ["app.js"],
   define: {
+    __ROUTE_WORKER__: JSON.stringify(
+      versioned("./route-worker.js", routeWorker),
+    ),
     __GALLERY__: String(
       process.argv.includes("--gallery") && !process.argv.includes("--build"),
     ),
@@ -132,20 +152,17 @@ const bundle = await build({
     },
   ],
 });
-const routeWorker = await build({
-  entryPoints: ["engine/route-worker.js"],
-  bundle: true,
-  write: false,
-  platform: "browser",
-  minify: true,
-});
+const html = (await readFile("index.html", "utf8")).replace(
+  "./app.js",
+  versioned("./app.js", bundle),
+);
 const routes = new Map([
   ["/plandl.svg", ["image/svg+xml", await readFile("plandl.svg")]],
   [
     "/route-worker.js",
     ["text/javascript", routeWorker.outputFiles[0].contents],
   ],
-  ["/", ["text/html; charset=utf-8", await readFile("index.html")]],
+  ["/", ["text/html; charset=utf-8", html]],
   [
     "/viewer.css",
     ["text/css", await readFile("node_modules/@plandl/viewer/dist/viewer.css")],

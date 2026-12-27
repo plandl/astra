@@ -8,7 +8,11 @@ const pending = [];
 let worker;
 export function startPlanner() {
   if (worker) return;
-  worker = new Worker("./route-worker.js");
+  worker = new Worker(
+    typeof __ROUTE_WORKER__ === "undefined"
+      ? "./route-worker.js"
+      : __ROUTE_WORKER__,
+  );
   worker.onmessage = ({ data }) => pending.shift().resolve(data);
   worker.onerror = () => {
     worker.terminate();
