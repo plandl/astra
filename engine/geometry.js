@@ -98,7 +98,7 @@ export function batches(model, style) {
               top: layer(key === "tiles" ? "tile" : "floor"),
             });
       }
-      prism(s.footprint, s.bottom, s.top, {
+      prism(s.visualFootprint ?? s.footprint, s.bottom, s.top, {
         caps: layer(s.material),
         sides: side,
         top: s.regions ? discard : s.finish ? layer(s.finish) : undefined,

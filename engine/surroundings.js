@@ -63,7 +63,7 @@ export function surroundings(plot, style) {
         );
     } else if (beyond === "FOREST") {
       const trees = [];
-      box(l / 2, 5, -0.142, l, 10, 0.25, 0x52683e);
+
       for (let j = 0; j < 3; j++)
         for (let i = 0; i < Math.floor(l / 3); i++) {
           const f = Math.sin(33 * i + 78 * j);
@@ -82,13 +82,39 @@ export function surroundings(plot, style) {
         }
       tall.add(grove(trees, style, true));
     } else if (beyond === "NEIGHBOUR") {
-      box(l / 2, 6, -0.14, l, 12, 0.24, 0x7b975e);
+      // The lawn is the extended PlanDL slab. Drawing a second lawn
+      // here at the same elevation caused flickering along the fence.
       for (let i = 0; i < Math.floor(l / 10); i++) {
         const a = ((i + 0.5) * l) / Math.floor(l / 10),
           d = 8;
         box(a, d, 1.43, 7, 5.4, 3.34, country ? 0xb48263 : 0xe2d9be);
         if (modern) box(a, d, 3.2, 7.45, 5.9, 0.24, 0x455050);
-        else
+        else {
+          // Fill the gable up to the pitched roof, including the two ends.
+          const section = new T.Shape();
+          section.moveTo(-2.7, 3.075);
+          section.lineTo(2.7, 3.075);
+          section.lineTo(0, 4.43);
+          section.closePath();
+          const attic = new T.Mesh(
+            new T.ExtrudeGeometry(section, {
+              depth: 6.99,
+              bevelEnabled: false,
+            }),
+            new T.MeshStandardMaterial({
+              color: country ? 0xb48263 : 0xe2d9be,
+            }),
+          );
+          const corner = at(a - 3.495, d);
+          attic.position.set(corner.x, corner.y, 0);
+          attic.quaternion.setFromRotationMatrix(
+            new T.Matrix4().makeBasis(
+              new T.Vector3(-dy, dx, 0),
+              new T.Vector3(0, 0, 1),
+              new T.Vector3(dx, dy, 0),
+            ),
+          );
+          tall.add(attic);
           for (const side of [-1, 1])
             box(
               a,
@@ -100,6 +126,7 @@ export function surroundings(plot, style) {
               country ? 0x944f34 : 0x315054,
               side * Math.sign(dx * inward.y - dy * inward.x) * 0.46,
             );
+        }
         for (const u of [-2.25, 0, 2.25]) {
           box(a + u, d - 2.72, 1.54, 1.48, 0.1, 1.66, 0xfff6de);
           box(a + u, d - 2.79, 1.54, 1.29, 0.06, 1.46, 0x466068);

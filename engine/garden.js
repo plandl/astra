@@ -117,7 +117,10 @@ export function fenceParts(s, style) {
         bar(u - 9, u + 9, 0, h - 42, 64, country ? "wood" : "post");
     }
   } else if (style === "Modern") {
-    for (let k = 0; k < 6; k++) bar(0, len, 82 + k * 194, 150 + k * 194, 24);
+    const count = Math.max(2, Math.round(h / 200));
+    const spacing = (h - 230) / (count - 1);
+    for (let k = 0; k < count; k++)
+      bar(0, len, 82 + k * spacing, 150 + k * spacing, 24);
   } else {
     const n = Math.max(1, Math.round(len / (country ? 130 : 100)));
     for (let i = 0; i < n; i++) {

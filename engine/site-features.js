@@ -107,6 +107,31 @@ export function siteFeatures(model, plan) {
       .filter((f) => f.type === "LOUNGER")
       .map((f) => (f.prefix ?? "") + "furniture@" + f.location.line),
   );
+  // Extend the visible grass to the illustrative buildings without
+  // extending the walkable area or changing the camera bounds.
+  const backdrops = new Map();
+  for (const edge of plan.plot?.edges ?? []) {
+    const depth =
+      edge.beyond === "NEIGHBOUR"
+        ? 12000
+        : edge.beyond === "FOREST"
+          ? 10000
+          : 0;
+    if (!depth) continue;
+    const offset = (p) => ({
+      x: p.x - edge.inward.x * depth,
+      y: p.y - edge.inward.y * depth,
+    });
+    backdrops.set(
+      "beyond:" + plan.plot.name + ":" + edge.index,
+      anticlockwise([
+        edge.start,
+        edge.end,
+        offset(edge.end),
+        offset(edge.start),
+      ]),
+    );
+  }
   const trees = treeSpecs(plan, model);
   const treeIds = new Set(trees.flatMap((t) => [t.id, t.id + ":trunk"]));
   const pools = new Set(
@@ -118,6 +143,8 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (backdrops.has(s.id))
+        return { ...s, visualFootprint: backdrops.get(s.id) };
       if (loungers.has(s.id) && s.parts?.length === 7)
         return { ...s, lounger: true };
       if (treeIds.has(s.id))

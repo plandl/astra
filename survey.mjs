@@ -2,7 +2,8 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveSource } from "@plandl/core";
-import { buildScene, WalkWorld } from "@plandl/3d";
+import { buildScene, WalkWorld } from "./engine/scene.js";
+import { fenceParts } from "./engine/garden.js";
 import { batches } from "./engine/geometry.js";
 import { LOOKS } from "./engine/catalog.js";
 import { bathroomModel } from "./engine/bathroom.js";
@@ -120,4 +121,66 @@ test("pool deck, coping and hinged lounger cushions", () => {
     assert.ok(g.positions[5] > z + 0.2 && g.positions[5] < z + 0.35);
   }
   assert.equal(counts.size, 3);
+});
+
+test("road fences and gates are 1.2 m, all other edges 1.8 m", () => {
+  for (const key of [
+    "sauna-pool-garage",
+    "garden-plants",
+    "plot-and-garden",
+    "carport",
+  ]) {
+    const [p, m] = scene(read(key + ".plandl"));
+    const height = (index) =>
+      p.plot.edges.find((e) => e.index === index).beyond === "ROAD"
+        ? 1200
+        : 1800;
+    const corners = new Set();
+    for (const s of m.solids.filter((s) => s.id.startsWith("fence:"))) {
+      const h = height(p.plot.fence[Number(s.id.split(":")[2])].edge);
+      if (s.kind === "post") {
+        const point = JSON.stringify(s.footprint);
+        assert.ok(!corners.has(point));
+        corners.add(point);
+        assert.equal(s.top, h + 100);
+        continue;
+      }
+      assert.equal(s.top, h);
+      for (const style of styles) {
+        const parts = fenceParts(s, style);
+        assert.equal(Math.max(...parts.map((p) => p.top)), h);
+        if (style === "Modern" && s.material === "railing")
+          assert.equal(parts.length, h / 200 + 1);
+      }
+    }
+    for (const gate of p.plot.gates) {
+      const g = m.solids.find((s) => s.id === "gate@" + gate.location.line),
+        h = height(gate.edge);
+      assert.equal(g.top, h);
+      assert.equal(g.bottom, 50);
+      for (const pieces of [g.parts, g.open])
+        assert.equal(Math.max(...pieces.map((p) => p.top)), h);
+    }
+  }
+});
+
+test("neighbour grass has one visible surface and preserves walk boundaries", () => {
+  const [p, m] = scene(read("sauna-pool-garage.plandl"));
+  const strips = m.solids.filter(
+    (s) => s.id.startsWith("beyond:") && s.material === "lawn",
+  );
+  assert.ok(strips.length > 0);
+  for (const s of strips) {
+    const edge = p.plot.edges.find((e) => s.id.endsWith(":" + e.index));
+    const depth = (points) =>
+      Math.max(
+        ...points.map(
+          (t) =>
+            (edge.start.x - t.x) * edge.inward.x +
+            (edge.start.y - t.y) * edge.inward.y,
+        ),
+      );
+    assert.equal(depth(s.footprint), 3000);
+    assert.equal(depth(s.visualFootprint), 12000);
+  }
 });
