@@ -207,8 +207,19 @@ export function showcase({
     weather.value = v.weather.mode = climate.weather;
     v.stopSpin();
     if (!v.assembly) v.set(v.options);
-    if (reset && ["home", "miniature", "weather", "seasons"].includes(mode))
+    if (
+      reset &&
+      !v.isWalking &&
+      ["home", "miniature", "weather", "seasons"].includes(mode)
+    )
       v.fly(shot("outside"), 0);
+  }
+  function changeView(button) {
+    // The walker takes over the camera, but the forecast, winter date
+    // and Back action still belong to the weather preview.
+    if (current === "weather" && button.matches(".plandl-mode-walk"))
+      orbit.stop();
+    else close(false);
   }
   function tour(v, resume) {
     document.body.classList.add("touring");
@@ -255,6 +266,12 @@ export function showcase({
       if (resume && approach && playing === stop && resume.approaching)
         resume.approach = approach;
       const v = view();
+      if (mode === "weather" && v?.isWalking) {
+        // Comparison remaps the walker to the same spot on the new plot.
+        handle.setSource(source);
+        sync();
+        return;
+      }
       if (mode) close(false);
       if (mode && v?.isWalking) v.stopWalk("top");
       handle.setSource(source);
@@ -439,6 +456,12 @@ export function showcase({
     if (!menu.contains(e.target) && e.type === "pointerdown") menu.open = false;
     if (e.type === "keydown" && e.key === "Escape") {
       if (menu.open) menu.open = false;
+      else if (
+        current === "weather" &&
+        view()?.isWalking &&
+        e.target === view().canvas
+      )
+        return; // The walker's Escape flies back out.
       else if (!busy() && current !== "exploded") close();
       return;
     }
@@ -463,6 +486,7 @@ export function showcase({
   return {
     open,
     close,
+    changeView,
     swapPlot,
     get current() {
       return current;

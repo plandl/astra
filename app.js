@@ -607,7 +607,7 @@ function wireAstra() {
         e.stopPropagation();
         return;
       }
-      demos.close(false);
+      demos.changeView(b);
       const plan = handle.state().mode === "2d";
       if (!plan && viewer && b.matches(".plandl-mode-3d,.plandl-mode-outside"))
         changeRoof(viewer, b.matches(".plandl-mode-outside"));

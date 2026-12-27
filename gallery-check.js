@@ -166,6 +166,16 @@ export async function check({
           await demos.open("snow");
           if (demos.link !== "snow" || !v.weather.blizzard)
             fail("Snow did not start a winter storm");
+          $(".plandl-mode-walk").click();
+          await afterPaint();
+          if (!v.isWalking || demos.link !== "snow" || !v.weather.blizzard)
+            fail("Walk cancelled the snow preview");
+          await until(() => !v.walking?.arriving);
+          if (!v.isWalking || !v.weather.blizzard)
+            fail("the entrance flight lost the winter storm");
+          $(".plandl-mode-walk").click();
+          if (v.isWalking || demos.link !== "snow" || !v.weather.blizzard)
+            fail("leaving Walk cancelled the snow preview");
         }
         if (mode === "home" && demos.link !== "cat") fail("no cat close-up");
         if (["weather", "home", "miniature"].includes(mode)) {

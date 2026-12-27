@@ -52,6 +52,8 @@ The [Demos menu](showcase.js) opens one presentation at a time. Use the close bu
 
 **Day to night**, **Four seasons** and **Weather** open **Time & Weather** on desktop. On phones, tap **Time & Weather** to show or hide the controls and compass while playback continues. Choose **Outside** to leave a demo.
 
+Choose **Walk** during Fog, Rain, Storm or Snow to enter the house in the same weather. **Back** restores your saved weather without moving the walker.
+
 The browser remembers your chosen date, time and weather across houses and visits. Adjust a slider or pause playback to keep that moment. Automatic demo playback and weather previews leave saved choices alone. **Reset** (the circular arrow on phones) restores 21 March at 14:00 and clear skies, keeping the location and north direction. On mobile the 3D view follows the space between the toolbar and the bottom controls as the panel opens or closes.
 
 Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
