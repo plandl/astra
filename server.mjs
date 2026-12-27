@@ -245,6 +245,7 @@ const bundle = await build({
 });
 const routes = new Map([
   ["/plandl.svg", ["image/svg+xml", await readFile("plandl.svg")]],
+  ["/preview.jpg", ["image/jpeg", await readFile("preview.jpg")]],
   [
     "/route-worker.js",
     ["text/javascript", routeWorker.outputFiles[0].contents],

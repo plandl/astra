@@ -1,4 +1,8 @@
-# Astra · PlanDL
+# PlanDL Astra
+
+[![PlanDL Astra preview](preview.jpg)](https://plandl.org/astra/?demo=build)
+
+[Watch a house take shape and start the guided tour](https://plandl.org/astra/?demo=build) · [Open the floor plan](https://plandl.org/astra/)
 
 Explore ten PlanDL houses, from a 56 m² cottage to a 243 m² home with three wings. Start with the floor plan, watch the house take shape and walk through it in Modern, Art Deco or Country style.
 
