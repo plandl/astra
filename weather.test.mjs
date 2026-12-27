@@ -6,6 +6,7 @@ import { SeasonUniforms } from "./node_modules/@plandl/3d/dist/season-look.js";
 import { Weather } from "./engine/weather.js";
 import { weather as autumn } from "./engine/phenology.js";
 import { seasonFrame } from "./engine/seasons.js";
+import { previewSnow } from "./engine/exterior-demo.js";
 import { figures } from "./engine/neighbourhood/figures.js";
 import { walker } from "./engine/neighbourhood/walk.js";
 
@@ -61,6 +62,36 @@ function setup(t) {
   });
   return { weather, viewer };
 }
+
+test("Snow previews a moving winter storm in either hemisphere without overwriting a new date", (t) => {
+  const { weather, viewer } = setup(t);
+  const date = Object.assign(new EventTarget(), { value: "106" });
+  let updates = 0;
+  date.addEventListener("input", () => updates++);
+  for (const latitude of [51, 0, -33]) {
+    const panel = {
+      querySelector: (selector) =>
+        selector === ".plandl-sun-date" ? date : { value: String(latitude) },
+    };
+    const stop = previewSnow(weather, panel);
+    assert.equal(date.value, latitude < 0 ? "197" : "15");
+    weather.mode = "storm";
+    viewer.season = weather.previewSeason();
+    assert.equal(viewer.season.name, "Winter");
+    weather.light(viewer, true);
+    assert.ok(weather.blizzard);
+    assert.ok(weather.frame(viewer, 10));
+    assert.equal(weather.wet, false);
+    if (latitude < 0) {
+      date.value = "42";
+      assert.equal(weather.previewSeason(), undefined);
+    }
+    stop();
+    assert.equal(weather.previewSeason, undefined);
+    assert.equal(date.value, latitude < 0 ? "42" : "106");
+  }
+  assert.equal(updates, 5);
+});
 
 test("calendar snow follows local winter and the cover map across model changes", (t) => {
   const { viewer, weather } = setup(t);

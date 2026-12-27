@@ -219,7 +219,7 @@ function gardenTrack(v) {
 }
 
 // Temporary parents move a whole storey, independent of the folds within it.
-export function assemble(v, layout, overlay, backwards, frame) {
+export function assemble(v, layout, overlay, backwards) {
   const sheet = paperLayout(v);
   const positions = layout.positions;
   const camera = cameraTrack(v, layout, sheet);
@@ -309,5 +309,5 @@ export function assemble(v, layout, overlay, backwards, frame) {
     v.controls.update();
     v.render();
   }
-  return transport(v, draw, backwards, frame).finally(restore);
+  return transport(v, draw, backwards).finally(restore);
 }

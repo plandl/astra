@@ -15,7 +15,8 @@ import { startPlanner, tourPlan } from "./engine/tour-state.js";
 import { Studio } from "./engine/renderer.js";
 import { changeRoof } from "./engine/roof-transition.js";
 import { designs } from "./engine/styles.js";
-import { assemble, sheetLayout } from "./engine/assembly.js";
+import { assemble, leaveWalk, sheetLayout } from "./engine/assembly.js";
+import { fadeFrame } from "./engine/layer-controls.js";
 import house from "./house.json";
 
 const $ = (selector) => document.querySelector(selector);
@@ -430,11 +431,19 @@ async function switchView(look, fold = false, trigger) {
   try {
     // Give the pressed state a frame before compiling or drawing the sheet.
     if (trigger && !fold) await afterPaint();
-    if (backwards && viewer?.isWalking) viewer.stopWalk("top");
+    if (backwards && comparison?.isWalking) {
+      const v = comparison.active;
+      const showPlan = () => handle.apply({ mode: "2d", sun: state.sun });
+      if (!animated) return await showPlan();
+      // Placement on a drawing and plot changes can bypass the cached
+      // assembly sheet. Always dissolve into the current drawing.
+      return await leaveWalk(v, state.walk?.storey, () =>
+        fadeFrame(stage, v.canvas, showPlan),
+      );
+    }
     if (!backwards) previousSheet = sheet();
     const anim =
       animated &&
-      !state.walk &&
       previousSheet?.layout.span &&
       (!backwards || previousSheet.storey === state.storey);
     if (!backwards) previousSheet.storey = state.storey;
@@ -456,7 +465,7 @@ async function switchView(look, fold = false, trigger) {
       viewer.wheelZooms = true;
       await afterPaint();
     }
-    // Once visible, the construction player supplies its own progress.
+    // The first visible animation frame takes over from the busy indicator.
     if (fold) trigger?.removeAttribute("aria-busy");
     if (anim && viewer)
       await (fold ? unfold : assemble)(
@@ -577,9 +586,10 @@ function wireAstra() {
   root.addEventListener(
     "click",
     (e) => {
-      if (original) return;
       const b = e.target.closest(".plandl-mode button");
       if (!b) return;
+      if (original && !(comparison?.isWalking && b.matches(".plandl-mode-2d")))
+        return;
       if (moving) {
         e.stopPropagation();
         return;

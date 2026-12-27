@@ -1,4 +1,27 @@
 import { exteriorTrack } from "./cinematic.js";
+import { seasonAt } from "@plandl/3d";
+
+// Snow is a shortcut to Storm in midwinter. Keep the shared calendar in
+// sync without changing the user's location or opening another controls row.
+export function previewSnow(weather, panel) {
+  const date = panel.querySelector(".plandl-sun-date");
+  const south = Number(panel.querySelector(".plandl-sun-coordinate").value) < 0;
+  const before = date.value;
+  const day = south ? "197" : "15";
+  // Use a snowy PlanDL winter even with the calendar closed or a tropical
+  // location selected. Moving the date hands the season back to the user.
+  const winter = seasonAt(Number(day), south ? -51 : 51);
+  weather.previewSeason = () => (date.value === day ? winter : undefined);
+  function setDay(value) {
+    date.value = value;
+    date.dispatchEvent(new Event("input"));
+  }
+  setDay(day);
+  return () => {
+    weather.previewSeason = undefined;
+    if (date.value === day) setDay(before);
+  };
+}
 
 // The calendar supplies the angle for Four seasons. Weather has no clock,
 // so use a slower orbit with a gently changing elevation for each forecast.

@@ -1,15 +1,16 @@
 import { entranceShot, flyover, stroll } from "./cinematic.js";
-import { moveItinerary, tourPlan } from "./tour-state.js";
+import { moveItinerary, moveWalker, tourPlan } from "./tour-state.js";
 export { stroll };
 
-export function startTour(viewer, ui, finish, resume) {
+export function startTour(viewer, ui, finish, resume, dissolve) {
   const { model, controls, camera } = viewer;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const label = ui.querySelector("output"),
     scene = ui.querySelector("small"),
     jump = ui.querySelector("select"),
     pause = ui.querySelector(".pause"),
-    next = ui.querySelector(".next");
+    next = ui.querySelector(".next"),
+    exit = ui.querySelector(".stop");
   // Subrooms often have only a camel-case source ID. Show a readable
   // chapter name while keeping the compiler labels intact in the worker.
   const chapterName = (name) =>
@@ -18,6 +19,7 @@ export function startTour(viewer, ui, finish, resume) {
   let elapsed = 0,
     index = -1,
     paused = false,
+    interrupted = false,
     closed = false;
   let holding = false,
     startPose,
@@ -41,6 +43,8 @@ export function startTour(viewer, ui, finish, resume) {
       controls.enabled = true;
       controls.update();
     }
+    if (walk && !viewer.closed && ui.contains(document.activeElement))
+      viewer.canvas.focus({ preventScroll: true });
     ui.hidden = true;
     finish(message);
   }
@@ -134,7 +138,7 @@ export function startTour(viewer, ui, finish, resume) {
     if (!valid()) return stop();
     const dt = Math.min(0.1, (now - (last ?? now)) / 1000);
     last = now;
-    if (!paused && !document.hidden && !reduced.matches) {
+    if (!interrupted && !paused && !document.hidden && !reduced.matches) {
       elapsed += dt;
       if (elapsed < shot.duration) draw();
       else if (route) {
@@ -147,11 +151,45 @@ export function startTour(viewer, ui, finish, resume) {
     }
     if (!closed) frame = requestAnimationFrame(tick);
   }
+  function buttons() {
+    ui.toggleAttribute("data-interrupted", interrupted);
+    pause.disabled = reduced.matches && !interrupted;
+    pause.textContent = interrupted || paused ? "Continue" : "Pause";
+    exit.textContent = interrupted || paused ? "Exit" : "Stop";
+  }
+  // Manual navigation owns the camera until Continue. The current shot,
+  // its clock and the room list stay intact, including during the flyover.
+  function interrupt() {
+    if (closed || interrupted) return;
+    interrupted = true;
+    if (!walk) controls.enabled = true;
+    buttons();
+  }
+  function rejoin() {
+    if (closed || !valid()) return;
+    viewer.stopSpin();
+    viewer.cancelFlight();
+    controls.enabled = false;
+    if (walk) {
+      // A click-to-walk target or held key must not keep steering the
+      // camera once the saved route is playing again.
+      cancelAnimationFrame(walk.loop);
+      walk.loop = 0;
+      walk.keys.clear();
+      walk.target = walk.nudge = walk.drag = undefined;
+      viewer.aimDoors(true, true);
+      viewer.canvas.focus({ preventScroll: true });
+    }
+    interrupted = paused = false;
+    last = undefined;
+    buttons();
+    draw();
+  }
   function motion() {
-    pause.disabled = reduced.matches;
     paused = false;
-    pause.textContent = "Pause";
-    if (reduced.matches && route) room(Math.max(0, index), true);
+    buttons();
+    if (!interrupted && reduced.matches && route)
+      room(Math.max(0, index), true);
   }
 
   ui.hidden = false;
@@ -163,15 +201,16 @@ export function startTour(viewer, ui, finish, resume) {
   motion();
   reduced.addEventListener("change", motion);
   pause.onclick = () => {
+    if (interrupted) return dissolve(rejoin);
     paused = !paused;
-    pause.textContent = paused ? "Resume" : "Pause";
+    buttons();
   };
   jump.onchange = () => room(Number(jump.value), true);
   next.onclick = () => {
     if (shot === opening && route.outside && !reduced.matches) advance();
     else room(index + 1, true);
   };
-  ui.querySelector(".stop").onclick = () => stop();
+  exit.onclick = () => stop();
   function ready(data) {
     if (closed || !valid()) return stop();
     route = data;
@@ -196,14 +235,32 @@ export function startTour(viewer, ui, finish, resume) {
       }
       elapsed = resume.progress * shot.duration;
       draw();
-    } else if (reduced.matches) room(0, true);
+    } else if (reduced.matches && !interrupted) room(0, true);
+    if (resume?.interrupted && !resume.opening) {
+      if (walk && resume.walker) {
+        const moved = moveWalker(
+          resume.walker,
+          resume.model,
+          model,
+          viewer.walkingThrough,
+        );
+        if (moved) {
+          walk.walker = moved.walker;
+          viewer.place();
+        }
+      }
+      interrupt();
+    }
     resume = null;
   }
+  stop.interrupt = interrupt;
   stop.checkpoint = () => ({
     model,
     route,
     index,
     paused,
+    interrupted,
+    walker: interrupted && walk ? { ...walk.walker } : undefined,
     holding,
     startPose,
     startLens,
@@ -215,10 +272,11 @@ export function startTour(viewer, ui, finish, resume) {
   });
   if (resume) {
     paused = resume.paused;
-    pause.textContent = paused ? "Resume" : "Pause";
+    buttons();
     if (resume.opening) {
       elapsed = resume.progress * opening.duration;
       draw();
+      if (resume.interrupted) interrupt();
     }
   }
   const restored =

@@ -71,8 +71,7 @@ body.basic .astra-weather,
   display: none;
 }
 #demo-menu[open] summary,
-#demo-menu summary:hover,
-.player button:hover {
+#demo-menu summary:hover {
   background: var(--color-accent-wash);
 }
 #demo-menu summary svg {
@@ -120,7 +119,7 @@ body.basic .astra-weather,
 #demos .demo-links button {
   color: var(--color-accent);
   background: var(--color-paper-2);
-  padding: 7px 9px;
+  padding: 7px 6px;
   font-size: 12px;
 }
 #demos .demo-links button:hover {
@@ -138,35 +137,18 @@ body:not(.exploded) #layer-actions,
 body[data-demo="unfold"] footer,
 body[data-demo] #build:not([data-back]),
 body[data-demo] .plandl-hint,
-.player[hidden],
-.player button[hidden] {
+#tour[data-interrupted] :is(select, .next) {
   display: none !important;
 }
-.player {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 7px 9px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.player button {
-  padding: 8px 10px;
-  font-size: 12px;
-}
-.player output,
-.player .index {
-  font-weight: 600;
-  font-size: 13px;
-  padding: 0 6px;
-  font-variant-numeric: tabular-nums;
-}
-.player .index,
 .chapter small {
   color: var(--color-accent);
 }
-.player input {
-  width: clamp(86px, 10vw, 180px);
+#tour[data-interrupted] .pause {
+  background: var(--color-accent);
+  color: white;
+}
+#tour[data-interrupted] .pause:hover {
+  background: var(--color-accent-deep);
 }
 #tour .chapter {
   padding: 0 8px;
@@ -196,9 +178,6 @@ body[data-demo] .styles i {
 }
 header:has(details[open]) .tools {
   z-index: 2;
-}
-body.moving #assembly {
-  pointer-events: auto;
 }
 @media (min-width: 1150px) {
   .plandl-view-caption {
@@ -251,9 +230,6 @@ body.moving #assembly {
   #tour select {
     max-width: 39vw;
   }
-  .player button {
-    padding: 6px;
-  }
   #demo-menu summary {
     padding: 6px;
     font-size: 12px;
@@ -283,13 +259,6 @@ body.moving #assembly {
   }
   #demos button {
     padding: 9px;
-  }
-  .player {
-    max-width: 96vw;
-    gap: 1px;
-  }
-  .player output {
-    font-size: 12px;
   }
 }
 

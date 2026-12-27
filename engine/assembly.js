@@ -1,8 +1,72 @@
-import { Group, Vector3 } from "three";
+import { Group, Quaternion, Vector3 } from "three";
 
 export function ease(value, start = 0, end = 1) {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
   return t * t * (3 - 2 * t);
+}
+
+// Tilt down over the walker's feet before moving sideways across walls.
+// Separating pitch from heading keeps the horizon level even when the
+// walker faces the bottom of the drawing and must turn almost 180 degrees.
+export function planLift(from, top) {
+  const right = new Vector3(1, 0, 0).applyQuaternion(from.quaternion);
+  const yaw = Math.atan2(right.y, right.x);
+  const up = new Vector3(0, 0, 1);
+  const down = new Quaternion().setFromAxisAngle(up, yaw);
+  // A constant vertical speed throws the room out of view in the first
+  // few metres on large plots. Ease the change in apparent scale instead.
+  const height = top.position.z - from.position.z;
+  const range = Math.log1p(Math.abs(height) / 3);
+  return (t) => {
+    const rise = ease(t);
+    const position = from.position.clone().lerp(top.position, ease(t, 0.3, 1));
+    position.z =
+      t >= 1
+        ? top.position.z
+        : from.position.z + Math.sign(height) * 3 * Math.expm1(range * rise);
+    const quaternion = from.quaternion.clone().slerp(down, ease(t, 0, 0.51));
+    quaternion.premultiply(
+      new Quaternion().setFromAxisAngle(up, -yaw * ease(t, 0.18, 1)),
+    );
+    return {
+      position,
+      quaternion,
+      fov: from.fov + (top.fov - from.fov) * rise,
+    };
+  };
+}
+
+export async function leaveWalk(v, storey, showDrawing) {
+  const options = v.options;
+  const top = v.topCamera();
+  const lift = planLift(v.cameraPose(), top);
+  // The native exit schedules its own orbit flight. Take over before its
+  // first frame and expose only the floor we are leaving.
+  v.stopWalk("top");
+  v.cancelFlight();
+  v.controls.enabled = false;
+  try {
+    v.set({ ...options, roof: false, storey });
+    const start = await new Promise(requestAnimationFrame);
+    let t = 0;
+    while (t < 1) {
+      const now = await new Promise(requestAnimationFrame);
+      t = Math.min(1, (now - start) / 1550);
+      const pose = lift(t);
+      v.camera.position.copy(pose.position);
+      v.camera.quaternion.copy(pose.quaternion);
+      v.camera.fov = pose.fov;
+      v.camera.updateProjectionMatrix();
+      v.render();
+    }
+    v.controls.target.copy(top.target);
+    // Capture in the same frame as the WebGL draw, before its buffer clears.
+    await new Promise(requestAnimationFrame);
+    await showDrawing();
+  } finally {
+    v.controls.enabled = true;
+    v.set(options);
+  }
 }
 
 // The SVG drawing uses millimetres, with the storey header above its grid.

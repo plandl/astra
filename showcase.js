@@ -2,7 +2,7 @@ import { planApproach } from "./engine/tour-state.js";
 import { startTour } from "./engine/tour.js";
 import { startSeasons } from "./engine/seasons.js";
 import { startDay } from "./engine/day.js";
-import { exteriorDemo } from "./engine/exterior-demo.js";
+import { exteriorDemo, previewSnow } from "./engine/exterior-demo.js";
 import { fadeFrame, layerControls } from "./engine/layer-controls.js";
 import { Box3, Vector3 } from "three";
 
@@ -14,11 +14,11 @@ const actions = {
   miniature: ["Scale model", "Orbit a tabletop miniature"],
   seasons: ["Four seasons", "From blossom to first snow"],
   day: ["Day to night", "Follow the sun and room lights"],
-  weather: ["Weather", ["Fog", "Rain", "Storm"]],
+  weather: ["Weather", ["Fog", "Rain", "Storm", "Snow"]],
   home: ["At home", ["Cat", "Coffee", "TV"]],
 };
 const details = { cat: "Sleeping cat", coffee: "Coffee", tv: "Television" };
-const forecasts = ["fog", "rain", "storm"];
+const forecasts = actions.weather[1].map((name) => name.toLowerCase());
 const closeupNames = ["Sleeping cat", "Coffee", "Television", "Curtain"];
 export function closeups(viewer) {
   const items = viewer.life?.root.children ?? [];
@@ -100,6 +100,7 @@ export function showcase({
     weather.add(new Option(label, label.toLowerCase()));
   $(".plandl-sun-panel").append(weather);
   let selectedWeather = "clear";
+  let endSnow;
   weather.onchange = async () => {
     const v = view();
     if (!v?.model || busy()) return;
@@ -107,6 +108,8 @@ export function showcase({
     if (current === "weather") {
       if (weather.value === "clear") close(false);
       else {
+        endSnow?.();
+        endSnow = undefined;
         link = weather.value;
         v.weather.mode = link;
         orbit.weather(link);
@@ -152,6 +155,7 @@ export function showcase({
         $("#message").textContent = message;
       },
       resume,
+      dissolve,
     );
   }
   async function dissolve(change) {
@@ -283,10 +287,18 @@ export function showcase({
         }
         if (mode === "weather") {
           orbit = exteriorDemo(v);
-          stop = orbit.stop;
+          const endOrbit = orbit.stop;
+          stop = () => {
+            endOrbit();
+            endSnow?.();
+            endSnow = undefined;
+          };
           link = request === "weather" ? "rain" : request;
-          weather.value = v.weather.mode = link;
-          orbit.weather(link);
+          const forecast = link === "snow" ? "storm" : link;
+          weather.value = v.weather.mode = forecast;
+          if (link === "snow")
+            endSnow = previewSnow(v.weather, $(".plandl-sun-panel"));
+          orbit.weather(forecast);
           refresh();
         }
         if (mode === "home") {
@@ -366,17 +378,18 @@ export function showcase({
     if (
       !["tour", "build"].includes(current) ||
       !stop ||
-      e.target.closest(
-        "#tour,.styles,#demo-menu,.brand,.plandl-sun-panel,.plandl-sun-toggle",
-      )
+      e.target !== view()?.canvas
     )
       return;
     if (
       e.type === "keydown" &&
-      !/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|[wasdWASD])$/.test(e.key)
+      (e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        !/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|[wasdWASD])$/.test(e.key))
     )
       return;
-    close(false);
+    stop.interrupt();
   }
   for (const event of ["pointerdown", "wheel", "keydown"])
     document.addEventListener(event, takeControl, true);

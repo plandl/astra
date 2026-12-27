@@ -200,6 +200,14 @@ export class Studio extends Interaction {
     }
   }
   styleName = "Modern";
+  get displaySeason() {
+    return (
+      this.showcase?.season ??
+      this.weather.previewSeason?.() ??
+      this.options?.season ??
+      SUMMER
+    );
+  }
   setStyle(name) {
     const changed = this.styleName !== name;
     if (changed) this.roofTransition?.dispose();
@@ -248,9 +256,7 @@ export class Studio extends Interaction {
         this.scene.add(this.near);
       }
       this.scene.add(this.trees, this.context);
-      this.changeSeason(
-        this.showcase?.season ?? this.options?.season ?? SUMMER,
-      );
+      this.changeSeason(this.displaySeason);
       this.dining = diningDecor(
         name,
         this.lighting,
@@ -484,7 +490,7 @@ export class Studio extends Interaction {
       );
     }
     this.ground.receiveShadow = cut >= (model.groundStorey ?? 0);
-    const season = this.showcase?.season ?? options.season ?? SUMMER;
+    const season = this.displaySeason;
     if (this.showcase?.season) {
       if (!this.falling) {
         this.falling = seasonalEffects(

@@ -40,21 +40,21 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 
 The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
 
-- **Paper to house** plays straight through as the walls fold up, furniture arrives, storeys stack and the garden grows. **3D Build** keeps the construction controls for pausing, seeking or skipping to the tour.
-- **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Jump to a room or take over by steering. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
+- **Paper to house** plays straight through as the walls fold up, furniture arrives, storeys stack and the garden grows. **3D Build** follows the same sequence and automatically starts the room tour. Playback controls appear only when the tour begins.
+- **Guided tour** flies over the roof, approaches the entrance and visits the rooms. Steer to explore freely. **Continue** returns to the point where you interrupted the tour. **Exit** leaves you in control at your current position. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
 - **Exploded view** separates the foundation, walls, furnishings and roof. From a single layer, **Back** shows all layers. Press it again to reassemble the house and return to the previous view.
 - **Scale model** orbits a tabletop miniature. Drag to take over the camera. Use **Back** or Escape to leave.
 - **Four seasons** circles the house as the calendar advances in **Time & Weather**. The date and location determine daylight, blossoms, leaves and snow.
 - **Day to night** follows the clock from dawn through the morning departure, daylight, dusk and night to the next sunrise. The departure needs a gallery plot with its original driveway orientation. Both calendar demos loop until paused or closed. Pause or scrub the slider to inspect shadows and room lighting. Close **Time & Weather** to end either demo.
-- Under **Weather**, choose **Fog**, **Rain** or **Storm** for an orbit around the house. Drag to take over the camera.
-  Pick a snowy winter date and **Storm** for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes.
-- Under **At home**, choose **Cat**, **Coffee** or **TV** for a close-up. The six shortcuts also work as direct links using `?demo=fog`, `rain`, `storm`, `cat`, `coffee` or `tv`.
+- Under **Weather**, choose **Fog**, **Rain**, **Storm** or **Snow** for an orbit around the house. Drag to take over the camera.
+  **Snow** sets **Storm** in midwinter for windblown flakes, snowbanks and tyre tracks. Paths and entry steps stay clear. With reduced motion enabled the snow settles without falling flakes. Leaving Snow restores the previous date unless you chose another one.
+- Under **At home**, choose **Cat**, **Coffee** or **TV** for a close-up. The seven shortcuts also work as direct links using `?demo=fog`, `rain`, `storm`, `snow`, `cat`, `coffee` or `tv`.
 
 Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
 
 ## Explore the house
 
-Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. **Floor plan** returns to the drawing. Choose **Paper to house** to replay the assembly. The viewer respects reduced motion preferences.
+Click **3D Build** on the drawing for an outside flyover followed by a guided walkthrough. Pause, advance to the next room or stop to take control. Use **Outside** for an ordinary exterior view or **3D** for a cutaway. Style controls appear in 3D. Standalone houses without plots get a decorative garden sized to the building. The drawing fades as the walls rise, the upper floor moves into place and the camera tilts. From **Walk**, **2D** and **Floor plan** lift the camera above the current floor and fade into the drawing. Choose **Paper to house** to replay the assembly. The viewer respects reduced motion preferences.
 
 - **Modern** pairs vertical timber with a dark metal roof and slim awnings.
 - **Art Deco** uses limestone, slate, stepped trim and brass accents.
