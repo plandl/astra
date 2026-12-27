@@ -9,6 +9,7 @@ import {
   windowGlass,
 } from "@plandl/core/geometry";
 import { wallRuns } from "./engine/interior.js";
+import { exteriorWindows, reveals } from "./engine/details.js";
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { buildScene, WalkWorld } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
@@ -148,6 +149,28 @@ test("aerial views resolve thin window bars and return to the Walk near plane", 
 // On a plot the room floor can sit above the site's storey elevation.
 // The clear opening in the trim must still have PlanDL's room-relative height.
 function checkWindowTrim(plan, model) {
+  // The back edge of each trim piece must meet the exterior face without
+  // protruding into the plaster opening (visible through the glass in Walk).
+  const windows = exteriorWindows(plan, model).filter((w) => !w.combined);
+  const trim = reveals(windows);
+  const instance = new Matrix4();
+  assert.equal(trim.count, windows.length * 4);
+  for (const [i, win] of windows.entries()) {
+    const face = win.point(0, win.face);
+    const normal = win.point(0, win.face + 1);
+    for (let j = 0; j < 4; j++) {
+      trim.getMatrixAt(i * 4 + j, instance);
+      // Local positive Y points inwards for the tangent used by reveals.
+      const back = new Vector3(0, 0.5, 0).applyMatrix4(instance);
+      const offset =
+        (back.x - face.x) * (normal.x - face.x) +
+        (back.y - face.y) * (normal.y - face.y);
+      assert.ok(Math.abs(offset) < 0.00001, win.id + " trim offset " + offset);
+    }
+  }
+  trim.geometry.dispose();
+  trim.material.dispose();
+  trim.dispose();
   const runs = wallRuns(plan, model);
   let checked = 0;
   for (const o of plan.openings) {

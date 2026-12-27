@@ -85,7 +85,9 @@ export function reveals(windows, material) {
   for (const { point, angle, width, h, z, face, combined } of windows) {
     if (combined) continue;
     function bar(u, v, w, d, height) {
-      const { x, y } = point(u, face + 0.02);
+      // Seat the casing on the facade. Extending it back into the wall
+      // puts its inside edge on the same plane as the plaster return.
+      const { x, y } = point(u, face + d / 2);
       transforms.push(
         new Matrix4()
           .makeRotationZ(angle)
@@ -94,9 +96,9 @@ export function reveals(windows, material) {
       );
     }
     for (const sign of [-1, 1])
-      bar(sign * (width / 2 + 0.033), h / 2, 0.066, 0.165, h);
-    bar(0, h + 0.045, width + 0.19, 0.18, 0.09);
-    bar(0, -0.035, width + 0.23, 0.28, 0.07);
+      bar(sign * (width / 2 + 0.033), h / 2, 0.066, 0.1025, h);
+    bar(0, h + 0.045, width + 0.19, 0.11, 0.09);
+    bar(0, -0.035, width + 0.23, 0.16, 0.07);
   }
   const detail = new InstancedMesh(
     new BoxGeometry(),
