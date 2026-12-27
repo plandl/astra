@@ -17,6 +17,8 @@ Open [the local viewer](http://127.0.0.1:4317/astra/). Restart the server after 
 
 Run `npm run build` for a static `dist/astra/` directory. Serve it at `/astra/` with a trailing slash redirect from `/astra` preserving the query string. The logo, design tokens and licensed fonts come from the plandl.org site.
 
+For a plandl.org release, set `UMAMI_WEBSITE_ID` to the site's public `params.umami.websiteID` when running `npm run build`. The counter loads from `/u/script.js` on plandl.org and respects Do Not Track. Local previews and builds without the ID omit it.
+
 The server listens on loopback. Voice input and live code generation are inactive. The viewer needs no Codex login, API key or model credits.
 
 ## House gallery

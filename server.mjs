@@ -202,10 +202,21 @@ for (const dir of ["css", "fonts"]) {
       ]);
   }
 }
-const html = (await readFile("index.html", "utf8")).replace(
+let html = (await readFile("index.html", "utf8")).replace(
   /(?:href|src)="\.(\/[^"]+\.(?:css|js))"/g,
   (attr, path) => attr.replace(path, versioned(path, routes.get(path)[1])),
 );
+// Use the same first-party counter as the documentation site only when
+// building its release. Never count local development or gallery checks.
+const website = process.env.UMAMI_WEBSITE_ID;
+if (process.argv.includes("--build") && website) {
+  if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(website))
+    throw new Error("UMAMI_WEBSITE_ID must be a website UUID");
+  html = html.replace(
+    "</title>",
+    `</title>\n  <script defer src="/u/script.js" data-website-id="${website}" data-host-url="/u" data-domains="plandl.org" data-do-not-track="true"></script>`,
+  );
+}
 routes.set("/", ["text/html; charset=utf-8", html]);
 if (process.argv.includes("--build")) {
   for (const [path, [, data]] of routes) {
