@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveSource } from "@plandl/core";
 import { area, clipConvex, convexPieces } from "@plandl/core/geometry";
+import { grove } from "./engine/trees.js";
 import { plotTrees } from "./engine/plot-trees.js";
 import { buildScene, WalkWorld } from "./engine/scene.js";
 import { fenceParts } from "./engine/garden.js";
@@ -98,6 +99,49 @@ test("openable gates and species in the garden", () => {
   assert.equal(w.clear(e.x, e.y, 0), false);
   w.shut(gate, false);
   assert.equal(w.clear(e.x, e.y, 0), true);
+});
+test("winter garden bulbs touch the tapered trunks and branches in every style", () => {
+  const [, model] = scene(read("garden-plants.plandl"));
+  const originals = model.festive.filter((s) => s.kind === "garden");
+  const trees = model.trees.filter((t) => t.type !== "CONIFER");
+  assert.equal(originals.length, trees.length);
+  for (const style of styles) {
+    for (const [i, tree] of trees.entries()) {
+      const group = grove([tree], style);
+      const wood = group.getObjectByName("wood");
+      const stems = Array.from({ length: wood.count }, (_, index) => {
+        const matrix = new Matrix4();
+        wood.getMatrixAt(index, matrix);
+        const radius = new Vector3().setFromMatrixColumn(matrix, 0).length();
+        return { inverse: matrix.invert(), radius };
+      });
+      const [{ bulbs, storey }] = group.userData.gardenLights;
+      assert.equal(storey, originals[i].storey);
+      finite(bulbs);
+      let onTrunk = 0,
+        onBranches = 0;
+      const local = new Vector3();
+      for (let j = 0; j < bulbs.length; j += 3) {
+        const at = new Vector3().fromArray(bulbs, j).multiplyScalar(0.001);
+        // In stem space the tapered cylinder runs from -0.5 to 0.5.
+        const contact = stems.findIndex(({ inverse, radius }) => {
+          local.copy(at).applyMatrix4(inverse);
+          const surface = 1 - 0.52 * (local.z + 0.5);
+          return (
+            Math.abs(local.z) <= 0.5001 &&
+            Math.abs(Math.hypot(local.x, local.y) - surface) * radius <= 0.03
+          );
+        });
+        assert.ok(
+          contact >= 0,
+          tree.type + " unsupported bulb " + at.toArray(),
+        );
+        if (contact === 0) onTrunk++;
+        else onBranches++;
+      }
+      assert.ok(onTrunk > 5 && onBranches > 10);
+    }
+  }
 });
 test("pool deck, coping and hinged lounger cushions", () => {
   const [, m] = scene(read("sauna-pool-garage.plandl"));

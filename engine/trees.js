@@ -15,6 +15,7 @@ export function treeSpecs(plan, model) {
       ys = crown.footprint.map((p) => p.y);
     trees.push({
       id,
+      storey: base.storey,
       x: (Math.min(...xs) + Math.max(...xs)) / 2000,
       y: (Math.min(...ys) + Math.max(...ys)) / 2000,
       z: base.bottom / 1000,
@@ -68,6 +69,20 @@ function spray(needle) {
   return texture;
 }
 const up = new T.Vector3(0, 0, 1);
+const taper = 0.48;
+
+// Place the bulb on the stem just drawn, in its unit cylinder coordinates.
+// The seven-sided trunk narrows towards the top. Leave the lens exposed.
+function bulb(bulbs, stem, t, angle) {
+  const r = 0.95 * (1 - (1 - taper) * t) + 0.012 / stem.scale.x;
+  const p = new T.Vector3(
+    r * Math.cos(angle),
+    r * Math.sin(angle),
+    t - 0.5,
+  ).applyMatrix4(stem.matrix);
+  bulbs.push(p.x * 1000, p.y * 1000, p.z * 1000);
+}
+
 export function grove(trees, style, context) {
   const compact = context === "plot";
   const group = new T.Group(),
@@ -76,6 +91,7 @@ export function grove(trees, style, context) {
   const leafTypes = [],
     flowerTypes = [],
     updates = [];
+  const gardenLights = (group.userData.gardenLights = []);
   let root;
   function add(key, p, q, w, h, color, roll = 0) {
     const dir = q.clone().sub(p);
@@ -118,7 +134,17 @@ export function grove(trees, style, context) {
     const thick = Math.min(0.21, h * (birch ? 0.013 : 0.023));
     const depth = h - base;
     const trunk = at(0, 0, base + (palm ? depth * 0.42 : 0));
+    // Only declared garden trees receive lights. Conifers retain the
+    // compiler's coloured spiral and star. The other trees lose their
+    // foliage in winter or have fronds that follow the individual stems.
+    const bulbs = !context && !pine ? [] : null;
     stem(at(0, 0, 0), trunk, thick);
+    if (bulbs) {
+      gardenLights.push({ kind: "garden", storey: root.storey, bulbs });
+      const height = trunk.z - z;
+      for (let i = 0; 0.4 + i * 0.095 < height; i++)
+        bulb(bulbs, dummy, (0.4 + i * 0.095) / height, i * 0.95);
+    }
     if (!palm) stem(trunk, at(0, 0, h - 0.12), thick * 0.53);
     // Plot trees share the demo's silhouette and leaf cards, with fewer
     // branches and open-ended stems at neighbourhood distances.
@@ -146,6 +172,11 @@ export function grove(trees, style, context) {
       elbow.z += (palm ? 0.31 : pine ? -0.025 : 0.045) * depth;
       stem(origin, elbow, thick * (pine ? 0.18 : 0.34));
       stem(elbow, tip, thick * 0.16);
+      if (bulbs) {
+        const nLights = Math.ceil(elbow.distanceTo(tip) / 0.4);
+        for (let k = 0; k < nLights; k++)
+          bulb(bulbs, dummy, (k + 0.8) / nLights, a);
+      }
       const count = pine ? 9 : palm ? 10 : context ? 8 : 24;
       for (let j = 0; j < count; j++) {
         const k = j / count,
@@ -205,15 +236,25 @@ export function grove(trees, style, context) {
   for (const [key, items] of batches) {
     const wood = key === "wood";
     const geo = wood
-      ? new T.CylinderGeometry(0.48, 1, 1, compact ? 5 : 7, 1, compact).rotateX(
-          Math.PI / 2,
-        )
+      ? new T.CylinderGeometry(
+          taper,
+          1,
+          1,
+          compact ? 5 : 7,
+          1,
+          compact,
+        ).rotateX(Math.PI / 2)
       : new T.PlaneGeometry().rotateX(Math.PI / 2);
     const mat = new T.MeshStandardMaterial(
       wood
         ? { roughness: 1 }
         : {
-            map: key === "blossoms" ? blossomSpray() : spray(key !== "leaves"),
+            map:
+              typeof document === "undefined"
+                ? null
+                : key === "blossoms"
+                  ? blossomSpray()
+                  : spray(key !== "leaves"),
             side: T.DoubleSide,
             alphaTest: 0.34,
             roughness: 1,

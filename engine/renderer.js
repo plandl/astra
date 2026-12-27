@@ -406,7 +406,6 @@ export class Studio extends Interaction {
     }
     this.beams = this.patches(model.beams, this.beamMaterial);
     this.buildMirrors(model);
-    this.festive.build(model.festive);
     this.aimDoors(this.isWalking, true);
     const { min, max } = model.bounds;
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
@@ -441,6 +440,14 @@ export class Studio extends Interaction {
       this.scene.add(this.detail);
       this.setStyle(this.styleName);
     }
+    // The compiler's garden lights follow a spherical crown. Astra's
+    // branch positions are deterministic and shared across styles.
+    const lights = this.trees?.userData.gardenLights;
+    this.festive.build(
+      lights?.length
+        ? model.festive.filter((s) => s.kind !== "garden").concat(lights)
+        : model.festive,
+    );
     if (this.walking) {
       const world = this.walkWorld(model),
         p = this.walking.walker;
