@@ -206,7 +206,6 @@
     },
     "grid": {
       "lines_x": [
-        3500,
         3600,
         5500,
         6800,
@@ -289,7 +288,7 @@
       "type": "dining",
       "x": [
         1,
-        4
+        3
       ],
       "y": [
         1,
@@ -313,8 +312,8 @@
     "room:Kitchen": {
       "type": "kitchen",
       "x": [
-        4,
-        6
+        3,
+        5
       ],
       "y": [
         1,
@@ -392,8 +391,8 @@
         "Corridor"
       ],
       "x": [
-        3,
-        5
+        2,
+        4
       ],
       "y": [
         2,
@@ -429,8 +428,8 @@
     "room:Corridor": {
       "type": "circulation",
       "x": [
-        2,
-        3
+        1,
+        2
       ],
       "y": [
         2,
@@ -442,7 +441,7 @@
       "type": "bedroom",
       "x": [
         0,
-        2
+        1
       ],
       "y": [
         2,
@@ -494,8 +493,8 @@
       "label": "Bathroom",
       "type": "bathroom",
       "x": [
-        2,
-        3
+        1,
+        2
       ],
       "y": [
         3,
@@ -546,8 +545,8 @@
       "label": "Shower room",
       "type": "bathroom",
       "x": [
-        5,
-        6
+        4,
+        5
       ],
       "y": [
         4,
@@ -591,8 +590,8 @@
       "label": "Utility room",
       "type": "utility",
       "x": [
-        5,
-        6
+        4,
+        5
       ],
       "y": [
         2,
@@ -631,7 +630,7 @@
     "terrace:Terrace:Outside:Covered_terrace": {
       "x": [
         0,
-        6
+        5
       ],
       "y": [
         0,
@@ -688,8 +687,8 @@
     },
     "terrace:Porch:Outside:Covered_porch": {
       "x": [
-        3,
-        6
+        2,
+        5
       ],
       "y": [
         5,
@@ -725,6 +724,14 @@
     },
     "roof:2:Outside:Covered_porch": {
       "over": "Porch"
+    },
+    "roof": {
+      "type": "gable",
+      "gables": [
+        "Living.bottom",
+        "MainBedroom.top"
+      ],
+      "pitch": 32
     }
   },
   "plan:Pavilion": {

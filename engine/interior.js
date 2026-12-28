@@ -216,9 +216,11 @@ export function interior(plan, model, matrix, style, lighting) {
             [43, 18],
             [19, 65],
           ];
-    for (const [drop, depth] of profile)
-      strip("crown", start, end, height - drop, height, depth, true);
-    if (deco) strip("edge", start, end, height - 95, height - 86, 45, true);
+    if (!model.vaults?.some((v) => v.room === room.name)) {
+      for (const [drop, depth] of profile)
+        strip("crown", start, end, height - drop, height, depth, true);
+      if (deco) strip("edge", start, end, height - 95, height - 86, 45, true);
+    }
     function panels(a, b, cap = 840) {
       if (b - a < 1) return;
       const skirting = deco ? 132 : country ? 115 : 76;
@@ -308,7 +310,7 @@ export function interior(plan, model, matrix, style, lighting) {
   // same local frame as its fixture so it also follows rotations and mirrors.
   if (deco || country) {
     for (const lamp of layoutLights(plan, model, matrix)) {
-      if (lamp.drop < 0.25) continue;
+      if (lamp.vaulted || lamp.drop < 0.25) continue;
       const radius = lamp.radius * (deco ? 1.28 : 1.06);
       for (const [i, fraction] of [1, 0.88, 0.79, 0.55, 0.4].entries()) {
         const radiusAt = radius * fraction;

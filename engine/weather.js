@@ -189,6 +189,34 @@ function shower(uniforms) {
   return mesh;
 }
 
+// Water persists after a shower. Elapsed seconds, not frame counts, drive
+// evaporation, so a phone and a desktop show the same drying pattern.
+export function surfaceMoisture(previous, rain, seconds, sun, fog) {
+  if (rain > 0) return Math.max(previous, 0.48 + 0.52 * rain);
+  const rate = fog ? 0.009 : 0.012 + 0.018 * Math.max(0, Math.min(1, sun));
+  return Math.max(0, previous - seconds * rate);
+}
+
+// Rain darkens the roof and softens the roughness of its raised tiles.
+// Preserve the relief, snow and lighting hooks when switching styles.
+function wetRoof(material, moisture) {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => key() + "|rain-film";
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.uniforms.roofMoisture = moisture;
+    shader.fragmentShader =
+      "uniform float roofMoisture;\n" +
+      shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+       diffuseColor.rgb *= 1. - .24 * roofMoisture;
+       roughnessFactor *= 1. - .52 * roofMoisture;`,
+      );
+  };
+}
+
 export class Weather {
   mode = "clear";
   misted = new WeakSet();
@@ -200,12 +228,15 @@ export class Weather {
       seconds: { value: 0 },
       sheetLight: { value: 0 },
       rainfall: { value: 0 },
+      moisture: { value: 0 },
       snowfall: { value: 0 },
       darkness: { value: 0 },
       mist: { value: 0 },
       horizon: { value: new T.Color() },
     };
     cloudCover(viewer.sky.mesh.material, this.uniforms);
+    const tiles = viewer.materials?.get("roof-tile");
+    if (tiles) wetRoof(tiles, this.uniforms.moisture);
     this.drops = shower(this.uniforms);
     viewer.scene.add(this.drops);
   }
@@ -231,10 +262,13 @@ export class Weather {
     const { scene, key, fill, ground, model, dusk } = viewer;
     const u = this.uniforms;
     const mode = outdoors ? this.mode : "clear";
+    this.outdoors = outdoors;
+    if (this.paving) this.paving.forceUpdate = true;
     const fog = mode === "fog",
       storm = mode === "storm";
     u.mist.value = Number(fog);
     u.rainfall.value = storm ? 1 : mode === "rain" ? 0.55 : 0;
+    if (!storm) u.sheetLight.value = 0;
     // PlanDL's snow depth already accounts for latitude and hemisphere.
     // Clear and fog get flurries. A shower becomes a heavier fall of snow.
     const snow = outdoors ? viewer.season.snow : 0;
@@ -290,13 +324,32 @@ export class Weather {
     const u = this.uniforms;
     const overcast = u.rainfall.value > 0;
     const snow = u.snowfall.value > 0;
+    const reduced = viewer.motion.matches;
+    const seconds = Math.max(0, time - (this.lastTime ?? time));
+    this.lastTime = time;
+    const sun = viewer.key.intensity / (viewer.key.intensity + 1);
+    if (snow || (!overcast && reduced)) u.moisture.value = 0;
+    else if (this.outdoors)
+      u.moisture.value = surfaceMoisture(
+        u.moisture.value,
+        u.rainfall.value,
+        seconds,
+        sun,
+        u.mist.value,
+      );
     const active =
       !viewer.assembly && (snow ? !viewer.motion.matches : overcast);
     this.drops.visible = active;
     if (this.banks) this.banks.visible = this.blizzard && !viewer.assembly;
-    if (this.paving)
+    if (this.paving) {
       this.paving.visible =
-        this.wet && viewer.camera.position.z > this.paving.position.z;
+        this.outdoors &&
+        !viewer.assembly &&
+        u.moisture.value > 0 &&
+        viewer.camera.position.z > this.paving.position.z;
+      if (this.paving.userData.spray)
+        this.paving.userData.spray.visible = this.wet;
+    }
     if (overcast || u.mist.value) {
       // Keep the subject legible in wide shots and on very large sites.
       const distance = viewer.camera.position.distanceTo(
@@ -308,7 +361,10 @@ export class Weather {
         (this.blizzard ? 0.52 : fog ? 0.42 : 0.28) / Math.max(distance, 1),
       );
     }
-    if (!overcast && !snow) return false;
+    if (!overcast && !snow) {
+      u.seconds.value = time;
+      return this.outdoors && u.moisture.value > 0 && !reduced;
+    }
     // The demo owns its clock, so seeking and pausing freeze the very same
     // flakes that fall continuously for a date picked in the Sun controls.
     const preview = viewer.showcase?.season ? viewer.showcase : null;
@@ -326,6 +382,8 @@ export class Weather {
   }
 
   clearModel() {
+    this.uniforms.moisture.value = 0;
+    this.lastTime = undefined;
     this.banks?.removeFromParent();
     this.banks?.geometry.dispose();
     this.banks?.material.dispose();

@@ -232,6 +232,7 @@ export function showcase({
       },
       resume,
       dissolve,
+      current === "build",
     );
   }
   async function dissolve(change) {

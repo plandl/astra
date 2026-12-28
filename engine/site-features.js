@@ -1,4 +1,5 @@
 import { treeSpecs } from "./trees.js";
+import { vaultedRooms } from "./vaults.js";
 import { shaftBases } from "./chimney.js";
 import {
   FURNITURE_HEIGHTS,
@@ -35,6 +36,7 @@ export function floorRegions(s, kitchens) {
 }
 
 export function siteFeatures(model, plan) {
+  model = vaultedRooms(model, plan);
   // PlanDL 0.15.3 translates the wall footprint on a plot but leaves its
   // finish selectors in the building's coordinates. Keep the compiler model
   // untouched and translate only selectors that still use local coordinates.

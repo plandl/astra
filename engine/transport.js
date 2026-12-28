@@ -1,8 +1,8 @@
 // Play the fold on the viewer's render loop. Both Paper to house and
 // 3D Build run through to the end without taking keyboard focus.
-export function transport(viewer, draw, backwards) {
+export function transport(viewer, draw, backwards, quickBuild = false) {
   const end = viewer.options.roof ? 1 : 0.76;
-  const duration = backwards ? 3300 : 8800;
+  const duration = backwards ? 3300 : quickBuild ? 2200 : 8800;
   const events = new AbortController();
   const { signal } = events;
   let last,

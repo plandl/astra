@@ -2,7 +2,14 @@ import { entranceShot, flyover, stroll } from "./cinematic.js";
 import { moveItinerary, moveWalker, tourPlan } from "./tour-state.js";
 export { stroll };
 
-export function startTour(viewer, ui, finish, resume, dissolve) {
+export function startTour(
+  viewer,
+  ui,
+  finish,
+  resume,
+  dissolve,
+  quickBuild = false,
+) {
   const { model, controls, camera } = viewer;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const label = ui.querySelector("output"),
@@ -28,7 +35,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
   viewer.stopSpin();
   viewer.cancelFlight();
   controls.enabled = false;
-  const opening = flyover(model, camera, controls.target.clone());
+  const opening = flyover(model, camera, controls.target.clone(), quickBuild);
   let shot = opening;
 
   function action(button, text) {
@@ -113,7 +120,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
     // cuts to a resting shot, including when paused or in reduced motion.
     cut ||= !!item.cut;
     holding = cut;
-    elapsed = entering ? -0.8 : 0;
+    elapsed = entering ? (quickBuild ? 0 : -0.38) : 0;
     if (cut) elapsed = shot.duration - (reduced.matches ? 0 : 2.15);
     draw();
   }
@@ -126,6 +133,7 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
         opening.pose(opening.duration),
         viewer.eye(route.start),
         route.start,
+        quickBuild,
       );
       elapsed = paused ? shot.duration : 0;
       draw();
@@ -144,7 +152,21 @@ export function startTour(viewer, ui, finish, resume, dissolve) {
     const dt = Math.min(0.1, (now - (last ?? now)) / 1000);
     last = now;
     if (!interrupted && !paused && !document.hidden && !reduced.matches) {
-      elapsed += dt;
+      // Carry the dolly through the outdoor part of the checked approach.
+      // Ease back to walking pace before the threshold, without skipping
+      // collision samples, or accelerating a room stop or a turn.
+      const runIn =
+        quickBuild &&
+        walk &&
+        route.outside &&
+        index === 0 &&
+        !holding &&
+        !route.legs[0].cut;
+      const fastSeconds = runIn
+        ? Math.min(2.5, (route.approachLength - 1900) / 1650)
+        : 0;
+      const ramp = fastSeconds > 0 ? Math.max(0, 1 - elapsed / fastSeconds) : 0;
+      elapsed += dt * (1 + 2.35 * ramp * ramp * (3 - 2 * ramp));
       if (elapsed < shot.duration) draw();
       else if (route) {
         draw();

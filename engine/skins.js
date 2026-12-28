@@ -1,6 +1,6 @@
 import { animateWater, poolMap, poolColors } from "./pool.js";
 import { gardenColors } from "./garden.js";
-import { designs, finishes } from "./styles.js";
+import { designs, finishes, finishRelief } from "./styles.js";
 import * as T from "three";
 import { textureFor } from "../node_modules/@plandl/3d/dist/textures.js";
 import { addSnow } from "../node_modules/@plandl/3d/dist/season-look.js";
@@ -75,6 +75,7 @@ function boards(metal) {
 // The renderer owns the default maps. The caller owns generated maps, which
 // can be shared by snapshots, plans and multiple materials in a surface.
 export class SkinLibrary {
+  relief = new Map();
   styles = new Map();
   materials = new Map();
   defaults = new Map();
@@ -142,8 +143,14 @@ export class SkinLibrary {
   }
   style(name) {
     const design = designs[name];
-    if (!this.styles.has(name)) this.styles.set(name, finishes(name));
-    this.apply(this.styles.get(name));
+    if (!this.styles.has(name)) {
+      this.styles.set(name, finishes(name));
+      this.relief.set(name, {
+        Walls: finishRelief(name, false),
+        Roof: finishRelief(name, true),
+      });
+    }
+    this.apply(this.styles.get(name), this.relief.get(name));
     // Keep the Rover's narrow LED strips red under the night exposure and
     // leave headroom for the brighter brake pulse during departure.
     this.materials
@@ -161,14 +168,16 @@ export class SkinLibrary {
     }
     if (name === "Country") this.materials.get("floor").color.set("#b78961");
   }
-  apply(snapshot) {
+  apply(snapshot, relief = {}) {
     for (const [name, keys] of Object.entries(surfaces)) {
       const skin = snapshot[name];
       for (const key of keys) {
         const mat = this.materials.get(key),
           spec = skin ?? this.defaults.get(key);
         mat.map = spec.map;
-        mat.bumpMap = spec.map;
+        const detail = spec.map && relief[name];
+        mat.bumpMap = detail ?? spec.map;
+        mat.roughnessMap = detail ?? null;
         mat.bumpScale =
           name === "Roof" ? 0.018 : name === "Walls" ? 0.009 : 0.002;
         mat.color.set(spec.color ?? 0xffffff);
@@ -179,6 +188,8 @@ export class SkinLibrary {
     }
   }
   dispose() {
+    for (const pack of this.relief.values())
+      for (const texture of Object.values(pack)) texture.dispose();
     for (const pack of this.styles.values())
       for (const item of Object.values(pack)) item.map.dispose();
     for (const { map } of this.defaults.values()) map?.dispose();

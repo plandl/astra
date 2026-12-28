@@ -56,7 +56,7 @@ export function film(renderer, scene, camera, shaded = true) {
       normalPhi: 1,
     });
     fx.addPass(ambient);
-    fx.glow = new UnrealBloomPass(size, 0.28, 0.34, 0.58);
+    fx.glow = new UnrealBloomPass(size, 0.19, 0.3, 0.83);
     fx.addPass(fx.glow);
     depth = ambient.depthTexture;
   }

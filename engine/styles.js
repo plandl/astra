@@ -1,4 +1,11 @@
-import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import {
+  CanvasTexture,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  SRGBColorSpace,
+} from "three";
 
 export const designs = {
   Modern: {
@@ -228,6 +235,54 @@ function showerTile(name) {
       }
   });
 }
+// Red stores relief and green stores roughness, independent of colour.
+// Joints line up with the colour recipes, so pale mortar recedes and dark
+// terracotta rises. The scale and seed stay fixed across camera changes.
+export function finishRelief(name, roof) {
+  const modern = name === "Modern",
+    deco = name === "Art Deco";
+  const cols = modern ? (roof ? 4 : 16) : roof ? (deco ? 8 : 16) : deco ? 4 : 8;
+  const rows = modern ? 1 : roof ? 8 : deco ? 8 : 24;
+  const n = 512,
+    data = new Uint8Array(n * n * 4);
+  let seed = 13579;
+  for (let j = 0; j < n; j++) {
+    const row = ((j + 0.5) * rows) / n,
+      y = row % 1;
+    const shift = !modern && (deco || !roof) ? (Math.floor(row) % 2) * 0.5 : 0;
+    for (let i = 0; i < n; i++) {
+      const x = (((i + 0.5) * cols) / n + shift) % 1;
+      const grain = (seed = Math.imul(16807, seed) >>> 0) / 4294967296 - 0.5;
+      const joint = modern
+        ? x < (roof ? 0.046 : 0.055)
+        : x > 1 - ((roof ? 2 : deco ? 2 : 5) * cols) / 1024 ||
+          y > 1 - ((roof ? 4 : deco ? 2 : 5) * rows) / 1024;
+      const tile =
+        roof && !modern && !deco ? 0.31 + 0.5 * Math.sin(Math.PI * x) : 0.68;
+      const h = joint
+        ? modern && roof
+          ? 0.99
+          : 0.09
+        : tile + (roof && !modern ? 0.11 * y : 0);
+      const off = (j * n + i) * 4;
+      data[off] = 255 * Math.min(1, h + grain * (modern ? 0.025 : 0.08));
+      data[off + 1] =
+        255 * (joint ? 0.99 : (deco ? 0.75 : 0.88) + grain * 0.13);
+      data[off + 3] = 255;
+    }
+  }
+  const map = new DataTexture(data, n, n);
+  map.flipY = true;
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.setScalar(1 / (modern ? 1.92 : roof ? 2.4 : deco ? 3.2 : 1.92));
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
 export function finishes(name) {
   const Shower = {
     map: showerTile(name),

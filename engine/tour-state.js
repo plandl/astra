@@ -32,7 +32,7 @@ export function tourPlan({ model, plan }) {
   if (!routes.has(model)) {
     const route = planRoute({
       model: { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
-      rooms: tourRooms(plan),
+      rooms: tourRooms(plan, model),
     });
     routes.set(model, route);
     route.catch(() => routes.delete(model));

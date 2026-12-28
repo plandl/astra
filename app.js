@@ -49,8 +49,12 @@ const reviewHouse =
     ? catalog.find((h) => h.id === requested)
     : undefined;
 const demo = !!review && !example && !custom && !reviewHouse;
+// The shared Build link opens on a front door, not a service wall. A
+// visitor's explicit house choice (including Barn Loft) always wins.
+const requestedHouse =
+  query.get("house") ?? (query.get("demo") === "build" ? "t-house" : null);
 const selected =
-  reviewHouse ?? catalog.find((h) => h.id === query.get("house")) ?? catalog[2];
+  reviewHouse ?? catalog.find((h) => h.id === requestedHouse) ?? catalog[2];
 const site = require("./houses/" + selected.id + ".plandl.json");
 const gardens = __GALLERY_PLOTS__[selected.id];
 function gallerySource(state, plot) {
@@ -514,6 +518,7 @@ async function switchView(look, fold = false, trigger) {
         registerSheet(previousSheet.layout, viewer.camera),
         overlay,
         backwards,
+        demos?.current === "build",
       );
     else if (animated && previousSheet) {
       overlay ??= previousSheet.copy.cloneNode(true);
@@ -604,6 +609,11 @@ compare.onclick = async (event) => {
 };
 const reviewShot = reviewState(review);
 if (reviewShot) {
+  if (review === "glazing" || review === "supper") {
+    const clock = $(".plandl-sun-panel").astraClock;
+    clock.selected = { dayOfYear: 258, minutes: 1255 };
+    clock.set(clock.selected);
+  }
   if (review === "christmas" && reviewHouse) {
     // Preview Christmas evening on the real clock without opening the
     // strip over the star or saving a new date for subsequent visits.

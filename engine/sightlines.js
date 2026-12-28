@@ -41,7 +41,8 @@ function traceRays(edges, p, rays, { depth = 0, wallsOnly = false } = {}) {
   const limit = depth || reach,
     extra = limit - reach;
   const eye = p.z + EYE_HEIGHT,
-    slope = Math.tan(p.pitch);
+    slope = Math.tan(p.pitch),
+    end = eye + limit * slope;
   for (const edge of edges) {
     if (wallsOnly && edge.weight < 1) continue;
     if (
@@ -49,8 +50,8 @@ function traceRays(edges, p, rays, { depth = 0, wallsOnly = false } = {}) {
       p.x > edge.maxX + extra ||
       p.y < edge.minY - extra ||
       p.y > edge.maxY + extra ||
-      eye < edge.bottom ||
-      eye + limit * slope > edge.top
+      Math.max(eye, end) < edge.bottom ||
+      Math.min(eye, end) > edge.top
     )
       continue;
     const { dx, dy } = edge,

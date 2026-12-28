@@ -1,6 +1,7 @@
 import * as T from "three";
 import { spaceContains } from "@plandl/core/geometry";
 import { roomLight } from "./day.js";
+import { vaultHeight, vaultPatch } from "./vaults.js";
 
 // Colour, luminous strength, drop below ceiling and diffuser radius in metres.
 const profiles = {
@@ -36,7 +37,11 @@ export function layoutLights(plan, model, matrix) {
       const [color, power, drop, radius] = profiles[type];
       // A pendant in an open-to-below area hangs from the ceiling
       // above the void. Keep the diffuser at the room's working height.
-      let mount = ceiling;
+      const at = { x: point.x * 1000, y: point.y * 1000 };
+      const slope =
+        type !== "BEDSIDE" && vaultPatch(model.vaults, room.name, at);
+      const ridge = slope && vaultHeight(model.vaults, room.name, at);
+      let mount = ridge ? Math.max(ceiling, ridge / 1000) : ceiling;
       if (type !== "BEDSIDE") {
         for (let i = storey + 1; i < model.storeys.length; i++) {
           const level = model.storeys[i];
@@ -62,6 +67,8 @@ export function layoutLights(plan, model, matrix) {
         bounds,
         floor,
         ceiling: mount,
+        vaulted: !!ridge,
+        slope,
         point,
         color,
         power,
@@ -126,12 +133,28 @@ export function lightMaterials(materials, u) {
   for (const [name, m] of materials) {
     const before = m.onBeforeCompile.bind(m),
       cache = m.customProgramCacheKey.bind(m);
-    const pane = name === "pane";
+    const pane = name === "pane" || name === "glass";
     const floor = name === "floor" || name === "tile";
     m.customProgramCacheKey = () => cache() + "|room" + pane + floor;
     m.onBeforeCompile = (s, r) => {
       before(s, r);
       Object.assign(s.uniforms, u);
+      if (pane) {
+        // Keep real surfaces behind the window visible. A lamp lights the
+        // furniture and reveal, never the full area of a sheet of glass.
+        // Fresnel adds the sky reflection only at a grazing angle.
+        s.fragmentShader =
+          "uniform float windowGain;\n" +
+          s.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float incidence=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+          float rim=pow(1.-incidence,4.);
+          diffuseColor.a=clamp(diffuseColor.a+.62*rim,0.,.89);
+          outgoingLight+=vec3(.15,.23,.31)*rim*windowGain;
+          #include <opaque_fragment>`,
+          );
+        return;
+      }
       s.vertexShader =
         "uniform mat4 lampLocal; varying vec3 roomPoint;\n" +
         s.vertexShader.replace(
@@ -148,7 +171,6 @@ export function lightMaterials(materials, u) {
       uniform int lampCount;
       uniform mat4 lampLocal;
       uniform vec4 lampPos[${limit}], lampTint[${limit}], lampBox[${limit}];
-      uniform float windowGain;
       uniform sampler2D floorShadow;
       ` +
         s.fragmentShader.replace(
@@ -159,13 +181,10 @@ export function lightMaterials(materials, u) {
         vec4 p=lampPos[i], c=lampTint[i], b=lampBox[i];
         if(roomPoint.z<p.w-.015 || roomPoint.z>c.w+.02) continue;
         vec2 edge=min(roomPoint.xy-b.xz,b.yw-roomPoint.xy);
-        if(min(edge.x,edge.y)<${pane ? "-.32" : "-.025"})continue;
+        if(min(edge.x,edge.y)<-.025)continue;
         vec3 d=p.xyz-roomPoint;
         float d2=dot(d,d);
-        ${
-          pane
-            ? `totalEmissiveRadiance+=windowGain*c.rgb*(.11+1.6/(1.+d2))*(.5+.5*smoothstep(0.,2.,roomPoint.z-p.w));`
-            : `float nd=max(0.,dot(rn,d)*inversesqrt(d2+.001));
+        float nd=max(0.,dot(rn,d)*inversesqrt(d2+.001));
           float falloff=(.17+.83*nd)/(1.12+d2);
           falloff*=1.-.62*smoothstep(0.,.55,-d.z);
           ${
@@ -177,8 +196,7 @@ export function lightMaterials(materials, u) {
           }`
               : ""
           }
-          reflectedLight.directDiffuse+=diffuseColor.rgb*c.rgb*falloff;`
-        }
+          reflectedLight.directDiffuse+=diffuseColor.rgb*c.rgb*falloff;
       }`,
         );
     };
@@ -213,6 +231,7 @@ export function buildFixtures(v, plan) {
       mesh.position.z = z;
       mesh.receiveShadow = true;
       group.add(mesh);
+      return mesh;
     }
     if (l.type === "BEDSIDE") {
       cylinder(0.105, 0.13, 0.205, 0, shade);
@@ -221,7 +240,12 @@ export function buildFixtures(v, plan) {
       cylinder(radius * 0.92, radius, h, 0, shade);
       cylinder(radius * 0.94, radius * 0.96, 0.036, h / 2, trim);
       cylinder(radius * 0.76, radius * 0.76, 0.012, h / 2 + 0.019, shade);
-      cylinder(0.075, 0.075, 0.042, drop - 0.02, trim);
+      const canopy = cylinder(0.075, 0.075, 0.042, drop - 0.02, trim);
+      if (l.slope) {
+        const normal = new T.Vector3(-l.slope.dx, -l.slope.dy, 1).normalize();
+        canopy.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
+        canopy.position.set(0, 0, drop).addScaledVector(normal, -0.02);
+      }
       if (drop > h / 2 + 0.04) cylinder(0.009, 0.009, drop, drop / 2, trim);
     }
     const grip = (l.grip = new T.Mesh(
@@ -261,25 +285,41 @@ export function buildFixtures(v, plan) {
 export function updateGlazing(v) {
   const { x, y, z } = v.camera.position;
   const point = { x: x * 1000, y: y * 1000 };
-  const inside =
-    (v.isWalking && !v.walking.arriving) ||
-    v.plan?.rooms.some((room) => {
-      if (!spaceContains(room, point)) return false;
-      const level =
-        room.levelIndex == null
-          ? v.model.storeys.find((s) => s.name === room.storey)
-          : v.model.storeys[room.levelIndex];
-      if (!level) return false;
-      const height = z * 1000 - (room.floor ?? level.elevation);
-      return height >= 0 && height < (room.roomHeight ?? level.height);
-    });
-  v.lighting.windowGain.value = inside ? 0 : 0.68;
+  // Fade the exterior sky tint near a threshold, including a free camera
+  // flying through a door or above the roof. Work in three dimensions so
+  // the floor below the camera can't suppress reflections on an upper floor.
+  let distance = v.isWalking && !v.walking.arriving ? 0 : 1500;
+  for (const room of v.plan?.rooms ?? []) {
+    if (!distance) break;
+    const level =
+      room.levelIndex == null
+        ? v.model.storeys.find((s) => s.name === room.storey)
+        : v.model.storeys[room.levelIndex];
+    if (!level) continue;
+    const floor = room.floor ?? level.elevation;
+    const top =
+      vaultHeight(v.model.vaults, room.name, point) ??
+      floor + (room.roomHeight ?? level.height);
+    const b = room.bounds;
+    distance = Math.min(
+      distance,
+      Math.hypot(
+        Math.max(0, b.minX - point.x, point.x - b.maxX),
+        Math.max(0, b.minY - point.y, point.y - b.maxY),
+        Math.max(0, floor - z * 1000, z * 1000 - top),
+      ),
+    );
+  }
+  const sky =
+    T.MathUtils.smoothstep(distance, 0, 1500) *
+    (1 - 0.91 * (v.windowDusk ?? 0));
+  v.lighting.windowGain.value = sky;
   v.materials.get("pane").emissiveIntensity = 0;
   for (const name of ["pane", "glass"]) {
     const mat = v.materials.get(name);
-    mat.opacity = inside ? 0.19 : 0.63 + (v.windowDusk ?? 0) * 0.22;
-    mat.metalness = inside ? 0.05 : 0.34;
-    mat.roughness = 0.14;
+    mat.opacity = 0.19 + 0.105 * sky;
+    mat.metalness = 0.05;
+    mat.roughness = 0.12;
   }
 }
 
@@ -300,15 +340,22 @@ export function updateLights(v, dusk, cut, walking) {
     l.level = level;
     l.shade.emissiveIntensity = level * 1.65;
     tint.set(l.color).multiplyScalar(onFloor ? level * l.power : 0);
-    v.lighting.lampTint.value[i].set(tint.r, tint.g, tint.b, l.ceiling);
+    // A pendant mounted halfway up a slope can still light the ridge.
+    v.lighting.lampTint.value[i].set(
+      tint.r,
+      tint.g,
+      tint.b,
+      l.vaulted ? v.model.bounds.max.z / 1000 : l.ceiling,
+    );
   }
   for (const { mesh, lights } of v.spills) {
-    const level = Math.max(
+    // Two pendants behind one window contribute independently, so
+    // switching off either also reduces the pool of light outside.
+    const flux = lights.reduce(
+      (sum, l) => sum + (l.storey <= cut ? l.level * l.power : 0),
       0,
-      ...lights.map((l) =>
-        l.storey <= cut ? l.level * (l.type === "BEDSIDE" ? 0.28 : 1) : 0,
-      ),
     );
+    const level = 1 - Math.exp(-0.27 * flux);
     mesh.visible = level > 0;
     mesh.material.opacity = level * 0.75;
   }

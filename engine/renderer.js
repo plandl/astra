@@ -611,7 +611,7 @@ export class Studio extends Interaction {
     if (this.dusk > 0) {
       this.fill.color.lerp(new T.Color(0x91b8ff), this.dusk);
       this.fill.intensity += 0.26 * this.dusk;
-      this.renderer.toneMappingExposure += 0.42 * this.dusk;
+      this.renderer.toneMappingExposure += (walking ? .23 : .32) * this.dusk;
     }
     const key = this.key;
     key.visible = true;

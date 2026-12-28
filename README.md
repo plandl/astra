@@ -32,8 +32,8 @@ Choose a house in the upper left. **Plot** adds a landscaped site with a pool, l
 | House | Area | Floors | Architectural feature |
 | --- | ---: | ---: | --- |
 | Fern Cottage | 55.82 m² | 1 | Compact plan with a covered end terrace |
-| Glassfront House | 76.79 m² | 1 | Glazed living room facing the garden |
-| Barn Loft | 104.86 m² | 2 | Loft bedroom, study gallery and sauna |
+| Glassfront House | 76.79 m² | 1 | Vaulted living room with garden-facing gable windows |
+| Barn Loft | 104.85 m² | 2 | Loft bedroom, study gallery and sauna |
 | T House | 126.3 m² | 1 | T-shaped plan with a separate kitchen wing |
 | Sky Terrace | 127.24 m² | 2 | Roof terrace wrapping around the corner |
 | Atrium House | 134.49 m² | 2 | Double-height living room with an open upper landing |
@@ -90,6 +90,10 @@ The tour worker uses the solid walking model to find an entrance, doorways and s
 
 Astra assembles each plan from its drawing when motion is enabled. Switching between **3D** and **Outside** replays the roof folds from **Paper to house** in the corresponding direction. Switching **Plot** in Walk keeps your position relative to the house, using a nearby clear point if the new landscaping blocks it. See the [style guide](STYLE-GUIDE.md) for the mapping between language constructs and finishes and the [review guide](REVIEW.md) for the test and visual review workflow.
 
+On a single-storey plan with a gable above the living space, Astra follows the actual roof slopes over that room and its merged spaces. It adds raked panes above the windows where the gable has room for them. Try **Glassfront House** and look up from the dining area. The upper panes and sloped ceiling are visualization choices. They leave the PlanDL document and the Basic renderer unchanged.
+
+The guided tour looks for a clear view of the gable, a gallery, a large window or a fireplace from a reachable spot. It can tilt up to show a high ceiling. The shared **3D Build** link starts at T House when no house is specified and uses a quicker approach to the front door. **Paper to house** keeps the full assembly sequence.
+
 ## Night and lights
 
 Open **Time & Weather** in Astra 3D to set the date, time and location, or choose **Clear**, **Fog**, **Rain** or **Storm**. Move the clock past sunset to see the house at night. Choosing weather in a cutaway takes you outside. In 2D and Basic the daylight controls are called **Sun study**.
@@ -98,7 +102,9 @@ Open **Time & Weather** in Astra 3D to set the date, time and location, or choos
 
 In 2D, **Sun study** shows light through windows and approximate outdoor shadows from the declared buildings, trees and fences on a level plot. When the plot specifies `north`, the compass shows the bearing and **Fixed by plot**. Turn off **Plot** in a gallery house to try another orientation. For plans without a fixed bearing, drag the compass or use its arrow keys while a tour runs.
 
-Click a pendant, ceiling light or bedside lamp while walking. The 3D cutaway hides overhead fixtures and keeps their illumination. Bedside lamps remain visible and clickable. Manual switches persist through style and plot changes until the page reloads.
+Click a pendant, ceiling light or bedside lamp while walking. The 3D cutaway hides overhead fixtures and keeps their illumination. Bedside lamps remain visible and clickable. Manual switches persist through style and plot changes until the page reloads. From outside at night, the glass shows the lit furniture and the light spilling from each room.
+
+Switch from **Rain** to **Clear** to see reflections linger in the low spots as the paving dries. Roof tiles also lose their wet sheen. Drying is faster in sunlight and slower in fog. With reduced motion the water clears immediately.
 
 [Lighting](engine/lighting.js) uses room bounds, types and nightstand geometry from the compiled plan. The shader supports 32 and approximates light containment with rectangular room bounds. [Floor shadows](engine/shadows.js) project furniture parts from each light into a texture atlas when the model or style changes. These shadows are static between rebuilds. Sun and moon shadows use the live directional shadow map.
 

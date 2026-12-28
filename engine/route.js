@@ -60,6 +60,7 @@ export function tourRoute(model, rooms) {
         roomType: r.roomType,
         half: r.half,
         focus: r.focus,
+        views: r.views,
         passage: r.passage && !r.focus,
         index,
         candidates: [],
@@ -302,5 +303,7 @@ export function tourRoute(model, rooms) {
     const shot = stroll(leg, previous);
     previous = shot.pose(shot.duration);
   }
-  return { start, outside: !!outside, legs, missing };
+  // Only the straight, walkable part before the door is safe to speed up.
+  const approachLength = Math.hypot(first.x - start.x, first.y - start.y);
+  return { start, outside: !!outside, legs, missing, approachLength };
 }

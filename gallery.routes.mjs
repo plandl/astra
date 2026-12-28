@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
+import { vaultedRooms } from "./engine/vaults.js";
 import { tourRoute } from "./engine/route.js";
 import { tourRooms } from "./engine/compositions.js";
 import { screens, wallDistance } from "./engine/sightlines.js";
@@ -17,14 +18,30 @@ for (const { id } of catalog)
       () => {
         const site = JSON.parse(readFileSync("houses/" + id + ".plandl.json"));
         const { plan } = resolveSource(houseSource(site, plot));
-        const model = buildScene(plan),
-          rooms = tourRooms(sitePlan(plan, model));
+        const raw = buildScene(plan),
+          siteView = sitePlan(plan, raw),
+          model = vaultedRooms(raw, siteView),
+          rooms = tourRooms(siteView, model);
         // Match the worker's structured clone. Decorative parts are omitted.
         const route = tourRoute(
           { ...model, solids: model.solids.map(({ parts, ...s }) => s) },
           rooms,
         );
         assert.ok(route.outside);
+        if (id === "glassfront-house") {
+          const high = route.legs.filter((l) => l.subject === "GABLE");
+          assert.equal(high.length, 1);
+          assert.ok(high[0].lift > 0);
+          assert.ok(route.legs.some((l) => l.subject === "SINK"));
+        }
+        if (id === "barn-loft")
+          assert.ok(
+            route.legs.some((l) => l.subject === "GALLERY" && l.lift > 0),
+          );
+        if (id === "court-house")
+          assert.ok(route.legs.some((l) => l.subject === "HEARTH"));
+        if (id === "t-house")
+          assert.ok(route.legs.some((l) => l.subject === "GLAZING"));
         assert.deepEqual(route.missing, []);
         assert.deepEqual(
           route.legs.map((l) => l.label).sort(),

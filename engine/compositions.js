@@ -55,7 +55,95 @@ function subject(plan, r, offsets) {
     };
 }
 
-export function tourRooms(plan) {
+// Find architecture worth seeing from the room. All targets are in the
+// same site frame as the route. Prefer upper panes and glazed garden walls
+// over decorative details, but retain the furniture as a fallback.
+function views(plan, room, model, offsets) {
+  const result = [];
+  const floor =
+    room.floor ??
+    model?.storeys.find((s) => s.name === room.storey)?.elevation ??
+    0;
+  // A merged living area can contain several named stops. Give the
+  // highest pane one reveal and let the kitchen show its own furnishings.
+  const group = plan.rooms.filter(
+    (r) =>
+      r.prefix === room.prefix &&
+      (r.compound ?? r.name) === (room.compound ?? room.name),
+  );
+  const peak = model?.gableWindows
+    ?.filter((w) => group.some((r) => r.name === w.room))
+    .sort((a, b) => b.top - a.top || b.width - a.width)[0];
+  if (peak?.room === room.name) {
+    const w = peak;
+    result.push({
+      ...w.centre,
+      type: "GABLE",
+      width: w.width,
+      height: (w.top - floor) * 0.55,
+      rise: w.top - floor,
+      priority: 1350,
+    });
+  }
+  for (const o of plan.openings) {
+    if (
+      o.room !== room.name ||
+      o.type !== "WINDOW" ||
+      (peak && peak.room !== room.name) ||
+      (!o.tall && o.width < 2000)
+    )
+      continue;
+    result.push({
+      type: "GLAZING",
+      x: (o.start.x + o.end.x) / 2,
+      y: (o.start.y + o.end.y) / 2,
+      width: o.width,
+      height: o.tall ? 1450 : 1550,
+      priority: Math.min(525, o.width * 0.15),
+    });
+  }
+  for (const prop of plan.furniture) {
+    if (
+      prop.room === room.name &&
+      prop.type === "FIREPLACE" &&
+      prop.footprint?.length
+    )
+      result.push({
+        ...centre(prop, offsets),
+        type: "HEARTH",
+        width: prop.width ?? 1300,
+        height: 1200,
+        priority: 470,
+      });
+  }
+  // A gallery can overlook a room even without an exterior window.
+  const b = room.bounds;
+  const above = plan.voids?.find(
+    (v) =>
+      v.prefix === room.prefix &&
+      v.storey !== room.storey &&
+      (v.floor ?? model?.storeys.find((s) => s.name === v.storey)?.elevation) >
+        floor &&
+      Math.min(b.maxX, v.bounds.maxX) - Math.max(b.minX, v.bounds.minX) >
+        1000 &&
+      Math.min(b.maxY, v.bounds.maxY) - Math.max(b.minY, v.bounds.minY) > 1000,
+  );
+  if (above) {
+    const a = above.bounds;
+    result.push({
+      type: "GALLERY",
+      x: (Math.min(a.maxX, b.maxX) + Math.max(a.minX, b.minX)) / 2,
+      y: (Math.min(a.maxY, b.maxY) + Math.max(a.minY, b.minY)) / 2,
+      width: 2400,
+      height: 2320,
+      rise: 4400,
+      priority: room.roomType === "LIVING" ? 1180 : 450,
+    });
+  }
+  return result;
+}
+
+export function tourRooms(plan, model) {
   const offsets = new Map(plan.plans?.map((p) => [p.name + "/", p.offset]));
   const merged = new Set(
     plan.rooms.flatMap((r) =>
@@ -67,6 +155,7 @@ export function tourRooms(plan) {
     .map((r) => ({
       ...r,
       focus: subject(plan, r, offsets),
+      views: views(plan, r, model, offsets),
       passage:
         r.roomType === "CIRCULATION" || (!r.roomType && merged.has(r.name)),
     }));
@@ -90,15 +179,17 @@ export function insideRoom(r, x, y, margin = 160) {
 
 // Rank only positions the solid walker actually reached. Allow a little
 // foreground and a three-quarter view, with space behind the camera.
-function shotScore(room, node) {
-  const { x, y, focus } = room;
+function shotScore(room, node, focus) {
+  const { x, y } = room;
   const centre = Math.hypot(x - node.x, y - node.y);
   if (!focus) return centre;
   const dx = Math.abs(node.x - focus.x),
     dy = Math.abs(node.y - focus.y);
   const distance = Math.hypot(dx, dy);
   const diagonal = Math.atan2(Math.min(dx, dy), Math.max(dx, dy));
-  const ideal = Math.min(3900, 2150 + focus.width * 0.55);
+  const ideal = focus.rise
+    ? Math.max(3550, focus.rise * 0.84)
+    : Math.min(3900, 2150 + focus.width * 0.55);
   const margin = Math.min(
     node.x - room.minX,
     room.maxX - node.x,
@@ -120,7 +211,11 @@ function obscured(from, focus, screens) {
   const dx = focus.x - from.x,
     dy = focus.y - from.y;
   for (const { footprint, bottom, top } of screens) {
-    if (bottom >= from.z + EYE_HEIGHT || top < from.z + focus.height) continue;
+    if (
+      bottom >= from.z + Math.max(EYE_HEIGHT, focus.height) ||
+      top < from.z + Math.min(EYE_HEIGHT, focus.height)
+    )
+      continue;
     let a = footprint.at(-1);
     for (const b of footprint) {
       const ux = b.x - a.x,
@@ -147,18 +242,29 @@ export function chooseStop(room, world, model) {
     return ["wall", "post", "furniture"].includes(s.kind) ? [s] : [];
   });
   let best = Infinity;
-  for (const node of room.candidates) {
-    const score = shotScore(room, node);
-    if (score >= best) continue;
-    const clear = world.clearance(node.x, node.y, node.z, 380);
-    const penalty =
-      room.focus && obscured(node, room.focus, screens) ? 2600 : 0;
-    const cost = score + penalty + (380 - clear) * 2;
-    if (cost < best) {
-      best = cost;
-      room.stop = node;
+  const original = room.focus;
+  const choices = room.passage ? [original] : [original, ...(room.views ?? [])];
+  for (const focus of choices)
+    for (const node of room.candidates) {
+      const score = shotScore(room, node, focus) - (focus?.priority ?? 0);
+      if (score >= best) continue;
+      const clear = world.clearance(node.x, node.y, node.z, 380);
+      const hidden = focus && obscured(node, focus, screens);
+      if (
+        focus?.priority &&
+        (hidden ||
+          Math.hypot(node.x - focus.x, node.y - focus.y) <
+            (focus.rise ? 2050 : 1450))
+      )
+        continue;
+      const penalty = hidden ? 2600 : 0;
+      const cost = score + penalty + (380 - clear) * 2;
+      if (cost < best) {
+        best = cost;
+        room.stop = node;
+        room.focus = focus;
+      }
     }
-  }
 }
 
 export function composition(room, points) {
@@ -191,11 +297,20 @@ export function composition(room, points) {
       }
     }
     return {
+      subject: focus.type,
+      lift: focus.rise
+        ? Math.min(0.34, Math.atan2(focus.rise * 0.25, range))
+        : 0,
       look: angle + side * 0.095,
       pitch:
-        Math.max(-0.5, Math.atan2(focus.height - EYE_HEIGHT, range)) - 0.025,
+        Math.min(
+          0.34,
+          Math.max(-0.5, Math.atan2(focus.height - EYE_HEIGHT, range)),
+        ) - 0.025,
       pan,
-      fov: Math.min(74, Math.max(54, 45 + 44000 / Math.max(1200, range))),
+      fov: focus.rise
+        ? 76
+        : Math.min(74, Math.max(54, 45 + 44000 / Math.max(1200, range))),
     };
   }
   // Keep looking down the hall on arrival instead of pivoting to face

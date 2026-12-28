@@ -144,7 +144,7 @@ const shader = {
   fragmentShader: `
     uniform sampler2D tDiffuse, shelter;
     uniform vec4 extent;
-    uniform float seconds, rainfall, darkness;
+    uniform float seconds, rainfall, darkness, moisture;
     varying float water;
     varying vec3 world;
     varying vec4 projected;
@@ -186,20 +186,28 @@ const shader = {
       if (all(equal(clamp(uv,0.,1.),uv)) && texture2D(shelter,uv).r > world.z+.05)
         discard;
       vec2 p = world.xy;
-      float stone = noise(p*2.)*.57 + noise(p*5.)*.29 + noise(p*15.)*.14;
-      float wet = max(water, smoothstep(.33,.65,stone+rainfall*.08));
-      vec3 drop = (impact(p*2.9) + .65*impact(p*4.2+19.3)) * (.5+.5*wet);
+      // A fixed height field in metres. High spots dry first. Low spots
+      // retain sharp reflections while the remaining film becomes matte.
+      float stone = noise(p*1.55)*.54 + noise(p*4.7)*.27 + noise(p*15.)*.13 + noise(p*49.)*.06;
+      float depth = moisture - stone;
+      float wet = max(water, smoothstep(.035,.42,depth));
+      float damp = smoothstep(-.36,.16,depth) * smoothstep(0.,.22,moisture);
+      vec3 drop = (impact(p*2.9) + .65*impact(p*4.2+19.3)) * (.5+.5*wet)*smoothstep(.0,.45,rainfall);
       float grain = noise(p*53.) - .5;
       vec2 jitter = vec2(noise(p*16.)-.5,grain) * (.02-.015*wet);
       jitter += water*.004*vec2(sin(19.*p.y+seconds), cos(11.*p.x-seconds));
       vec2 sampleAt = projected.xy / projected.w + jitter + drop.xy * .013;
-      vec3 reflection = texture2D(tDiffuse,sampleAt).rgb;
+      vec2 blur = (.00025+.003*(1.-wet))*vec2(.75,1.);
+      vec3 reflection = (texture2D(tDiffuse,sampleAt+blur).rgb+
+        texture2D(tDiffuse,sampleAt-blur).rgb+
+        texture2D(tDiffuse,sampleAt+vec2(blur.x,-blur.y)).rgb+
+        texture2D(tDiffuse,sampleAt+vec2(-blur.x,blur.y)).rgb)*.25;
       vec3 eye = normalize(cameraPosition - world);
       float fresnel = pow(1.-abs(eye.z),3.);
       float sheen = mix(.13,.61,wet) + .36*fresnel;
       vec3 reflected = reflection * sheen + vec3(.012,.019,.024)*(1.-darkness);
       reflected += vec3(.61,.78,.98) * drop.z * (.84+.48*wet) * (1.-.56*darkness);
-      float alpha = mix(.61 + .24*wet, .42 + .26*fresnel, water);
+      float alpha = mix((.32+.46*wet+.12*fresnel)*damp, (.42+.26*fresnel)*smoothstep(.0,.35,moisture),water);
       gl_FragColor = vec4(reflected, alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -222,6 +230,7 @@ export function wetPaving(viewer, uniforms) {
   });
   const beads = spray(geometry, uniforms);
   film.add(beads);
+  film.userData.spray = beads;
   const dispose = film.dispose;
   film.dispose = () => {
     beads.geometry.dispose();
@@ -254,7 +263,7 @@ export function wetPaving(viewer, uniforms) {
     const hidden = viewer.reflections
       .map(({ mesh }) => mesh)
       .filter((m) => m.visible);
-    hidden.push(viewer.weather.drops);
+    if (viewer.weather.drops.visible) hidden.push(viewer.weather.drops);
     for (const mesh of hidden) mesh.visible = false;
     try {
       draw.call(this, renderer, scene, camera);

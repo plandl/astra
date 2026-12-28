@@ -190,7 +190,7 @@ export function batches(model, style, trackPieces = false, buildings) {
       }
     } else if (s.surfaces) {
       for (const face of s.surfaces) {
-        const group = layer(face.material),
+        const group = layer(face.material, face.vault ? face : undefined),
           offset = (group.positions.length / 3) * 2;
         const uv = triangles(group, face.positions, face.uvs);
         if (face.uvs) group.charts.push({ offset, uv });

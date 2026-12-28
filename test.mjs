@@ -236,7 +236,13 @@ test("glass follows the camera through a lit window, including Walk", () => {
   position.z = home.bounds.max.z / 1000 + 1;
   updateGlazing(v);
   assert.ok(v.lighting.windowGain.value > 0);
-  for (const m of v.materials.values()) assert.ok(m.opacity > 0.8);
+  const night = v.materials.get("pane").opacity;
+  assert.ok(night > 0.19 && night < 0.22);
+  assert.equal(v.materials.get("pane").emissiveIntensity, 0);
+  v.windowDusk = 0;
+  updateGlazing(v);
+  for (const m of v.materials.values())
+    assert.ok(m.opacity > night && m.opacity < 0.32);
   v.isWalking = true;
   v.walking = { arriving: false };
   updateGlazing(v);

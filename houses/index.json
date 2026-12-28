@@ -15,12 +15,12 @@
     "bedrooms": 1,
     "storeys": 1,
     "source": "one-bedroom-living-room-along-the-glazed-garden-front",
-    "feature": "Glazed living room facing the garden"
+    "feature": "Vaulted living room with garden-facing gable windows"
   },
   {
     "id": "barn-loft",
     "name": "Barn Loft",
-    "area": 104.86,
+    "area": 104.85,
     "bedrooms": 2,
     "storeys": 2,
     "source": "barn-house-loft-bedroom-study-gallery-sauna-below",

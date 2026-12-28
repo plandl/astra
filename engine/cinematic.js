@@ -90,7 +90,7 @@ export function exteriorTrack(model) {
 
 // Start exactly where assembly left the camera. Sweep over the roof to the
 // opposite three-quarter view of the entrance, easing down to the facade.
-export function flyover(model, camera, target) {
+export function flyover(model, camera, target, quickBuild = false) {
   const { centre, fit } = houseFrame(model);
   const offset = camera.position.clone().sub(target);
   const initial = Math.atan2(offset.y, offset.x);
@@ -98,15 +98,19 @@ export function flyover(model, camera, target) {
   const site = model.entrances.some((e) => e.id.startsWith("gate@"));
   const front = entry ? Math.atan2(entry.y, entry.x) : -Math.PI / 2;
   const turn = wrap(front - initial);
-  const sweep = turn + (Math.sign(turn) || 1) * 0.49;
+  const sweep = turn + (Math.sign(turn) || 1) * (quickBuild ? 0.15 : 0.36);
   const elevation = Math.asin(offset.z / offset.length());
-  const duration = Math.max(6.4, Math.abs(sweep) * 3.6);
+  const duration = quickBuild
+    ? Math.max(1.25, Math.abs(sweep) * 1.45)
+    : Math.max(3.25, Math.abs(sweep) * 2.35);
   const lens = camera.fov;
   function pose(time, aspect = camera.aspect) {
     const t = smooth(time / duration);
     const crest = Math.sin(Math.PI * t);
     const yaw = initial + sweep * t;
-    const pitch = mix(elevation, site ? 0.32 : 0.098, t) + 0.39 * crest;
+    const pitch =
+      mix(elevation, site ? 0.32 : 0.098, t) +
+      (quickBuild ? 0.12 : 0.3) * crest;
     const fov = mix(lens, 36, t) + 4 * crest;
     const dolly = smooth(time / (duration * 0.58));
     const aim = target.clone().lerp(centre, dolly);
@@ -124,7 +128,7 @@ export function flyover(model, camera, target) {
 // Track in on the actual approach line. A recessed entrance, garden gate
 // or internal start may have buildings in front of it. Cut to the verified
 // standing point in that case, never interpolate through the site.
-export function entranceShot(model, from, eye, start) {
+export function entranceShot(model, from, eye, start, quickBuild = false) {
   const { min, max } = model.bounds;
   const forward = new Vector3(
     Math.cos(start.heading),
@@ -137,7 +141,7 @@ export function entranceShot(model, from, eye, start) {
       Math.max(from.position[axis], end[axis]) < min[axis] / 1000 - 0.15 ||
       Math.min(from.position[axis], end[axis]) > max[axis] / 1000 + 0.15,
   );
-  const duration = clear ? 4.2 : 1.65;
+  const duration = clear ? (quickBuild ? 1.08 : 2.5) : quickBuild ? 0.7 : 1.1;
   function pose(time) {
     const t = smooth(time / duration);
     const position = clear ? from.position.clone().lerp(end, t) : end.clone();
@@ -239,7 +243,7 @@ export function stroll(leg, initial, lens = 70) {
       heading: leg.gaze
         ? gazeAt(leg.gaze, time / duration)
         : yaw + frame * aim + pan * reveal,
-      pitch: mix(walkPitch, pitch, aim),
+      pitch: mix(walkPitch, pitch - (leg.lift ?? 0) * (1 - reveal), aim),
     };
   }
   function field(time) {

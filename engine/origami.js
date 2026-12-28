@@ -267,7 +267,10 @@ export function movingParts(viewer, storeys, roofOnly = false) {
       const end = pieces[j + 1]?.start ?? position.array.length;
       if (end <= start) continue;
       if (phase === "roof") {
-        if (coveredSlab(solid)) {
+        if (
+          coveredSlab(solid) ||
+          (part?.vault && !["outer-wall", "ceiling"].includes(b.material))
+        ) {
           spans.push({
             start,
             end,

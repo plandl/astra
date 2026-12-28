@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { seasonAt, coverGrid } from "@plandl/3d";
 import { SeasonUniforms } from "./node_modules/@plandl/3d/dist/season-look.js";
-import { Weather } from "./engine/weather.js";
+import { Weather, surfaceMoisture } from "./engine/weather.js";
 import { weather as autumn } from "./engine/phenology.js";
 import { seasonFrame } from "./engine/seasons.js";
 import { previewSnow } from "./engine/exterior-demo.js";
@@ -158,6 +158,34 @@ test("winter precipitation replaces rain, hides wet paving and respects reduced 
   weather.light(viewer, true);
   weather.frame(viewer, 28);
   assert.equal(weather.paving.visible, false);
+});
+
+test("rain stops immediately while the reflective film evaporates in sunlight", (t) => {
+  const { viewer, weather } = setup(t);
+  viewer.season = seasonAt(190, 51);
+  viewer.camera.position.z = 2;
+  weather.mode = "rain";
+  weather.paving = new T.Group();
+  weather.paving.dispose = () => {};
+  const spray = (weather.paving.userData.spray = new T.Group());
+  weather.light(viewer, true);
+  weather.frame(viewer, 10);
+  const wet = weather.uniforms.moisture.value;
+  assert.ok(wet > 0.5 && weather.paving.visible && spray.visible);
+  weather.mode = "clear";
+  weather.light(viewer, true);
+  assert.ok(weather.frame(viewer, 11));
+  assert.ok(!spray.visible && !weather.drops.visible && weather.paving.visible);
+  assert.ok(weather.uniforms.moisture.value < wet);
+  assert.equal(weather.frame(viewer, 110), false);
+  assert.equal(weather.paving.visible, false);
+  const dry = surfaceMoisture(wet, 0, 10, 1, false);
+  assert.ok(dry < surfaceMoisture(wet, 0, 10, 0, false));
+  assert.ok(dry < surfaceMoisture(wet, 0, 10, 1, true));
+  let steps = wet;
+  for (let i = 0; i < 600; i++)
+    steps = surfaceMoisture(steps, 0, 1 / 60, 1, false);
+  assert.ok(Math.abs(dry - steps) < 1e-9);
 });
 
 test("only the demo clock advances winter flakes while Four seasons is open", (t) => {

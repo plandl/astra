@@ -1,6 +1,38 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  vault: [
+    "glassfront-house",
+    [5290, 6980, 1690],
+    [4500, 3065, 3120],
+    "outside",
+    undefined,
+    86,
+  ],
+  gable: [
+    "glassfront-house",
+    [8050, -10300, 3500],
+    [4630, 3550, 2750],
+    "outside",
+    undefined,
+    48,
+  ],
+  glazing: [
+    "barn-loft",
+    [12600, -11600, 6610],
+    [4740, 3800, 3150],
+    "outside",
+    undefined,
+    40,
+  ],
+  supper: [
+    "glassfront-house",
+    [4100, -6700, 2750],
+    [4100, 3800, 2470],
+    "outside",
+    undefined,
+    56,
+  ],
   christmas: [
     "barn-loft",
     [4500, 36700, 5000],
