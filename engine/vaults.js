@@ -6,6 +6,8 @@ import {
   subtractConvex,
 } from "@plandl/core/geometry";
 
+const liningDepth = 85;
+
 // All geometry stays in PlanDL mm. Read the underside triangles, including
 // hips, valleys, orientation and site elevation, rather than fitting a second
 // roof to the bounding box.
@@ -30,7 +32,7 @@ function plane(tri) {
     dy = ((c.z - a.z) * x - (b.z - a.z) * u) / det;
   return {
     outline: anticlockwise(tri),
-    height: (p) => a.z + dx * (p.x - a.x) + dy * (p.y - a.y) - 85,
+    height: (p) => a.z + dx * (p.x - a.x) + dy * (p.y - a.y) - liningDepth,
   };
 }
 function contains(poly, p) {
@@ -47,6 +49,40 @@ export function vaultHeight(vaults, room, p) {
   return (
     patch && patch.z + patch.dx * (p.x - patch.x) + patch.dy * (p.y - patch.y)
   );
+}
+
+// The standard cover grid stores the lowest underside of a roof across
+// its whole footprint. Raise only cells inside the open living space to
+// the actual soffit height so rain and snow stay above the sloped lining.
+export function shelterVaults(grid, vaults) {
+  if (!vaults?.length) return;
+  const { minX, minY, sizeX, sizeY, width, height, data } = grid;
+  const cellX = (1000 * sizeX) / width,
+    cellY = (1000 * sizeY) / height;
+  const x0 = 1000 * minX,
+    y0 = 1000 * minY;
+  for (const patch of vaults) {
+    const xs = patch.outline.map((p) => p.x),
+      ys = patch.outline.map((p) => p.y);
+    const i0 = Math.max(0, Math.floor((Math.min(...xs) - x0) / cellX));
+    const i1 = Math.min(width - 1, Math.floor((Math.max(...xs) - x0) / cellX));
+    const j0 = Math.max(0, Math.floor((Math.min(...ys) - y0) / cellY));
+    const j1 = Math.min(height - 1, Math.floor((Math.max(...ys) - y0) / cellY));
+    for (let j = j0; j <= j1; j++) {
+      const y = y0 + (j + 0.5) * cellY;
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + (i + 0.5) * cellX;
+        if (!contains(patch.outline, { x, y })) continue;
+        const soffit =
+          patch.z +
+          patch.dx * (x - patch.x) +
+          patch.dy * (y - patch.y) +
+          liningDepth;
+        const index = j * width + i;
+        data[index] = Math.max(data[index], soffit / 1000);
+      }
+    }
+  }
 }
 function cut(pieces, hole) {
   return pieces.flatMap((poly) =>

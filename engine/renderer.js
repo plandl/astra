@@ -3,6 +3,7 @@ import { neighbourhood } from "./neighbourhood/index.js";
 import { frontage } from "./neighbourhood/street.js";
 import { weather as seasonalEffects } from "./phenology.js";
 import { Weather, weatherLight, weatherSun } from "./weather.js";
+import { shelterVaults } from "./vaults.js";
 import { prepareLens } from "./miniature-lens.js";
 import { miniatureCamera, stageMiniature } from "./miniature.js";
 import { grove } from "./trees.js";
@@ -395,14 +396,14 @@ export class Studio extends Interaction {
         this.plan,
       );
     this.model = model;
-    this.masks.setCovers(
-      (this.covers = coverGrid(
-        model.solids.filter((s) =>
-          ["slab", "roof", "carport-roof"].includes(s.kind),
-        ),
-        model.bounds,
-      )),
+    this.covers = coverGrid(
+      model.solids.filter((s) =>
+        ["slab", "roof", "carport-roof"].includes(s.kind),
+      ),
+      model.bounds,
     );
+    shelterVaults(this.covers, model.vaults);
+    this.masks.setCovers(this.covers);
     this.addBatches(model);
     this.buildDoors(model);
     const buildings = houseNames(this.plan);
@@ -611,7 +612,7 @@ export class Studio extends Interaction {
     if (this.dusk > 0) {
       this.fill.color.lerp(new T.Color(0x91b8ff), this.dusk);
       this.fill.intensity += 0.26 * this.dusk;
-      this.renderer.toneMappingExposure += (walking ? .23 : .32) * this.dusk;
+      this.renderer.toneMappingExposure += (walking ? 0.23 : 0.32) * this.dusk;
     }
     const key = this.key;
     key.visible = true;

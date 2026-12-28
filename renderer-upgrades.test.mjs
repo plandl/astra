@@ -6,7 +6,8 @@ import { resolveSource } from "@plandl/core";
 import { spaceContains } from "@plandl/core/geometry";
 import { buildScene } from "./engine/scene.js";
 import { sitePlan } from "./engine/site-plan.js";
-import { vaultedRooms, vaultHeight } from "./engine/vaults.js";
+import { coverGrid, underCover } from "@plandl/3d";
+import { vaultedRooms, vaultHeight, shelterVaults } from "./engine/vaults.js";
 import { layoutLights } from "./engine/lighting.js";
 import { designs, finishRelief } from "./engine/styles.js";
 import { orientedSource } from "./engine/orientation.js";
@@ -76,6 +77,18 @@ test("the glazed living space follows the gable in all orientations, on and off 
         );
       }
       const lamps = layoutLights(site, model, new Matrix4());
+      const cover = coverGrid(
+        model.solids.filter((s) =>
+          ["slab", "roof", "carport-roof"].includes(s.kind),
+        ),
+        model.bounds,
+      );
+      const dining = lamps.find((l) => l.type === "DINING");
+      const { x, y } = dining.point;
+      assert.equal(underCover(cover, x, y, dining.ceiling - 0.1), false);
+      shelterVaults(cover, model.vaults);
+      assert.equal(underCover(cover, x, y, dining.ceiling - 0.1), true);
+      assert.equal(underCover(cover, x, y, dining.ceiling + 0.25), false);
       const flat = model.solids.filter(
         (s) => s.ceiling && s.kind === "roof" && !s.surfaces,
       );
@@ -99,7 +112,12 @@ test("the glazed living space follows the gable in all orientations, on and off 
         );
         assert.equal(covered, lamp.type === "BEDROOM");
         if (lamp.type === "BEDROOM") assert.equal(height, undefined);
-        else assert.ok(Math.abs(lamp.ceiling * 1000 - height) < 0.01);
+        else {
+          assert.ok(Math.abs(lamp.ceiling * 1000 - height) < 0.01);
+          assert.ok(
+            underCover(cover, lamp.point.x, lamp.point.y, lamp.ceiling - 0.05),
+          );
+        }
       }
       assert.equal(lamps.filter((l) => l.vaulted).length, 3);
       assert.ok(Math.max(...lamps.map((l) => l.ceiling - l.floor)) > 5.5);
