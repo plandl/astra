@@ -245,7 +245,6 @@ body.touring #layer-actions {
   }
   body.exploded footer {
     max-width: 98%;
-    bottom: 7px;
   }
   #layer-tools:not([hidden]) {
     padding: 6px;
