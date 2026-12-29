@@ -338,6 +338,8 @@ export function terrain(edge, ground, plot, trees = []) {
 // A road has its own continuous verge. Never plant on its extension.
 export function cornerLandscape(edge, next, plot, ground) {
   const types = [edge.beyond, next.beyond];
+  // The continuous shore already wraps this corner.
+  if (types.includes("BEACH")) return;
   const zone = neighbourhoodLayout(plot).get(edge.index);
   if (!zone.corner) return;
   const a = edge.inward,

@@ -77,6 +77,14 @@ export const reviews = {
     38,
     { frontage: true },
   ],
+  beach: [
+    "sky-terrace",
+    [5050, 17300, 10000],
+    [17200, 42500, 2500],
+    "outside",
+    undefined,
+    54,
+  ],
   mountains: [
     "sky-terrace",
     [5350, 16400, 8780],

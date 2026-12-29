@@ -11,13 +11,22 @@ import * as T from "three";
 import { localTree } from "./tree-regions.js";
 import { grove } from "./trees.js";
 import { plotTrees } from "./plot-trees.js";
+import { beach } from "./beach.js";
 
 // Work in each edge's tangent / outward frame, independent of winding.
-export function surroundings(plan, style, model, region = "temperate") {
+export function surroundings(
+  plan,
+  style,
+  model,
+  region = "temperate",
+  waveTime,
+) {
   const group = new T.Group(),
     beds = [],
     groves = [];
   group.leafSources = [];
+  group.beach = beach(plan.plot, model.ground, waveTime);
+  if (group.beach) group.add(group.beach);
   for (const road of streets(frontage(plan, model))) {
     const street = surface(road);
     street.userData.edge = road.index;

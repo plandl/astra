@@ -65,7 +65,7 @@ export function plotTrees(plan, model) {
   for (const { edge, l, lot, at } of sides) {
     const strip = (a, b, near, far) =>
       reserved.push([at(a, near), at(b, near), at(b, far), at(a, far)]);
-    if (isStreet(edge) || edge.beyond === "CLIFF" || edge.beyond === "FIELD")
+    if (isStreet(edge) || ["CLIFF", "FIELD", "BEACH"].includes(edge.beyond))
       for (const piece of zones.get(edge.index).pieces)
         reserved.push(metres(piece));
 

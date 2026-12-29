@@ -64,6 +64,7 @@ const selected =
 const site = sites[selected.id];
 const gardens = __GALLERY_PLOTS__[selected.id];
 const edgeChanges = new Map();
+if (reviewHouse && review === "beach") edgeChanges.set(3, "BEACH");
 function gallerySource(state, plot) {
   return withScenery(
     orientedSource(houseSource(site, plot), state, plot ? gardens : undefined),
@@ -72,7 +73,7 @@ function gallerySource(state, plot) {
 }
 let onPlot = query.has("plot")
   ? query.get("plot") !== "0"
-  : ["christmas", "mountains", "shrubs"].includes(review);
+  : ["christmas", "mountains", "beach", "shrubs"].includes(review);
 const source =
   custom ??
   (example
@@ -374,7 +375,9 @@ const openEdge = edgePicker(
     // Keep the current building orientation. Restore only the fence overrides
     // from the original file before replaying the user's choices.
     const plotKey = Object.keys(oldPlot).find((key) => key.startsWith("plot:"));
-    const originalPlot = base[plotKey] ?? site[plotKey];
+    const originalPlot = reviewHouse
+      ? site[plotKey]
+      : (base[plotKey] ?? site[plotKey]);
     const current = oldPlot[plotKey];
     if (!originalPlot || !current) return;
     for (const key of Object.keys(current))
@@ -709,7 +712,7 @@ compare.onclick = async (event) => {
 };
 const reviewShot = reviewState(review, innerWidth / innerHeight);
 if (reviewShot) {
-  if (review === "mountains" || review === "shrubs") {
+  if (review === "mountains" || review === "beach" || review === "shrubs") {
     // Fit the horizontal subject between the controls in portrait, too.
     const aspect = innerWidth / innerHeight;
     const { camera } = reviewShot;
