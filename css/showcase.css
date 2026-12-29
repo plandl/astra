@@ -400,15 +400,9 @@ header:has(details[open]) .tools {
     max-width: 96%;
   }
 }
-/* The browser can intercept pointer input at the top of a full screen
-   even when its own controls are invisible. Leave that strip to it. */
+/* Keep the usual top spacing, allowing only for a device cutout. */
 html.plandl-stage-full {
   --fullscreen-inset: env(safe-area-inset-top, 0px);
-}
-@media (pointer: fine) {
-  html.plandl-stage-full {
-    --fullscreen-inset: max(env(safe-area-inset-top, 0px), clamp(40px, 7vh, 64px));
-  }
 }
 html.plandl-stage-full :is(header, .plandl-view-caption) {
   margin-top: var(--fullscreen-inset);
