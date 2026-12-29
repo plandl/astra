@@ -26,7 +26,10 @@ function stylePickers(panel) {
 
 const actions = {
   unfold: ["Paper to house", "Fold walls and raise the roof"],
-  tour: ["Guided tour", "Fly in and visit every room"],
+  tour: [
+    "Guided tour",
+    "Walk from the entrance through the main living spaces",
+  ],
   exploded: ["Exploded view", "Separate and inspect layers"],
   miniature: ["Scale model", "Orbit a tabletop miniature"],
   seasons: ["Four seasons", "From blossom to first snow"],
@@ -83,6 +86,7 @@ export function showcase({
   view,
   shot,
   switchView,
+  indicate,
   afterPaint,
   busy,
   sync,
@@ -233,6 +237,7 @@ export function showcase({
       resume,
       dissolve,
       current === "build",
+      indicate,
     );
   }
   async function dissolve(change) {
@@ -308,6 +313,13 @@ export function showcase({
     $("#message").textContent = "";
     const trigger =
       mode === "build" ? $("#build") : menu.querySelector("summary");
+    const done = indicate(
+      mode === "build" || mode === "unfold"
+        ? "Building 3D view…"
+        : mode === "tour"
+          ? "Preparing tour…"
+          : "Loading demo…",
+    );
     trigger.setAttribute("aria-busy", "true");
     try {
       await afterPaint();
@@ -406,6 +418,7 @@ export function showcase({
       // The construction sequence already animates the sheet. Begin it
       // once the change to the new starting view has finished.
       if (mode === "unfold" || mode === "build") {
+        done();
         await switchView("outside", true, trigger);
         if (mode === "unfold" || !view()?.model || $("#message").textContent)
           return clear();
@@ -420,6 +433,7 @@ export function showcase({
       console.error(error);
       $("#message").textContent = error.message;
     } finally {
+      done();
       trigger.removeAttribute("aria-busy");
       launching = false;
       sync();

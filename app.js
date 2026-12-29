@@ -1,4 +1,8 @@
+import { edgePicker } from "./engine/edge-picker.js";
+import { activityIndicator, afterPaint } from "./engine/activity.js";
+import { withScenery } from "./engine/edge-options.js";
 import { catalog, houseSource } from "./houses.js";
+import { sites } from "./gallery-sites.js";
 import { assemble as unfold } from "./engine/unfold.js";
 import { showcase } from "./showcase.js";
 
@@ -33,6 +37,8 @@ import { fadeFrame } from "./engine/layer-controls.js";
 import house from "./house.json";
 
 const $ = (selector) => document.querySelector(selector);
+const indicate = activityIndicator($("#activity"));
+const finishLoading = indicate("Loading floor plan…");
 const root = $("#scene");
 const query = new URLSearchParams(location.search);
 let original = query.has("original");
@@ -55,18 +61,18 @@ const requestedHouse =
   query.get("house") ?? (query.get("demo") === "build" ? "t-house" : null);
 const selected =
   reviewHouse ?? catalog.find((h) => h.id === requestedHouse) ?? catalog[2];
-const site = require("./houses/" + selected.id + ".plandl.json");
+const site = sites[selected.id];
 const gardens = __GALLERY_PLOTS__[selected.id];
+const edgeChanges = new Map();
 function gallerySource(state, plot) {
-  return orientedSource(
-    houseSource(site, plot),
-    state,
-    plot ? gardens : undefined,
+  return withScenery(
+    orientedSource(houseSource(site, plot), state, plot ? gardens : undefined),
+    edgeChanges,
   );
 }
 let onPlot = query.has("plot")
   ? query.get("plot") !== "0"
-  : review === "christmas";
+  : ["christmas", "mountains", "shrubs"].includes(review);
 const source =
   custom ??
   (example
@@ -85,7 +91,20 @@ for (const h of catalog) {
 const key = custom ? "local" : demo ? "fixture" : example || selected.id;
 if (custom || example || demo) {
   picker.add(
-    new Option(custom ? "Local plan" : demo ? "PlanDL" : example, key),
+    new Option(
+      custom
+        ? "Local plan"
+        : demo
+          ? "PlanDL"
+          : example === "turret-house"
+            ? "Turret House"
+            : example === "projecting-gable"
+              ? "House 541"
+              : example === "attic-stairs"
+                ? "Attic Studio"
+                : example,
+      key,
+    ),
   );
   plot.parentElement.hidden = true;
 }
@@ -98,6 +117,7 @@ picker.title = [picker.selectedOptions[0].text, picker.selectedOptions[0].title]
 plot.checked = onPlot;
 plot.onchange = async () => {
   const include = plot.checked;
+  const done = indicate(include ? "Building the plot…" : "Removing the plot…");
   plot.disabled = true;
   plot.setAttribute("aria-busy", "true");
   try {
@@ -119,11 +139,15 @@ plot.onchange = async () => {
     $("#message").textContent = error.message;
     plot.checked = onPlot;
   } finally {
+    done();
     plot.disabled = false;
     plot.removeAttribute("aria-busy");
   }
 };
-function navigate(id) {
+async function navigate(id) {
+  const done = indicate("Loading house…");
+  window.addEventListener("pageshow", done, { once: true });
+  await afterPaint();
   const params = new URLSearchParams();
   if (original) params.set("original", "1");
   if (id === "local") params.set("local", "1");
@@ -162,6 +186,7 @@ function openLocal(text) {
     throw Error(where + error.message);
   }
   sessionStorage.setItem("plandl-viewer-file", text);
+  if (paste.open) paste.close();
   navigate("local");
 }
 $("#file").onchange = async (e) => {
@@ -207,14 +232,18 @@ let style = Object.hasOwn(designs, query.get("style"))
   previousSheet;
 
 const switches = new Map();
+let orientationDone;
 const orientation = presentation({
   sourceFor: (state, house) =>
     custom || example || demo
-      ? orientedSource(source, state, null, house)
+      ? withScenery(orientedSource(source, state, null, house), edgeChanges)
       : gallerySource(state, onPlot),
   reduced,
   busy: () => moving || plot.disabled,
-  start() {
+  start(command) {
+    orientationDone = indicate(
+      command === "rotate" ? "Rotating house…" : "Mirroring house…",
+    );
     moving = true;
     previousSheet = undefined;
     $("#message").textContent = "";
@@ -222,6 +251,7 @@ const orientation = presentation({
     for (const node of [root, $("header"), $("footer")]) node.inert = true;
   },
   finish() {
+    orientationDone();
     for (const node of [root, $("header"), $("footer")]) node.inert = false;
     moving = false;
     if (comparison?.isWalking)
@@ -245,9 +275,10 @@ class Demo extends Studio {
   constructor(host, preparing = false) {
     super(host);
     if (!preparing) viewer = this;
+    this.editEdge = (index, event) => openEdge(index, event);
     this.gallery = !demo && !custom && !example;
     this.weather.mode = climate.weather;
-    this.demoGarden = demo;
+    this.getPlace = $(".plandl-sun-panel").astraClock.place;
     this.switches = switches;
     this.setStyle(style);
   }
@@ -265,21 +296,42 @@ class Preview extends Comparison {
 }
 // Prepare only the selected home, after painting its usable floor plan.
 // Keep the detached WebGL canvas and its compiled shaders for first use.
-onDrawing((plan) => {
-  if (comparison || original || moving || demos?.current || document.hidden)
-    return;
+onDrawing(async (plan) => {
+  const stale = () =>
+    comparison ||
+    original ||
+    moving ||
+    plot.disabled ||
+    demos?.current ||
+    document.hidden ||
+    orientation.plan !== plan;
+  if (stale()) return;
+  let done;
   try {
+    if (!prepared) {
+      done = indicate("Preparing 3D view…");
+      await afterPaint();
+      if (stale()) return;
+    }
     const scene = buildScene(plan);
     if (prepared?.scene === scene) return;
+    if (!done) {
+      done = indicate("Updating 3D view…");
+      await afterPaint();
+      if (stale()) return;
+    }
     const layer = prepared?.layer ?? document.createElement("div");
     const view = prepared?.view ?? new Demo(layer, true);
     prepared = { layer, view, scene };
     view.show(scene, { roof: true });
     tourPlan(view);
+    await afterPaint();
   } catch (error) {
     prepared?.view.dispose();
     prepared = undefined;
     console.warn("3D preparation failed. Will retry when opened.", error);
+  } finally {
+    done?.();
   }
 });
 if (!original) {
@@ -303,6 +355,68 @@ const fullscreen = new FullscreenToggle(document.documentElement, () => {
 });
 $(".plandl-tools").append(fullscreen.button());
 const stage = $(".plandl-stage");
+const openEdge = edgePicker(
+  root,
+  () => orientation.plan,
+  () =>
+    !moving &&
+    !plot.disabled &&
+    !stage.querySelector('.plandl-mode-walk[aria-pressed="mixed"]') &&
+    !comparison?.isWalking,
+  edgeChanges,
+  async (index, type) => {
+    const oldSource = root.dataset.source;
+    const next = new Map(edgeChanges);
+    if (type) next.set(index, type);
+    else next.delete(index);
+    const oldPlot = JSON.parse(oldSource);
+    const base = JSON.parse(source);
+    // Keep the current building orientation. Restore only the fence overrides
+    // from the original file before replaying the user's choices.
+    const plotKey = Object.keys(oldPlot).find((key) => key.startsWith("plot:"));
+    const originalPlot = base[plotKey] ?? site[plotKey];
+    const current = oldPlot[plotKey];
+    if (!originalPlot || !current) return;
+    for (const key of Object.keys(current))
+      if (key === "fence" || key.startsWith("fence:")) delete current[key];
+    for (const [key, value] of Object.entries(originalPlot))
+      if (key === "fence" || key.startsWith("fence:")) current[key] = value;
+    const changed = withScenery(JSON.stringify(oldPlot), next);
+    const ref = example === "site-three-houses" ? placed : undefined;
+    plot.disabled = true;
+    const done = indicate("Updating surroundings…");
+    root.setAttribute("aria-busy", "true");
+    $("#message").textContent = "";
+    try {
+      await afterPaint();
+      previousSheet = undefined;
+      if (demos.current) await demos.swapPlot(changed);
+      else {
+        const active = handle.state().mode === "3d" && comparison?.active;
+        const pose = active?.modelView;
+        const apply = () => {
+          handle.setSource(changed, ref);
+          if (pose) active.setModelView(pose);
+        };
+        if (active && !reduced.matches) {
+          active.drawScene();
+          await fadeFrame(stage, active.canvas, apply);
+        } else apply();
+      }
+      if (type) edgeChanges.set(index, type);
+      else edgeChanges.delete(index);
+      sync();
+    } catch (error) {
+      handle.setSource(oldSource, ref);
+      $("#message").textContent = error.message;
+    } finally {
+      done();
+      plot.disabled = false;
+      root.removeAttribute("aria-busy");
+    }
+  },
+);
+
 const climate = conditions($(".plandl-sun-panel").astraClock);
 // Footer rows change with the tour, the selected layer and the viewport.
 // Keep the floating tools clear even when a phone wraps the style choices.
@@ -340,44 +454,13 @@ layoutObserver.observe(modelBox);
 new MutationObserver(fitControls).observe(modelBox, {
   attributeFilter: ["data-walking"],
 });
-// The viewer locks both inputs when the compiled plot supplies north,
-// including 0°. Follow that control so imported plans behave like gallery plots.
-const compass = $(".plandl-north");
-const bearing = $(".plandl-sun-north-row input[type=range]");
-const northNote = document.createElement("span");
-northNote.className = "plot-north";
-compass.append(northNote);
-const northHelp = document.createElement("p");
-northHelp.className = "plandl-sun-zone";
-bearing.parentElement.after(northHelp);
-function syncCompass() {
-  const fixed = bearing.disabled;
-  const hint = fixed
-    ? `This plot fixes north at ${bearing.value}°.` +
-      (plot.parentElement.hidden ? "" : " Turn off Plot to adjust north.")
-    : "Drag the compass or use the arrow keys to set north.";
-  compass.title = bearing.parentElement.title = hint;
-  compass.setAttribute("aria-disabled", String(fixed));
-  compass.setAttribute(
-    "aria-label",
-    fixed
-      ? "North fixed by plot"
-      : "North, degrees clockwise from the top of the drawing",
-  );
-  compass.tabIndex = fixed ? -1 : 0;
-  northNote.hidden = northHelp.hidden = !fixed;
-  northNote.textContent = `North ${bearing.value}° · Fixed by plot`;
-  northHelp.textContent = hint;
-}
-new MutationObserver(syncCompass).observe(bearing, {
-  attributes: true,
-  attributeFilter: ["disabled"],
-});
-syncCompass();
+$(".plandl-north").title = $(
+  ".plandl-sun-north-row input[type=range]",
+).parentElement.title = "Drag the compass or use the arrow keys to set north.";
 const swatches = [
   "#3c4649, #bc8050, #ede4d1",
   "#133b36, #d3ad62, #eee0c0",
-  "#ad5836, #f2deb8, #406146",
+  "#ad5836, #eee4cb, #325142",
 ];
 function selectStyle(name) {
   for (const b of $(".styles").children)
@@ -408,11 +491,13 @@ for (const [i, [name, design]] of Object.entries(designs).entries()) {
   button.onclick = async () => {
     if (button.getAttribute("aria-pressed") === "true") return;
     selectStyle(name);
+    const done = indicate("Applying " + name + "…");
     button.setAttribute("aria-busy", "true");
     try {
       await afterPaint();
       if (button.getAttribute("aria-pressed") === "true") choose(name);
     } finally {
+      done();
       button.removeAttribute("aria-busy");
     }
   };
@@ -452,11 +537,6 @@ function sheet() {
   copy.setAttribute("aria-hidden", "true");
   return { layout: sheetLayout(stage), copy };
 }
-function afterPaint() {
-  return new Promise((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(resolve)),
-  );
-}
 async function switchView(look, fold = false, trigger) {
   if (moving) return;
   const backwards = look === "plan",
@@ -464,6 +544,9 @@ async function switchView(look, fold = false, trigger) {
   if ((state.mode === "2d") === backwards) return;
   viewer?.roofTransition?.dispose();
   const animated = !reduced.matches;
+  const done = indicate(
+    backwards ? "Drawing floor plan…" : "Building 3D view…",
+  );
   moving = true;
   trigger?.setAttribute("aria-busy", "true");
   document.body.classList.add("moving");
@@ -475,7 +558,7 @@ async function switchView(look, fold = false, trigger) {
   let overlay;
   try {
     // Give the pressed state a frame before compiling or drawing the sheet.
-    if (trigger && !fold) await afterPaint();
+    if (!fold) await afterPaint();
     if (backwards && comparison?.isWalking) {
       const v = comparison.active;
       const showPlan = () => handle.apply({ mode: "2d", sun: state.sun });
@@ -510,17 +593,21 @@ async function switchView(look, fold = false, trigger) {
       viewer.wheelZooms = true;
       await afterPaint();
     }
-    // The first visible animation frame takes over from the busy indicator.
+    // Schedule dismissal after assembly queues its first WebGL draw. The
+    // spinner can keep compositing while mobile GPUs compile the shaders.
     if (fold) trigger?.removeAttribute("aria-busy");
-    if (anim && viewer)
-      await (fold ? unfold : assemble)(
+    if (anim && viewer) {
+      const playing = (fold ? unfold : assemble)(
         viewer,
         registerSheet(previousSheet.layout, viewer.camera),
         overlay,
         backwards,
         demos?.current === "build",
       );
-    else if (animated && previousSheet) {
+      requestAnimationFrame(done);
+      await playing;
+    } else if (animated && previousSheet) {
+      done();
       overlay ??= previousSheet.copy.cloneNode(true);
       stage.append(overlay);
       const frames = [
@@ -551,7 +638,18 @@ async function switchView(look, fold = false, trigger) {
     overlay?.remove();
     trigger?.removeAttribute("aria-busy");
     $("#build").disabled = false;
-    if (viewer && viewer.styleName !== style) viewer.setStyle(style);
+    done();
+    if (viewer && viewer.styleName !== style) {
+      const applied = indicate("Applying " + style + "…");
+      try {
+        await afterPaint();
+        viewer.setStyle(style);
+      } catch (error) {
+        $("#message").textContent = error.message;
+      } finally {
+        applied();
+      }
+    }
     $("header").inert = false;
     controls.inert = false;
     moving = false;
@@ -575,6 +673,7 @@ compare.onclick = async (event) => {
   if (moving || !event.target.matches('button[aria-pressed="false"]')) return;
   moving = true;
   selectRenderer(!original);
+  const done = indicate(original ? "Loading Astra…" : "Loading Basic…");
   compare.setAttribute("aria-busy", "true");
   const locked = [root, $("header"), $("footer")];
   for (const node of locked) node.inert = true;
@@ -596,6 +695,7 @@ compare.onclick = async (event) => {
     console.error(error);
     $("#message").textContent = error.message;
   } finally {
+    done();
     for (const node of locked) node.inert = false;
     moving = false;
     compare.removeAttribute("aria-busy");
@@ -607,8 +707,27 @@ compare.onclick = async (event) => {
     focus.focus({ preventScroll: true });
   }
 };
-const reviewShot = reviewState(review);
+const reviewShot = reviewState(review, innerWidth / innerHeight);
 if (reviewShot) {
+  if (review === "mountains" || review === "shrubs") {
+    // Fit the horizontal subject between the controls in portrait, too.
+    const aspect = innerWidth / innerHeight;
+    const { camera } = reviewShot;
+    const span = review === "mountains" ? 1.19 : 1.04;
+    camera.fov = Math.max(
+      camera.fov,
+      Math.min(96, (360 / Math.PI) * Math.atan(span / (2 * aspect))),
+    );
+    if (review === "shrubs") {
+      const clock = $(".plandl-sun-panel").astraClock;
+      clock.selected = { dayOfYear: 137, minutes: 830 };
+      clock.set(clock.selected);
+    }
+  }
+  if (review === "entryway" && innerWidth < innerHeight) {
+    reviewShot.camera.fov = 79;
+    reviewShot.camera.target.z = 890;
+  }
   if (review === "glazing" || review === "supper") {
     const clock = $(".plandl-sun-panel").astraClock;
     clock.selected = { dayOfYear: 258, minutes: 1255 };
@@ -645,6 +764,7 @@ if (reviewShot) {
 } else if (original && query.get("view") === "outside")
   handle.apply({ mode: "3d", look: "outside" });
 wireAstra();
+finishLoading();
 function wireAstra() {
   demos = showcase({
     handle,
@@ -657,6 +777,7 @@ function wireAstra() {
     view: () => (original ? undefined : viewer),
     shot,
     switchView,
+    indicate,
     afterPaint,
     busy: () => moving,
     sync,

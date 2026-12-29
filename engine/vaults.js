@@ -20,7 +20,7 @@ function triangles(face) {
     );
   return out;
 }
-function plane(tri) {
+function plane(tri, depth = liningDepth) {
   const [a, b, c] = tri,
     x = b.x - a.x,
     y = b.y - a.y,
@@ -32,7 +32,7 @@ function plane(tri) {
     dy = ((c.z - a.z) * x - (b.z - a.z) * u) / det;
   return {
     outline: anticlockwise(tri),
-    height: (p) => a.z + dx * (p.x - a.x) + dy * (p.y - a.y) - liningDepth,
+    height: (p) => a.z + dx * (p.x - a.x) + dy * (p.y - a.y) - depth,
   };
 }
 function contains(poly, p) {
@@ -126,14 +126,15 @@ function lightBand(opening, outer, inner, eave, buffers, windows) {
   if (!front.length || !back.length) return;
   const x0 = Math.min(opening.start[u], opening.end[u]),
     x1 = Math.max(opening.start[u], opening.end[u]);
-  const sill = eave + 100;
+  const sill = eave + 60;
   const head = (x) =>
     Math.min(
       ...[front, back].map((group) =>
         Math.max(...group.map((g) => levelAt(g.profile, x))),
       ),
     ) - 140;
-  // A mullion at each peak keeps every light planar with a straight raked head.
+  // A compact light can span the ridge with a pentagonal head. On wide
+  // openings keep a structural mullion at each change of slope.
   const cuts = [
     x0,
     x1,
@@ -141,6 +142,16 @@ function lightBand(opening, outer, inner, eave, buffers, windows) {
       .flatMap((g) => g.profile.map((p) => p.x))
       .filter((x) => x > x0 + 1 && x < x1 - 1),
   ].sort((a, b) => a - b);
+  const peak = cuts[1];
+  const peaked =
+    cuts.length === 3 &&
+    x1 - x0 <= 1550 &&
+    head(peak) - sill <= 1550 &&
+    peak - x0 > 100 &&
+    x1 - peak > 100 &&
+    head(peak) > Math.max(head(x0 + 12), head(x1 - 12)) &&
+    Math.min(head(x0 + 12), head(x1 - 12)) >= sill + 300;
+  if (peaked) cuts.splice(1, 1);
   const project = (p, d) => back[0].point(p, d * sign);
   const depth = opening.faces.outside;
   for (let j = 1; j < cuts.length; j++) {
@@ -149,17 +160,22 @@ function lightBand(opening, outer, inner, eave, buffers, windows) {
     for (let k = 0; k < count; k++) {
       let a = cuts[j - 1] + (length * k) / count + 12,
         b = cuts[j - 1] + (length * (k + 1)) / count - 12;
-      const low = sill + 300,
+      const low = sill + (x1 - x0 <= 1550 ? 155 : 300),
         za = head(a),
         zb = head(b);
       if (!Number.isFinite(za + zb) || Math.max(za, zb) < low) continue;
       if (za < low) a += ((b - a) * (low - za)) / (zb - za);
       if (zb < low) b -= ((b - a) * (low - zb)) / (za - zb);
-      if (b - a < 380) continue;
+      if (
+        b - a < 380 ||
+        Math.max(head(a), head(b), head((a + b) / 2)) <= sill + 300
+      )
+        continue;
       const outline = (d) => [
         { x: a + d, y: sill + d },
         { x: b - d, y: sill + d },
         { x: b - d, y: head(b - d) - d },
+        ...(peaked ? [{ x: peak, y: head(peak) - d }] : []),
         { x: a + d, y: head(a + d) - d },
       ];
       const hole = outline(0),
@@ -169,8 +185,8 @@ function lightBand(opening, outer, inner, eave, buffers, windows) {
         continue;
       for (const g of [...front, ...back]) g.pieces = cut(g.pieces, hole);
       const mid = depth * 0.48;
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4,
+      for (let i = 0; i < hole.length; i++) {
+        const j = (i + 1) % hole.length,
           h = hole[i],
           t = hole[j],
           r = glass[i],
@@ -205,7 +221,7 @@ function lightBand(opening, outer, inner, eave, buffers, windows) {
       windows.push({
         room: opening.room,
         base: sill,
-        top: Math.max(hole[2].y, hole[3].y),
+        top: Math.max(...hole.map((p) => p.y)),
         width: b - a,
         centre: { [u]: (a + b) / 2, [v]: line },
       });
@@ -217,7 +233,7 @@ function addVault(roof, rooms, plan, model, vaults, windows) {
   const slopes = roof.surfaces
     .filter((f) => f.material === "soffit")
     .flatMap(triangles)
-    .map(plane)
+    .map((triangle) => plane(triangle))
     .filter(Boolean);
   const front = [],
     back = [],
@@ -343,19 +359,7 @@ function addVault(roof, rooms, plan, model, vaults, windows) {
       );
   // Keep only plain numeric data on the scene. The tour worker receives a
   // structured clone and cannot accept a function or a Three material.
-  for (const { room, outline, height } of patches) {
-    const { x, y } = outline[0],
-      z = height({ x, y });
-    vaults.push({
-      room,
-      outline,
-      x,
-      y,
-      z,
-      dx: height({ x: x + 1, y }) - z,
-      dy: height({ x, y: y + 1 }) - z,
-    });
-  }
+  recordPatches(patches, vaults);
   const surfaces = roof.surfaces.filter((f) => f.material !== "outer-wall");
   for (const [name, material] of Object.entries({
     gable: "outer-wall",
@@ -370,6 +374,60 @@ function addVault(roof, rooms, plan, model, vaults, windows) {
   return { regions, solid: { ...roof, surfaces } };
 }
 
+function recordPatches(patches, vaults) {
+  for (const { room, outline, height, attic } of patches) {
+    const { x, y } = outline[0],
+      z = height({ x, y });
+    vaults.push({
+      room,
+      ...(attic && { attic: true }),
+      outline,
+      x,
+      y,
+      z,
+      dx: height({ x: x + 1, y }) - z,
+      dy: height({ x, y: y + 1 }) - z,
+    });
+  }
+}
+
+// Keep the complete soffit available for collision and roof queries. Split
+// only the drawn triangles at the room boundaries so there is no coincident
+// plaster over the wood, and no wood on the inside of the attic.
+function atticSurfaces(roof, rooms, vaults) {
+  return roof.surfaces.flatMap((face) => {
+    if (face.material !== "soffit") return [face];
+    const ceiling = [], eaves = [], uvs = [];
+    for (const [index, tri] of triangles(face).entries()) {
+      const slope = plane(tri, 0);
+      if (!slope) continue;
+      const points = (outline) => anticlockwise(outline).reverse()
+        .map((p) => [p.x, p.y, slope.height(p)]);
+      let exposed = [slope.outline];
+      for (const { room, polygon } of rooms) {
+        const outline = clipConvex(slope.outline, polygon);
+        if (area(outline) < 0.01) continue;
+        recordPatches([{ room, outline, height: slope.height, attic: true }], vaults);
+        fan(ceiling, points(outline));
+        exposed = cut(exposed, polygon);
+      }
+      // Preserve the overhang texture coordinates at newly cut edges.
+      const uv = face.uvs && [0, 1].map((axis) => plane(tri.map((p, i) => ({
+        ...p, z: face.uvs[index * 6 + i * 2 + axis],
+      })), 0).height);
+      for (const part of exposed) {
+        const vertices = points(part);
+        fan(eaves, vertices);
+        if (uv) fan(uvs, vertices.map(([x, y]) => uv.map((f) => f({ x, y }))));
+      }
+    }
+    if (!ceiling.length) return [face];
+    const result = [{ material: "ceiling", positions: ceiling, vault: true }];
+    if (eaves.length) result.push({ ...face, positions: eaves, ...(face.uvs && { uvs }) });
+    return result;
+  });
+}
+
 // Only Astra's display copy is altered. Keep the resolved plan, WalkWorld
 // and flat roofs above other rooms unchanged.
 export function vaultedRooms(model, plan) {
@@ -379,12 +437,34 @@ export function vaultedRooms(model, plan) {
     cuts = [];
   const buildings = plan.plans?.length ? plan.plans : [{ plan }];
   for (const { plan: p, name } of buildings) {
+    const prefix = name ? name + "/" : "";
+    // PlanDL already cuts the attic walls. Read those exact slopes for
+    // lighting, weather and trim, including a house placed on a site.
+    const attic = p.roofs?.find((r) => r.kneeWall !== undefined);
+    if (attic) {
+      const indoor = (q) => [
+        ...q.rooms, ...(q.voids ?? []), ...(q.stairs ?? []).filter(s => !s.stair?.outside),
+      ];
+      const names = new Set(indoor(p).filter(r => r.storey === attic.storey)
+        .map(r => prefix + r.name));
+      const regions = indoor(plan).filter(r => names.has(r.name)).map(r => ({
+        polygon: spaceOutline(r), room: r.name,
+        level: r.levelIndex ?? model.storeys.findIndex(s => s.name === r.storey),
+      }));
+      for (const roof of model.solids) {
+        if (!roof.surfaces || !roof.id.startsWith(prefix + "roof:")) continue;
+        const rooms = regions.filter(r => r.level === roof.storey);
+        if (rooms.length) replace.set(roof, {
+          ...roof, displaySurfaces: atticSurfaces(roof, rooms, vaults),
+        });
+      }
+      continue;
+    }
     if (
       (p.storeys?.length ?? 1) > 1 ||
       !p.roofs?.some((r) => r.type === "GABLE" || r.gables?.length)
     )
       continue;
-    const prefix = name ? name + "/" : "";
     const living = plan.rooms.filter(
       (r) => (r.prefix ?? "") === prefix && r.roomType === "LIVING",
     );
@@ -410,7 +490,7 @@ export function vaultedRooms(model, plan) {
       }
     }
   }
-  if (!cuts.length) return model;
+  if (!replace.size) return model;
   const solids = model.solids.flatMap((s) => {
     if (replace.has(s)) return [replace.get(s)];
     if (!s.ceiling || s.kind !== "roof" || s.surfaces) return [s];

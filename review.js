@@ -1,6 +1,98 @@
 // Millimetres, in the published examples' coordinate systems. The same
 // cameras are applied to both renderers and all three styles.
 export const reviews = {
+  "attic-stairs": [
+    "attic-stairs",
+    [8280, 15600, 3700],
+    [2820, 9340, 2970],
+    "outside",
+    undefined,
+    56,
+    { frontage: true },
+  ],
+  "attic-office": [
+    "attic-stairs",
+    [4200, 5650, 4430],
+    [2530, 1150, 4630],
+    "outside",
+    undefined,
+    61,
+  ],
+  "attic-landing": [
+    "attic-stairs",
+    [2760, 2650, 4400],
+    [3050, 7600, 4580],
+    "outside",
+    undefined,
+    58,
+  ],
+  "desk-lamp": [
+    "bedroom-furniture",
+    [8120, 1210, 1220],
+    [7740, 310, 959],
+    "outside",
+    undefined,
+    39,
+  ],
+  entryway: [
+    "fern-cottage",
+    [3660, 2840, 1300],
+    [5380, 2250, 835],
+    "outside",
+    undefined,
+    69,
+  ],
+  "entry-doors": [
+    "",
+    [4550, 4000, 1400],
+    [4800, 1500, 1010],
+    "outside",
+    undefined,
+    61,
+  ],
+  "turret-house": [
+    "turret-house",
+    [24400, -19300, 2650],
+    [4280, 4470, 5170],
+    "outside",
+    undefined,
+    30,
+    { frontage: true },
+  ],
+  "house-plan-541": [
+    "projecting-gable",
+    [-2550, 26200, 3800],
+    [7230, 6010, 2370],
+    "outside",
+    undefined,
+    34,
+    { frontage: true },
+  ],
+  "roof-541": [
+    "projecting-gable",
+    [-4450, 23850, 12100],
+    [7230, 5380, 2310],
+    "outside",
+    undefined,
+    38,
+    { frontage: true },
+  ],
+  mountains: [
+    "sky-terrace",
+    [5350, 16400, 8780],
+    [5350, 44500, 9950],
+    "outside",
+    undefined,
+    49,
+  ],
+  shrubs: [
+    "sky-terrace",
+    [15000, 10125, 1040],
+    [18400, 11350, 370],
+    "outside",
+    undefined,
+    42,
+  ],
   vault: [
     "glassfront-house",
     [5290, 6980, 1690],
@@ -135,14 +227,38 @@ export const reviews = {
   entrance: ["", [5000, -4500, 1550], [4800, 1500, 1350]],
   dining: ["", [4090, 7620, 1150], [2430, 9070, 640], "top", "Ground"],
 };
-export function reviewState(key) {
+export function reviewState(key, aspect = Infinity) {
   if (!Object.hasOwn(reviews, key)) return;
-  const [, position, target, look = "outside", storey, fov = 56] = reviews[key];
+  const [, position, target, look = "outside", storey, fov = 56, options] =
+    reviews[key];
   const point = ([x, y, z]) => ({ x, y, z });
+  const camera = { position: point(position), target: point(target), fov };
+  // Keep both tiebacks in the office and both independent landing windows
+  // in reach on phones. The wider landing shot must stay inside the room.
+  if (aspect < 1 && (key === "attic-office" || key === "attic-landing")) {
+    const office = key === "attic-office";
+    camera.position = point(office ? [3560, 5650, 4430] : [3000, 1680, 4370]);
+    camera.target = point(office ? [3000, 0, 4840] : [3000, 7600, 4400]);
+    const halfSpan = office ? 1580 : 2450;
+    const distance = Math.abs(camera.position.y - camera.target.y);
+    camera.fov = Math.max(fov, (360 / Math.PI) * Math.atan(halfSpan / (distance * aspect)));
+  }
+  if (options?.frontage) {
+    // Preserve the whole frontage on portrait screens. Move back if a
+    // wider lens would make the porch and gable look stretched.
+    const tangent = Math.tan((camera.fov * Math.PI) / 360);
+    const fit = Math.max(1, 1.58 / aspect);
+    const zoom = Math.min(1.8, fit);
+    camera.fov = (360 / Math.PI) * Math.atan(tangent * zoom);
+    for (const axis of ["x", "y", "z"])
+      camera.position[axis] =
+        camera.target[axis] +
+        ((camera.position[axis] - camera.target[axis]) * fit) / zoom;
+  }
   return {
     mode: "3d",
     look,
     storey,
-    camera: { position: point(position), target: point(target), fov },
+    camera,
   };
 }

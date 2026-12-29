@@ -14,7 +14,9 @@ import { catalog, houseSource } from "./houses.js";
 for (const { id } of catalog)
   for (const plot of [false, true]) {
     test(
-      id + (plot ? " on a plot" : " standalone") + " visits every room",
+      id +
+        (plot ? " on a plot" : " standalone") +
+        " tours the main spaces in order",
       () => {
         const site = JSON.parse(readFileSync("houses/" + id + ".plandl.json"));
         const { plan } = resolveSource(houseSource(site, plot));
@@ -28,6 +30,17 @@ for (const { id } of catalog)
           rooms,
         );
         assert.ok(route.outside);
+        assert.deepEqual(
+          rooms.slice(0, 4).map((r) => r.tourRank),
+          [0, 1, 2, 3],
+        );
+        assert.ok(rooms.slice(4).every((r) => r.roomType === "BEDROOM"));
+        assert.deepEqual(
+          route.legs.map(
+            (l) => rooms.find((r) => (r.label || r.name) === l.label)?.tourRank,
+          ),
+          rooms.map((r) => r.tourRank),
+        );
         if (id === "glassfront-house") {
           const high = route.legs.filter((l) => l.subject === "GABLE");
           assert.equal(high.length, 1);

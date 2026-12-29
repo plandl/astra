@@ -2,12 +2,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "try": "node try-plandl.mjs",
     "build": "node server.mjs --build",
     "start": "node server.mjs",
     "test": "node --test test.mjs survey.mjs *.test.mjs",
+    "test:surroundings": "node --test gallery.surroundings.mjs",
     "test:routes": "node --test gallery.routes.mjs",
     "gallery": "node server.mjs --gallery",
-    "review": "node review.mjs"
+    "review": "node review.mjs",
+    "postinstall": "node cliff-compat.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

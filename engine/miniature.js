@@ -1,42 +1,41 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { addSnow } from "../node_modules/@plandl/3d/dist/season-look.js";
-import { miniatureGarden } from "./miniature-garden.js";
 
-// Board dimensions in metres. Only the supplied house has an invented garden.
-// The frame follows the entrance when the sample is turned or mirrored.
-export function boardFrame(model, site, demo) {
+// Size the board from the oriented scene bounds in metres.
+export function boardFrame(model) {
   const { min, max } = model.bounds;
   const ground = model.ground / 1000;
   const w = (max.x - min.x) / 1000,
     d = (max.y - min.y) / 1000;
   const margin = Math.max(0.4, Math.min(w, d) * 0.07);
-  const width = demo ? 16.5 : w + margin * 2;
-  const depth = demo ? 18 : d + margin * 2;
-  const center = demo
-    ? new T.Vector3(4.65, 4.9, ground).applyMatrix4(site.matrix)
-    : new T.Vector3((min.x + max.x) / 2000, (min.y + max.y) / 2000, ground);
+  const width = w + margin * 2;
+  const depth = d + margin * 2;
+  const center = new T.Vector3(
+    (min.x + max.x) / 2000,
+    (min.y + max.y) / 2000,
+    ground,
+  );
   return { width, depth, center, height: max.z / 1000 - ground };
 }
 
-export function miniatureCamera({ model, site, demoGarden, camera, canvas }) {
-  const { width, depth, center, height } = boardFrame(model, site, demoGarden);
+export function miniatureCamera({ model, camera, canvas }) {
+  const { width, depth, center, height } = boardFrame(model);
   const span = Math.hypot(width, depth);
   const target = center.clone();
-  target.z += height * (demoGarden ? 0.18 : 0.27);
+  target.z += height * 0.27;
   // Leave space for the caption and the two rows of tools on tablets.
   const { clientHeight: h, clientWidth: w } = canvas;
   const inset = h <= 580 ? 78 : w >= 1150 ? 101 : w > 700 ? 132 : 175;
   const available = T.MathUtils.clamp(1 - (2 * inset) / h, 0.44, 0.79);
   const fov = 26;
   const size = Math.max(
-    (span * (demoGarden ? 0.55 : 0.64) + height * 0.58) / available,
+    (span * 0.64 + height * 0.58) / available,
     (span * 1.12) / camera.aspect,
     (height * 1.38) / available,
   );
   const distance = size / (2 * Math.tan(T.MathUtils.degToRad(fov / 2)));
   const offset = new T.Vector3(0.57, -0.86, 0.54).normalize();
-  if (demoGarden) offset.transformDirection(site.matrix);
   return {
     position: target.clone().addScaledVector(offset, distance),
     target,
@@ -109,11 +108,10 @@ function grain(wood) {
 }
 
 function buildBoard(viewer) {
-  const { model, site, demoGarden } = viewer;
-  const { center, width, depth } = boardFrame(model, site, demoGarden);
+  const { model } = viewer;
+  const { center, width, depth } = boardFrame(model);
   const unit = Math.min(width, depth) / 16.5;
   const board = new T.Group();
-  if (demoGarden) board.applyMatrix4(site.matrix);
   board.position.copy(center);
   function layer(top, bottom, inset, color, finish) {
     const h = (top - bottom) * unit;
@@ -142,11 +140,6 @@ function buildBoard(viewer) {
   const sweep = tabletop(width, depth, unit);
   sweep.position.z = -0.99 * unit;
   board.add(sweep);
-  const garden = demoGarden && miniatureGarden();
-  if (garden) {
-    garden.position.set(-4.65, -4.9, 0);
-    board.add(garden);
-  }
   const uniforms = sweep.material.uniforms;
   board.update = (v) => {
     const dir = v.key.position.clone().sub(v.key.target.position);
@@ -154,7 +147,6 @@ function buildBoard(viewer) {
     uniforms.shadow.value.set(-dir.x, -dir.y).multiplyScalar(1.68);
     uniforms.paper.value.set(0xe1d8c8).lerp(new T.Color(0x2a394d), v.dusk);
     v.scene.background.copy(uniforms.paper.value).multiplyScalar(0.84);
-    if (garden) garden.update(v.season, v.dusk, !!v.options.sun);
   };
   viewer.scene.add(board);
   board.updateMatrixWorld();

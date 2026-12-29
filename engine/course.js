@@ -53,7 +53,7 @@ export function walkEntry(model, world) {
       x: a,
       y: b,
       z,
-      heading: Math.atan2(-out.y, -out.x),
+      heading: Math.atan2(-out.y, -out.x) || 0,
       pitch: 0,
       house,
     };

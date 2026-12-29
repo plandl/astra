@@ -280,7 +280,8 @@
           "offset": 1195,
           "width": 1500,
           "tall": true,
-          "clearance": 0
+          "clearance": 0,
+          "curtains": true
         },
         "table:1": {
           "wall": "left",
@@ -475,7 +476,8 @@
         "window": {
           "wall": "bottom",
           "offset": 750,
-          "width": 1500
+          "width": 1500,
+          "curtains": true
         },
         "bed": {
           "wall": "left",

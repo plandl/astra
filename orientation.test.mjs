@@ -6,6 +6,7 @@ import { resolveSource } from "@plandl/core";
 import { buildScene } from "./engine/scene.js";
 import { galleryPlots } from "./gallery-plots.mjs";
 import { catalog, configurations, plotIndex, houseSource } from "./houses.js";
+import { flyoverBounds } from "./engine/cinematic.js";
 import { overviewShot } from "./engine/framing.js";
 import { cameraTrack, paperLayout } from "./engine/unfold.js";
 import {
@@ -88,7 +89,6 @@ test("a 3D turn and reflection animate the house while the site meshes keep thei
 });
 
 function checkCameras(plan, model) {
-  const { min, max } = model.bounds;
   for (const aspect of [390 / 844, 1280 / 720]) {
     const camera = new PerspectiveCamera(38, aspect, 0.05, 1000);
     camera.up.set(0, 0, 1);
@@ -102,6 +102,16 @@ function checkCameras(plan, model) {
         canvas: {},
       };
       const shot = overviewShot(view, look);
+      const { min, max } =
+        look === "outside" && plan.plot ? flyoverBounds(model) : model.bounds;
+      if (
+        plan.plot &&
+        look === "outside" &&
+        model.entrances.some((e) => e.id.includes("/door@"))
+      ) {
+        assert.equal(shot.target.x, (min.x + max.x) / 2000);
+        assert.equal(shot.target.y, (min.y + max.y) / 2000);
+      }
       view.controls.target.copy(shot.target);
       camera.position.copy(shot.position);
       camera.lookAt(shot.target);
@@ -114,7 +124,7 @@ function checkCameras(plan, model) {
               .project(camera);
             assert.ok(
               Math.max(...point.toArray().map(Math.abs)) < 1,
-              "entire scene fits",
+              look === "top" ? "entire scene fits" : "entire house fits",
             );
           }
       const end = camera.quaternion.clone();

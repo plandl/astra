@@ -231,12 +231,18 @@ export function coffee(name) {
   }
   add(new T.ShapeGeometry(leaves), foam).position.z = 74.3;
   add(new T.PlaneGeometry(1.8, 53), foam).position.set(0, -6, 74.45);
+  // Keep the saucer on the table as the handle turns to the other side.
+  const cup = new T.Group();
+  for (const child of group.children.slice(name === "Art Deco" ? 3 : 1))
+    cup.add(child);
+  group.add(cup);
   const vapor = surface(160, 204, steam);
   vapor.position.z = 176;
   group.add(vapor);
   return {
     mesh: group,
-    update(t) {
+    update(t, turn = 0) {
+      cup.rotation.z = Math.PI * turn;
       vapor.material.uniforms.seconds.value = t;
     },
   };

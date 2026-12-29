@@ -42,7 +42,9 @@ import {
 } from "../node_modules/@plandl/3d/dist/walk.js";
 import { arc, walkEntry, walkingEntrances } from "./course.js";
 import { vehicleDoorParts } from "./vehicles.js";
+import { roomDoorParts } from "./door-panels.js";
 import { wardrobeParts } from "./wardrobe.js";
+import { overviewShot } from "./framing.js";
 import { flyoverAt } from "../node_modules/@plandl/3d/dist/flyover.js";
 import {
   HANDOVER,
@@ -51,6 +53,7 @@ import {
 } from "../node_modules/@plandl/3d/dist/flight.js";
 import { fireSurface } from "./inhabited/effects.js";
 import { SEE_THROUGH } from "./catalog.js";
+import { edgeAt, scenery } from "./edge-options.js";
 /** How far past an upright face clicked while walking to look for the tread it is the riser of, mm: half a going. */
 const STEP_PROBE = 130;
 // Fireplace colour, intensity in candela and reach in metres.
@@ -243,13 +246,18 @@ export class Interaction {
         Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4
       )
         return;
+      if (this.useDetail(event)) return;
       const lamp = this.pickLamp(event);
       if (lamp) return this.toggleLamp(lamp);
       const door = this.pickDoor(event);
       if (door) this.toggleDoor(door);
       else {
         const fire = this.pickFire(event);
-        if (fire) this.toggleFire(fire);
+        if (fire) return this.toggleFire(fire);
+        if (event.button === 0) {
+          const edge = this.pickSurroundings(event, true);
+          if (edge) this.editEdge(edge.index, event);
+        }
       }
     });
     this.canvas.addEventListener("pointermove", (event) =>
@@ -257,6 +265,7 @@ export class Interaction {
     );
     this.canvas.addEventListener("pointerleave", () => {
       this.hover = undefined;
+      this.canvas.title = "";
       this.canvas.style.cursor = "";
     });
     this.canvas.addEventListener("keydown", (event) =>
@@ -630,6 +639,7 @@ export class Interaction {
     const clicked = !walking.drag.moved;
     walking.drag = undefined;
     if (!clicked) return;
+    if (this.useDetail(event)) return;
     const lamp = this.pickLamp(event);
     if (lamp) return this.toggleLamp(lamp);
     // A door's handle: shut the door, or open it again.
@@ -828,7 +838,7 @@ export class Interaction {
         flames,
         light,
         grip,
-        lit: lit.get(solid.id) ?? !!this.demoGarden,
+        lit: lit.get(solid.id) ?? false,
         power: FIRE.candela,
         shown: true,
       });
@@ -851,6 +861,39 @@ export class Interaction {
   materialOf(mesh) {
     return mesh.userData.material;
   }
+  pickSurroundings(event, precise = false) {
+    const plot = this.plan?.plot;
+    if (
+      !this.editEdge ||
+      !plot ||
+      this.walking ||
+      this.flight ||
+      this.assembly ||
+      this.exploded ||
+      this.inMiniature
+    )
+      return;
+    this.aim(event);
+    const ray = this.raycaster.ray;
+    if (!precise) {
+      // Hover uses a cheap projection. Raycast the detailed scenery only on tap.
+      if (ray.direction.z >= -0.001) return;
+      return edgeAt(
+        plot,
+        ray.at(-ray.origin.z / ray.direction.z, new Vector3()),
+      );
+    }
+    const objects = [...this.drawnMeshes(), this.ground];
+    this.context?.traverseVisible((o) => {
+      if (o.isMesh) objects.push(o);
+    });
+    const hit = this.pickHits(objects)[0];
+    if (!hit) return;
+    for (let node = hit.object; node; node = node.parent)
+      if (node.userData.edge)
+        return plot.edges.find((e) => e.index === node.userData.edge);
+    return edgeAt(plot, hit.point);
+  }
   /** Shows a pointer over a door, looking on the next frame so a fast move costs one look a frame. */
   hoverDoor(event) {
     if (event.pointerType === "touch") return;
@@ -865,10 +908,16 @@ export class Interaction {
       this.hoverFrame = 0;
       if (!this.hover) return;
       const at = { clientX: this.hover.x, clientY: this.hover.y };
-      this.canvas.style.cursor =
-        this.pickLamp(at) || this.pickDoor(at) || this.pickFire(at)
-          ? "pointer"
-          : "";
+      const detail = this.pickDetail(at);
+      const object =
+        detail || this.pickLamp(at) || this.pickDoor(at) || this.pickFire(at);
+      const edge = !object && this.pickSurroundings(at);
+      this.canvas.title =
+        detail?.label ??
+        (edge
+          ? "Change surroundings · " + (scenery[edge.beyond] ?? "Empty")
+          : "");
+      this.canvas.style.cursor = object || edge ? "pointer" : "";
     });
   }
   /**
@@ -1017,21 +1066,21 @@ export class Interaction {
   }
   // Only replace the visible panels. Retain the original pivot group, click
   // target and swing state, even if a style changes halfway through a swing.
+  leafParts(solid) {
+    if (solid.wardrobe) return wardrobeParts(solid, this.styleName);
+    if (solid.material === "car")
+      return vehicleDoorParts(solid, this.styleName);
+    return roomDoorParts(solid, this.styleName, this.model.entrances);
+  }
   restyleDoors() {
     for (const door of this.doors) {
       const { solid, leaf } = door;
-      if ((!solid.wardrobe && solid.material !== "car") || !solid.hinge)
+      if (!solid.hinge && !solid.slide) continue;
+      const parts = this.leafParts(solid);
+      if (parts === solid.parts && !solid.wardrobe && solid.material !== "car")
         continue;
-      const { x, y } = solid.hinge.pivot;
-      const next = this.partsGroup(
-        solid.wardrobe
-          ? wardrobeParts(solid, this.styleName)
-          : vehicleDoorParts(solid, this.styleName),
-        0,
-        -x,
-        -y,
-        0,
-      );
+      const { x, y } = solid.hinge?.pivot ?? { x: 0, y: 0 };
+      const next = this.partsGroup(parts, 0, -x, -y, 0);
       for (const mesh of door.meshes) {
         leaf.remove(mesh);
         mesh.geometry.dispose();
@@ -1057,11 +1106,7 @@ export class Interaction {
         ? { x: solid.hinge.pivot.x, y: solid.hinge.pivot.y, z: 0 }
         : { x: 0, y: 0, z: solid.slide ? 0 : solid.top };
       const leaf = this.partsGroup(
-        solid.wardrobe
-          ? wardrobeParts(solid, this.styleName)
-          : solid.material === "car"
-            ? vehicleDoorParts(solid, this.styleName)
-            : solid.parts,
+        this.leafParts(solid),
         index,
         -origin.x,
         -origin.y,
@@ -1250,6 +1295,41 @@ export class Interaction {
       if (busy) walking.loop = requestAnimationFrame(tick);
     };
     walking.loop = requestAnimationFrame(tick);
+  }
+  pickDetail(event) {
+    if (
+      !this.life ||
+      this.flight ||
+      this.walking?.arriving ||
+      this.assembly ||
+      this.exploded
+    )
+      return;
+    this.aim(event);
+    const prop = this.life.pick(this.raycaster),
+      fixture = this.furnitureMotion?.pick();
+    const hit =
+      fixture && (!prop || fixture.distance < prop.distance) ? fixture : prop;
+    if (!hit) return;
+    const blockers = this.drawnMeshes().filter(
+      (m) => !SEE_THROUGH.has(this.materialOf(m)),
+    );
+    const far = this.raycaster.far;
+    try {
+      this.raycaster.far = hit.distance - 0.0005;
+      if (!this.pickHits(blockers).some((h) => Number.isFinite(h.distance)))
+        return hit;
+    } finally {
+      this.raycaster.far = far;
+    }
+  }
+  useDetail(event) {
+    const hit = this.pickDetail(event);
+    if (!hit) return false;
+    hit.click(this.motion.matches);
+    if (hit.furniture) this.movingFurniture = true;
+    this.render();
+    return true;
   }
   pickLamp(event) {
     if (
@@ -1673,6 +1753,7 @@ export class Interaction {
   }
   /** The first view: the whole plan from the front left, above it. */
   homeCamera() {
+    if (this.options?.roof && this.plan) return overviewShot(this, "outside");
     const { min, max } = this.model.bounds;
     const centre = new Vector3(
       (min.x + max.x) / 2000,

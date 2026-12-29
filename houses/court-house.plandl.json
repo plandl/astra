@@ -847,7 +847,8 @@
       "window:2": {
         "wall": "top",
         "offset": 1015,
-        "width": 1800
+        "width": 1800,
+        "curtains": true
       },
       "fireplace": {
         "wall": "right",

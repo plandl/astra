@@ -297,3 +297,43 @@ test("a rotated standalone entrance keeps its generated approach clear", async (
   banks.material.dispose();
   banks.geometry.dispose();
 });
+
+test("Walk and Outside keep shedding leaves on a fixed autumn date, including generated garden trees", () => {
+  const canopy = { x: 7, y: 4, z: 0, r: 1.6, h: 6, base: 2, type: "DECIDUOUS" };
+  const cover = {
+    minX: 0,
+    minY: 0,
+    sizeX: 20,
+    sizeY: 20,
+    width: 1,
+    height: 1,
+    data: [0],
+  };
+  const season = seasonAt(296, 51);
+  const group = autumn({ trees: [] }, undefined, cover, [canopy]);
+  const [leaves] = group.children;
+  function airborne(time, reduced = false) {
+    const playing = group.live(season, time, reduced);
+    const heights = Array.from(
+      { length: leaves.count },
+      (_, i) => leaves.instanceMatrix.array[16 * i + 14],
+    );
+    return { playing, heights: heights.filter((z) => z > 0.05) };
+  }
+  const first = airborne(90);
+  assert.ok(first.playing && first.heights.length > 0);
+  assert.notDeepEqual(first, airborne(90.1));
+  assert.deepEqual(first, airborne(90));
+  assert.deepEqual(airborne(90, true), { playing: false, heights: [] });
+  assert.equal(group.live(seasonAt(175, 51), 91, false), false);
+  assert.equal(leaves.visible, false);
+  cover.minY = -10;
+  cover.data[0] = 10;
+  assert.deepEqual(airborne(90).heights, []);
+  const pines = autumn(
+    { trees: [{ ...canopy, type: "CONIFER" }] },
+    undefined,
+    cover,
+  );
+  assert.equal(pines.live(season, 90, false), false);
+});

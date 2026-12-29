@@ -5,7 +5,7 @@ import { EYE_HEIGHT } from "../node_modules/@plandl/3d/dist/walk.js";
 // and room bounds are already in site coordinates (sitePlan).
 const subjects = {
   LIVING: ["SOFA", "FIREPLACE", "TABLE", "ARMCHAIR"],
-  BEDROOM: ["BED", "DESK", "WARDROBE"],
+  BEDROOM: ["BED", "COT", "DESK", "WARDROBE"],
   KITCHEN: ["SINK", "OVEN", "CABINET"],
   BATHROOM: ["BATHTUB", "SHOWER", "SINK"],
   UTILITY: ["WASHER", "SINK"],
@@ -74,7 +74,11 @@ function views(plan, room, model, offsets) {
   const peak = model?.gableWindows
     ?.filter((w) => group.some((r) => r.name === w.room))
     .sort((a, b) => b.top - a.top || b.width - a.width)[0];
-  if (peak?.room === room.name) {
+  if (
+    peak &&
+    (room.roomType === "LIVING" ||
+      (peak.room === room.name && !group.some((r) => r.roomType === "LIVING")))
+  ) {
     const w = peak;
     result.push({
       ...w.centre,
@@ -145,20 +149,136 @@ function views(plan, room, model, offsets) {
 
 export function tourRooms(plan, model) {
   const offsets = new Map(plan.plans?.map((p) => [p.name + "/", p.offset]));
-  const merged = new Set(
-    plan.rooms.flatMap((r) =>
-      (r.merge ?? []).map((id) => (r.prefix ?? "") + id),
-    ),
-  );
-  return plan.rooms
+  // Pick the room behind the actual front door, even on a plot with a gate.
+  const door = model?.entrances?.find((e) => e.id.includes("door@"));
+  const rooms = plan.rooms
     .filter((r) => r.type === "ROOM")
-    .map((r) => ({
+    .map((r) => {
+      if (r.roomType) return r;
+      const items = (plan.furniture ?? []).filter(
+        (f) => f.room === r.name && f.storey === r.storey,
+      );
+      const has = (...kinds) => items.some((f) => kinds.includes(f.type));
+      const roomType = has("BED", "COT")
+        ? "BEDROOM"
+        : has("OVEN", "COOKTOP")
+          ? "KITCHEN"
+          : has("SOFA")
+            ? "LIVING"
+            : undefined;
+      return { ...r, roomType };
+    });
+  const level = (r) =>
+    r.floor ?? model?.storeys.find((s) => s.name === r.storey)?.elevation ?? 0;
+  const foyer =
+    door &&
+    rooms.find(
+      (r) =>
+        Math.abs(level(r) - door.z) < 300 &&
+        insideRoom(
+          { ...r.bounds, half: r.half },
+          door.x - door.out.x * 450,
+          door.y - door.out.y * 450,
+          0,
+        ),
+    );
+  const result = [],
+    used = new Set();
+  function stop(r, tourRank) {
+    if (!r) return;
+    const key = [
+      r.prefix,
+      r.storey,
+      r.compound ?? r.name,
+      r.roomType ?? r.type,
+    ].join("|");
+    if (used.has(key)) return;
+    used.add(key);
+    const terrace = r.type === "TERRACE";
+    const passage = r.roomType === "CIRCULATION";
+    let focus = !passage && subject(plan, r, offsets);
+    if (terrace && !focus) {
+      const b = r.bounds,
+        x = (b.minX + b.maxX) / 2,
+        y = (b.minY + b.maxY) / 2;
+      const home = rooms.find(
+        (t) => t.prefix === r.prefix && t.roomType === "LIVING",
+      )?.bounds;
+      if (home) {
+        const dx = x - (home.minX + home.maxX) / 2,
+          dy = y - (home.minY + home.maxY) / 2;
+        const k = 5500 / (Math.hypot(dx, dy) || 1);
+        focus = {
+          x: x + dx * k,
+          y: y + dy * k,
+          width: 4000,
+          height: 1450,
+          type: "GARDEN",
+        };
+      }
+    }
+    result.push({
       ...r,
-      focus: subject(plan, r, offsets),
-      views: views(plan, r, model, offsets),
-      passage:
-        r.roomType === "CIRCULATION" || (!r.roomType && merged.has(r.name)),
-    }));
+      tourRank,
+      focus: focus || undefined,
+      passage,
+      views: terrace || passage ? [] : views(plan, r, model, offsets),
+    });
+  }
+  if (foyer?.roomType === "CIRCULATION" || (foyer && !foyer.roomType))
+    stop(foyer, 0);
+  // A merged room can have several footprints with the same use. Keep
+  // one stop per use so a kitchen in an open living area still gets a shot.
+  const highlights = rooms
+    .filter((r) => !foyer || r.prefix === foyer.prefix)
+    .sort((a, b) => b.area - a.area);
+  for (const r of highlights) {
+    if (r.roomType === "LIVING" && !result.some((t) => t.tourRank === 1))
+      stop(r, 1);
+    if (r.roomType === "KITCHEN") stop(r, 2);
+    if (r.roomType === "BEDROOM") stop(r, 4);
+  }
+  const terraces = (plan.terraces ?? []).filter(
+    (r) =>
+      (!foyer || r.prefix === foyer.prefix) &&
+      r.terraceType !== "CARPORT" &&
+      r.area >= 4000000 &&
+      !/porch|balcony/i.test(r.name) &&
+      !(
+        door &&
+        Math.abs(level(r) - door.z) < 300 &&
+        insideRoom(
+          r.bounds,
+          door.x + door.out.x * 550,
+          door.y + door.out.y * 550,
+          0,
+        )
+      ),
+  );
+  stop(
+    terraces.sort(
+      (a, b) =>
+        Math.abs(level(a) - (door?.z ?? 0)) -
+          Math.abs(level(b) - (door?.z ?? 0)) || b.area - a.area,
+    )[0],
+    3,
+  );
+  if (!result.some((r) => r.tourRank > 0))
+    stop(
+      highlights.find(
+        (r) =>
+          ![
+            "WC",
+            "UTILITY",
+            "BATHROOM",
+            "STORAGE",
+            "CIRCULATION",
+            "SAUNA",
+          ].includes(r.roomType),
+      ),
+      1,
+    );
+  return result.sort((a, b) => a.tourRank - b.tourRank);
 }
 
 // The named corner of a half room lies on the occupied side of its diagonal.
@@ -242,6 +362,10 @@ export function chooseStop(room, world, model) {
     return ["wall", "post", "furniture"].includes(s.kind) ? [s] : [];
   });
   let best = Infinity;
+  // A blocked step can invalidate the previous stop. Rank the remaining
+  // positions against the original subject, even if a window won last
+  // time. Otherwise an unreachable window view can win every retry.
+  room.stop = undefined;
   const original = room.focus;
   const choices = room.passage ? [original] : [original, ...(room.views ?? [])];
   for (const focus of choices)
@@ -249,7 +373,8 @@ export function chooseStop(room, world, model) {
       const score = shotScore(room, node, focus) - (focus?.priority ?? 0);
       if (score >= best) continue;
       const clear = world.clearance(node.x, node.y, node.z, 380);
-      const hidden = focus && obscured(node, focus, screens);
+      const subject = focus ?? room.onward;
+      const hidden = subject && obscured(node, subject, screens);
       if (
         focus?.priority &&
         (hidden ||

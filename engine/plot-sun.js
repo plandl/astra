@@ -99,7 +99,22 @@ export function plotLight(model, sun) {
 // Apply a single wash across the plot, including paths and placed terraces.
 // Mask out the floors so the window study remains legible on every storey.
 export function lightPlot(svg, plan, sun, level) {
-  if (!plan.plot || !sun) return svg;
+  if (!plan.plot) return svg;
+  // The SVG renderer emits one band for each marked edge, in plan order.
+  // Annotate each sheet independently so upper floors use the same side.
+  const edges = plan.plot.edges.filter((e) => e.beyond);
+  let i = 0;
+  svg = svg.replaceAll('<g class="plandl-beyond"', () => {
+    const edge = edges[i++];
+    return (
+      '<g class="plandl-beyond" role="button" tabindex="0" aria-label="Change surroundings on edge ' +
+      edge.index +
+      '" data-edge="' +
+      edge.index +
+      '"'
+    );
+  });
+  if (!sun) return svg;
   const origin = svg.match(
     /class="plandl-land"><polygon points="([-\d.]+),([-\d.]+)/,
   );

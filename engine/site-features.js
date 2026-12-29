@@ -1,3 +1,5 @@
+import { doorLinings } from "./door-panels.js";
+import { neighbourhoodLayout } from "./neighbourhood/layout.js";
 import { treeSpecs } from "./trees.js";
 import { vaultedRooms } from "./vaults.js";
 import { shaftBases } from "./chimney.js";
@@ -106,29 +108,11 @@ export function siteFeatures(model, plan) {
   );
   // Extend the visible grass to the illustrative buildings without
   // extending the walkable area or changing the camera bounds.
+  const lining = doorLinings(model);
   const backdrops = new Map();
-  for (const edge of plan.plot?.edges ?? []) {
-    const depth =
-      edge.beyond === "NEIGHBOUR"
-        ? 12000
-        : edge.beyond === "FOREST"
-          ? 10000
-          : 0;
-    if (!depth) continue;
-    const offset = (p) => ({
-      x: p.x - edge.inward.x * depth,
-      y: p.y - edge.inward.y * depth,
-    });
-    backdrops.set(
-      "beyond:" + plan.plot.name + ":" + edge.index,
-      anticlockwise([
-        edge.start,
-        edge.end,
-        offset(edge.end),
-        offset(edge.start),
-      ]),
-    );
-  }
+  if (plan.plot)
+    for (const zone of neighbourhoodLayout(plan.plot).values())
+      backdrops.set("beyond:" + plan.plot.name + ":" + zone.edge.index, zone);
   // PlanDL lays the aprons around sockets before clipping paths against
   // them. Only the latter and entrance steps are cleared of snow.
   const aprons = (plan.sockets ?? []).reduce(
@@ -147,6 +131,24 @@ export function siteFeatures(model, plan) {
     ...model,
     trees,
     solids: model.solids.map((s) => {
+      if (s.kind === "door" && s.material === "frame") return lining(s);
+      // Terrain replaces the illustrative band visually. Keep its collision.
+      const zone = backdrops.get(s.id);
+      if (zone) {
+        // One visible surface. Roads and sculpted land supply their own.
+        if (zone.edge.beyond !== "NEIGHBOUR") return { ...s, parts: [] };
+        if (!zone.clipped) return { ...s, visualFootprint: zone.outline };
+        return {
+          ...s,
+          visualFootprint: zone.outline,
+          parts: zone.pieces.map((footprint) => ({
+            footprint,
+            bottom: s.bottom,
+            top: s.top,
+            material: s.material,
+          })),
+        };
+      }
       if (bases.has(s)) return { ...s, bottom: bases.get(s) };
       if (
         s.material === "terrace" &&
@@ -203,6 +205,17 @@ export function siteFeatures(model, plan) {
       }
       // Wardrobe doors are independent solids, keyed to their parent.
       const item = furniture.get(s.id.split(":door:")[0]);
+      if (item && s.kind === "furniture") {
+        s = { ...s, fitting: item.type };
+        // The language fixes the border footprint. Allow flowering stalks
+        // to rise above the stock renderer's 400 mm bedding plants.
+        if (item.type === "FLOWERS") s.top = s.bottom + 660;
+        if (item.type === "BUSH") s.plantType = item.plantType ?? "DECIDUOUS";
+        if (item.type === "CABINET")
+          s.underSink = item.insets?.some((inset) => inset.type === "SINK");
+        if (item.type === "ISLAND")
+          s.reverseBase = item.stools?.side === "FRONT";
+      }
       if (item?.type === "WARDROBE") return { ...s, wardrobe: true };
       if (item?.type === "BENCH" && !item.tiers && s.footprint.length === 4)
         return { ...s, bench: true };
@@ -239,8 +252,6 @@ export function siteFeatures(model, plan) {
             ],
           };
       }
-      if (backdrops.has(s.id))
-        return { ...s, visualFootprint: backdrops.get(s.id) };
       if (item?.type === "LOUNGER" && s.parts?.length === 7)
         return { ...s, lounger: true };
       if (treeIds.has(s.id))

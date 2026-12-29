@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveSource } from "@plandl/core";
 import { area, clipConvex, convexPieces } from "@plandl/core/geometry";
+import * as geometry from "@plandl/core/geometry";
 import { grove } from "./engine/trees.js";
 import { plotTrees } from "./engine/plot-trees.js";
 import { surroundings, disposeScenery } from "./engine/surroundings.js";
@@ -41,6 +42,10 @@ const finite = (data) => {
     if (!Number.isFinite(n)) assert.fail("Non-finite geometry");
 };
 for (const k of Object.keys(JSON.parse(read("index")))) {
+  if (k === "attic-stairs" && !geometry.atticProfile) {
+    test.skip(k + " requires the local PlanDL builds (npm run try)", () => {});
+    continue;
+  }
   test(k + " in every style", () => {
     const [p, m] = scene(read(k + ".plandl"));
     if (p.plot) checkPlanting(p, m);
@@ -278,24 +283,26 @@ test("neighbour planting fits the roofs and leaves full gardens alone", () => {
       sides.some((s) => s.garden.length),
       key === "sauna-pool-garage",
     );
-    for (const { edge, houses, trees, at, dx, dy } of sides) {
+    for (const { edge, lot, trees, at, dx, dy } of sides) {
       if (edge.beyond !== "NEIGHBOUR") continue;
-      assert.ok(trees.length > houses.length);
-      for (const t of trees)
-        for (const u of houses) {
-          const { x, y } = at(u, 8);
-          const along = Math.abs((t.x - x) * dx + (t.y - y) * dy);
-          const across = Math.abs((t.y - y) * dx - (t.x - x) * dy);
-          assert.ok(
-            Math.hypot(Math.max(0, along - 3.8), Math.max(0, across - 3.05)) >
-              t.r,
-          );
-        }
+      assert.ok(trees.length > 0);
+      if (!lot) continue;
+      for (const t of trees) {
+        const { x, y } = at(lot.u, (lot.near + lot.far) / 2);
+        const along = Math.abs((t.x - x) * dx + (t.y - y) * dy);
+        const across = Math.abs((t.y - y) * dx - (t.x - x) * dy);
+        assert.ok(
+          Math.hypot(
+            Math.max(0, along - lot.span / 2),
+            Math.max(0, across - (lot.far - lot.near) / 2),
+          ) > t.r,
+        );
+      }
     }
   }
 });
 
-test("a low orbit never removes neighbouring homes or their gables", () => {
+test("plot and neighbourhood trees stay visible with and without tree shadows", () => {
   const [plan, model] = scene(
     JSON.stringify({
       version: "1.0",
@@ -312,21 +319,22 @@ test("a low orbit never removes neighbouring homes or their gables", () => {
   );
   for (const style of styles) {
     const context = surroundings(plan, style, model);
-    for (let i = 0; i < 16; i++) {
-      const angle = (i * Math.PI) / 8;
-      context.update(
-        new Vector3(8 + 22 * Math.cos(angle), 8 + 22 * Math.sin(angle), 6),
-        true,
-        true,
-      );
+    const groves = context.children.filter((g) => g.isGroup && g.season);
+    assert.ok(groves.some((g) => !g.userData.edge && g.children.length));
+    for (const shadows of [true, false, true]) {
+      context.setTreeShadows(shadows);
+      for (const g of groves) {
+        assert.equal(g.visible, true);
+        assert.ok(g.children.every((m) => m.castShadow === shadows));
+      }
       let houses = 0,
-        gables = 0;
+        roofs = 0;
       context.traverseVisible((mesh) => {
         if (mesh.evening) houses++;
-        if (mesh.geometry?.type === "ExtrudeGeometry") gables++;
+        if (mesh.userData.neighbour && mesh.season) roofs++;
       });
       assert.equal(houses, 4, style + " walls, windows and roofs");
-      assert.equal(gables, style === "Modern" ? 0 : 4, style + " gables");
+      assert.equal(roofs, 4, style + " gallery roofs");
     }
     disposeScenery(context);
   }
@@ -385,7 +393,8 @@ test("neighbour grass has one visible surface and preserves walk boundaries", ()
         ),
       );
     assert.equal(depth(s.footprint), 3000);
-    assert.equal(depth(s.visualFootprint), 12000);
+    assert.equal(edge.beyond, "NEIGHBOUR");
+    assert.equal(depth(s.visualFootprint), 28000);
   }
 });
 

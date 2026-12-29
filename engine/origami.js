@@ -267,6 +267,23 @@ export function movingParts(viewer, storeys, roofOnly = false) {
       const end = pieces[j + 1]?.start ?? position.array.length;
       if (end <= start) continue;
       if (phase === "roof") {
+        // The gutter folds with its own pitch. Attach the ridge cover and
+        // lower the downpipe once both pitches reach their final positions.
+        if (part?.downpipe || part?.ridge !== undefined) {
+          const anchor = (part.anchor ?? part.ridge) / 1000;
+          spans.push({
+            start,
+            end,
+            pose(t) {
+              const f = ease(t, 0.858, roofEnd);
+              if (!f) return hidden;
+              return new Matrix4()
+                .makeScale(1, 1, f)
+                .setPosition(0, 0, anchor * (1 - f));
+            },
+          });
+          continue;
+        }
         if (
           coveredSlab(solid) ||
           (part?.vault && !["outer-wall", "ceiling"].includes(b.material))
@@ -296,6 +313,15 @@ export function movingParts(viewer, storeys, roofOnly = false) {
         if (!roofs.has(solid))
           roofs.set(solid, roofMotion(viewer.model, solid));
         const roof = roofs.get(solid);
+        // Keep the whole run and its brackets rigid on the same pitch.
+        if (part?.rainwater) {
+          spans.push({
+            start,
+            end,
+            pose: roof(b.material, src.position.array, start),
+          });
+          continue;
+        }
         for (let i = start; i < end; i += 9)
           spans.push({
             start: i,

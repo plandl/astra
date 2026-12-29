@@ -195,22 +195,6 @@
     #scene .plandl-north {
       bottom: 22px;
     }
-    #scene .plandl-north[aria-disabled="true"] {
-      cursor: default;
-      touch-action: auto;
-    }
-    .plot-north {
-      position: absolute;
-      right: 0;
-      bottom: calc(100% + 8px);
-      padding: 6px 9px;
-      border-radius: var(--radius-card);
-      background: var(--color-plate);
-      color: var(--color-ink);
-      box-shadow: var(--shadow-card), 0 0 0 1px var(--color-rule);
-      font: 600 12px/1.3 var(--font-body);
-      white-space: nowrap;
-    }
     #scene .sheet-copy {
       position: absolute !important;
       inset: 0 !important;
@@ -243,33 +227,47 @@
       border: 2px solid #ffffff66;
       border-top-color: white;
     }
-    body:has([aria-busy="true"]) {
+    body:has(#activity:not([hidden])) {
       cursor: progress;
     }
-    body:has([aria-busy="true"])::after {
-      content: "";
+    #activity:not([hidden]) {
       position: fixed;
-      inset: 0 auto auto 0;
-      width: 100%;
-      height: 3px;
-      background: var(--color-accent);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: max-content;
+      max-width: calc(100% - 32px);
+      padding: 12px 18px;
+      font-weight: 600;
+      font-size: 15px;
+      border-radius: 24px;
+      background: var(--color-plate);
+      box-shadow: var(--shadow-card), 0 6px 24px #172c521f;
       z-index: var(--z-toast);
       pointer-events: none;
     }
+    #activity::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--color-accent-wash);
+      border-top-color: var(--color-accent);
+      border-right-color: var(--color-accent);
+    }
     @media (prefers-reduced-motion: no-preference) {
+      #activity::before,
       #build[aria-busy="true"] span {
         animation: busy-spin 700ms linear infinite;
-      }
-      body:has([aria-busy="true"])::after {
-        width: 40%;
-        animation: busy-slide 1.2s ease-in-out infinite alternate;
+        will-change: transform;
       }
     }
     @keyframes busy-spin {
       to { transform: rotate(1turn); }
-    }
-    @keyframes busy-slide {
-      to { transform: translateX(150%); }
     }
     body.touring footer {
       flex-direction: column-reverse;
@@ -541,6 +539,7 @@
   </style>
   <link rel="stylesheet" href="./css/exploded.css" />
   <link rel="stylesheet" href="./css/showcase.css" />
+  <div id="activity" role="status" aria-atomic="true">Loading floor plan…</div>
   <div id="scene"></div>
   <header>
     <div class="brand panel">
@@ -645,5 +644,5 @@
     </div>
     <button id="build">3D Build <span>↗</span></button>
   </footer>
-  <script src="./app.js"></script>
+  <script async src="./app.js"></script>
 </html>

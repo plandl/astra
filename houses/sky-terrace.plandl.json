@@ -29,7 +29,7 @@
     "fence:2": {
       "edge": 3,
       "type": "open",
-      "beyond": "field"
+      "beyond": "cliff"
     },
     "gate:Front": {
       "edge": 1,
@@ -279,12 +279,14 @@
         "window:1": {
           "wall": "bottom",
           "offset": 1940,
-          "width": 1300
+          "width": 1300,
+          "curtains": true
         },
         "window:2": {
           "wall": "bottom",
           "offset": 4810,
-          "width": 2000
+          "width": 2000,
+          "curtains": true
         },
         "tv_stand": {
           "wall": "right",
@@ -592,7 +594,8 @@
         "window:2": {
           "wall": "right",
           "offset": 1110,
-          "width": 1400
+          "width": 1400,
+          "curtains": true
         },
         "bed": {
           "wall": "left",
@@ -1054,7 +1057,8 @@
           "wall": "left",
           "offset": 735,
           "width": 1600,
-          "tall": true
+          "tall": true,
+          "curtains": true
         },
         "bed": {
           "wall": "top",
@@ -1149,12 +1153,14 @@
         "window:1": {
           "wall": "bottom",
           "offset": 1075,
-          "width": 2000
+          "width": 2000,
+          "curtains": true
         },
         "window:2": {
           "wall": "right",
           "offset": 740,
-          "width": 1200
+          "width": 1200,
+          "curtains": true
         },
         "bed": {
           "wall": "left",

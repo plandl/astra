@@ -7,8 +7,8 @@ const mix = (a, b, f) => a + (b - a) * f;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const bearing = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 
-// Fit the house during the flyover, leaving the normal Outside view free
-// to show the whole plot. Exclude trees, the fence and outbuildings.
+// Frame the main house for Outside and the flyover. Exclude trees,
+// fences and outbuildings, keeping the whole site for the overhead view.
 export function flyoverBounds(model) {
   const door = model.entrances.find((e) => /(^|\/)door@/.test(e.id));
   const prefix = door?.id.slice(0, door.id.lastIndexOf("/") + 1) ?? "";
@@ -94,14 +94,16 @@ export function flyover(model, camera, target, quickBuild = false) {
   const { centre, fit } = houseFrame(model);
   const offset = camera.position.clone().sub(target);
   const initial = Math.atan2(offset.y, offset.x);
-  const entry = model.entrances[0]?.out;
+  const entry = (
+    model.entrances.find((e) => e.id.includes("door@")) ?? model.entrances[0]
+  )?.out;
   const site = model.entrances.some((e) => e.id.startsWith("gate@"));
   const front = entry ? Math.atan2(entry.y, entry.x) : -Math.PI / 2;
   const turn = wrap(front - initial);
   const sweep = turn + (Math.sign(turn) || 1) * (quickBuild ? 0.15 : 0.36);
   const elevation = Math.asin(offset.z / offset.length());
   const duration = quickBuild
-    ? Math.max(1.25, Math.abs(sweep) * 1.45)
+    ? Math.max(1.5, Math.abs(sweep) * 1.74)
     : Math.max(3.25, Math.abs(sweep) * 2.35);
   const lens = camera.fov;
   function pose(time, aspect = camera.aspect) {
@@ -141,7 +143,7 @@ export function entranceShot(model, from, eye, start, quickBuild = false) {
       Math.max(from.position[axis], end[axis]) < min[axis] / 1000 - 0.15 ||
       Math.min(from.position[axis], end[axis]) > max[axis] / 1000 + 0.15,
   );
-  const duration = clear ? (quickBuild ? 1.08 : 2.5) : quickBuild ? 0.7 : 1.1;
+  const duration = clear ? (quickBuild ? 1.3 : 2.5) : quickBuild ? 0.84 : 1.1;
   function pose(time) {
     const t = smooth(time / duration);
     const position = clear ? from.position.clone().lerp(end, t) : end.clone();

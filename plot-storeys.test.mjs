@@ -165,7 +165,14 @@ test("Barn Loft's plot offers a real loft drawing, with or without the visible g
 
 test("the unplaced home and single-level plot keep their native 2D drawings", () => {
   for (const plan of [load("barn-loft", false), load("fern-cottage")]) {
-    assert.equal(renderSvg(plan, options), basic(plan, options));
+    const svg = renderSvg(plan, options);
+    const interactive =
+      / role="button" tabindex="0" aria-label="Change surroundings on edge (\d+)" data-edge="\1"/g;
+    assert.equal(
+      [...svg.matchAll(interactive)].length,
+      plan.plot?.edges.length ?? 0,
+    );
+    assert.equal(svg.replace(interactive, ""), basic(plan, options));
     assert.equal(walkPlan(plan), plan);
   }
 });

@@ -311,6 +311,9 @@ export function presentation({
 }) {
   let host, initialHouse;
   return {
+    get plan() {
+      return host?.stage.plan;
+    },
     get state() {
       return host?.orientation;
     },
@@ -337,7 +340,8 @@ export function presentation({
         render();
       };
       try {
-        start();
+        start(command);
+        await frame();
         await frame();
         initialHouse ??= mainHouse(stage.plan);
         const source = sourceFor(next, initialHouse);

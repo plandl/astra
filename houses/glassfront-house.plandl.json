@@ -306,7 +306,8 @@
         "wall": "bottom",
         "offset": 150,
         "width": 1500,
-        "tall": "ceiling"
+        "tall": "ceiling",
+        "curtains": true
       }
     },
     "room:Kitchen": {
@@ -456,7 +457,8 @@
       "window:1": {
         "wall": "left",
         "offset": 1310,
-        "width": 1800
+        "width": 1800,
+        "curtains": true
       },
       "window:2": {
         "wall": "top",

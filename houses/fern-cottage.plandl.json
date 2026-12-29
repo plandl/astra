@@ -247,7 +247,8 @@
       "window": {
         "wall": "left",
         "offset": 835,
-        "width": 1500
+        "width": 1500,
+        "curtains": true
       },
       "bed": {
         "wall": "bottom",
@@ -435,7 +436,8 @@
       "window:1": {
         "wall": "bottom",
         "offset": 2515,
-        "width": 2200
+        "width": 2200,
+        "curtains": true
       },
       "window:2": {
         "wall": "right",

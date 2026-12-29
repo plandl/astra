@@ -1,4 +1,5 @@
 {
+  "attic-stairs": "attic-stairs",
   "basement-garage": "basement-garage",
   "basement-garage-house": "basement-garage",
   "basement": "basement",
@@ -26,6 +27,8 @@
   "options": "options",
   "outdoor-furniture": "outdoor-furniture",
   "partitions": "partitions",
+  "turret-house": "turret-house",
+  "projecting-gable": "projecting-gable",
   "plot-and-garden": "plot-and-garden",
   "site-roofs": "roofs",
   "sauna-pool-garage": "sauna-pool-garage",

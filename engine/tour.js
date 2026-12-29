@@ -1,5 +1,5 @@
 import { entranceShot, flyover, stroll } from "./cinematic.js";
-import { moveItinerary, moveWalker, tourPlan } from "./tour-state.js";
+import { activeTourPlan, moveItinerary, moveWalker } from "./tour-state.js";
 export { stroll };
 
 export function startTour(
@@ -9,6 +9,7 @@ export function startTour(
   resume,
   dissolve,
   quickBuild = false,
+  indicate,
 ) {
   const { model, controls, camera } = viewer;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -22,7 +23,7 @@ export function startTour(
   // chapter name while keeping the compiler labels intact in the worker.
   const chapterName = (name) =>
     name.replace(/^House · /, "").replace(/([a-z])([A-Z0-9])/g, "$1 $2");
-  let route, frame, last, walk;
+  let route, frame, last, walk, planned;
   let elapsed = 0,
     index = -1,
     paused = false,
@@ -46,6 +47,7 @@ export function startTour(
   function stop(message = "") {
     if (closed) return;
     closed = true;
+    planned?.();
     viewer.touring = false;
     if (walk && viewer.walking === walk && !viewer.closed)
       viewer.aimDoors(true, false);
@@ -92,6 +94,13 @@ export function startTour(
     viewer.walkTo(viewer.walkWorld(model), route.start, route.start.house);
     walk = viewer.walking;
   }
+  function roomShot(leg) {
+    // A narrow phone screen can otherwise frame just a door panel at
+    // the entrance. Widen the vertical lens while retaining the same path.
+    const portrait = Math.max(0, 1 - camera.aspect);
+    const fov = (leg.fov ?? 70) + portrait * (leg.passage ? 38 : 22);
+    return stroll({ ...leg, fov: Math.min(96, fov) }, startPose, startLens);
+  }
   function room(i, cut = false) {
     const item = route.legs[i];
     if (!item) {
@@ -115,7 +124,7 @@ export function startTour(
     action(next, i === route.legs.length - 1 ? "Finish" : "Next room");
     startPose = walk.walker;
     startLens = fov;
-    shot = stroll(item, startPose, startLens);
+    shot = roomShot(item);
     // Leave time for the front door to swing open. A chapter selection
     // cuts to a resting shot, including when paused or in reduced motion.
     cut ||= !!item.cut;
@@ -166,14 +175,15 @@ export function startTour(
         ? Math.min(2.5, (route.approachLength - 1900) / 1650)
         : 0;
       const ramp = fastSeconds > 0 ? Math.max(0, 1 - elapsed / fastSeconds) : 0;
-      elapsed += dt * (1 + 2.35 * ramp * ramp * (3 - 2 * ramp));
+      elapsed += dt * (1 + 1.8 * ramp * ramp * (3 - 2 * ramp));
       if (elapsed < shot.duration) draw();
       else if (route) {
         draw();
         advance();
       } else if (elapsed - dt < shot.duration) {
         draw();
-        title("Exterior", "Planning walk…");
+        title("Exterior", "Entrance");
+        planned ??= indicate("Planning room tour…");
       }
     }
     if (!closed) frame = requestAnimationFrame(tick);
@@ -216,12 +226,14 @@ export function startTour(
   function motion() {
     paused = false;
     buttons();
-    if (!interrupted && reduced.matches && route)
-      room(Math.max(0, index), true);
+    if (!interrupted && reduced.matches) {
+      if (route) room(Math.max(0, index), true);
+      else planned ??= indicate("Planning room tour…");
+    }
   }
 
   ui.hidden = false;
-  title("Exterior", reduced.matches ? "Planning walk…" : "Flyover");
+  title("Exterior", reduced.matches ? "Entrance" : "Flyover");
   jump.replaceChildren(new Option("Choose a room", "", true, true));
   jump.options[0].disabled = true;
   jump.disabled = next.disabled = true;
@@ -240,10 +252,11 @@ export function startTour(
   };
   exit.onclick = () => stop();
   function ready(data) {
+    planned?.();
     if (closed || !valid()) return stop();
     route = data;
     if (!route.legs.length)
-      return stop("No walkable rooms found for this plan.");
+      return stop("No featured rooms for this tour. Use Walk to explore.");
     for (const [i, leg] of route.legs.entries())
       jump.add(new Option(i + 1 + " · " + chapterName(leg.label), String(i)));
     jump.disabled = next.disabled = false;
@@ -255,7 +268,7 @@ export function startTour(
         if (!resume.approach) {
           startPose = resume.startPose;
           startLens = resume.startLens;
-          shot = stroll(route.legs[index], startPose, startLens);
+          shot = roomShot(route.legs[index]);
         }
         // During a tour all doors are open. Avoid replaying their swing
         // when the current camera is already in a doorway.
@@ -312,7 +325,14 @@ export function startTour(
     !resume.opening &&
     (resume.approach ?? moveItinerary(resume.route, resume.model, model));
   if (restored) ready(restored);
-  else tourPlan(viewer).then(ready, () => stop("Unable to plan the walk."));
+  else
+    activeTourPlan(
+      viewer,
+      () => !closed && valid(),
+      () => {
+        planned ??= indicate("Planning room tour…");
+      },
+    ).then(ready, () => stop("Unable to plan the walk."));
   frame = requestAnimationFrame(tick);
   return stop;
 }

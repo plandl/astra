@@ -9,6 +9,21 @@ import { houseplantParts } from "./houseplants.js";
 import { entryMatParts } from "./entry-mat.js";
 import { loungerParts } from "./lounger.js";
 import { bathroomParts } from "./bathroom.js";
+import { cabinetParts, applianceParts } from "./casework.js";
+import {
+  bedside,
+  bedding,
+  officeChair,
+  stool,
+  cotParts,
+  seating,
+} from "./upholstery.js";
+import {
+  mirrorParts,
+  mediaParts,
+  accessories,
+  fixtureTrim,
+} from "./fittings.js";
 // Recut the visible parts only. The compiler's footprints, clearances and
 // walk collision model stay unchanged. Work along the long axis after rotation.
 function slice(part, a, b) {
@@ -182,7 +197,33 @@ export function furnitureParts(s, style) {
   if (s.bench) return benchParts(s, style);
   if (s.wardrobe) return wardrobeParts(s, style);
   if (s.lounger) return loungerParts(s, style);
-  if (s.bathFixture) return bathroomParts(s, style);
+  if (s.footprint.length === 4 && parts.length) {
+    if (s.material === "mirror") return mirrorParts(s, style);
+    if (s.id.includes(":nightstand:")) return bedside(s, style);
+    if (s.id.includes(":bench:"))
+      return benchParts({ ...s, bench: true }, style);
+    if (s.id.includes(":chair:") && parts.length === 5) return stool(s, style);
+    if (s.id.includes(":chair:") && parts.length > 6)
+      return officeChair(s, style);
+    if (s.fitting === "COT") return cotParts(s, style);
+    if (s.fitting === "TV_STAND") return mediaParts(s, style);
+    if (["SHOE_BENCH", "HOOKS", "HEATER", "PLANTER"].includes(s.fitting))
+      return accessories(s, style);
+    if (["CABINET", "WALL_CABINET", "ISLAND"].includes(s.fitting))
+      return cabinetParts(s, style);
+    if (["DISHWASHER", "FRIDGE"].includes(s.fitting))
+      return applianceParts(s, style);
+  }
+  if (
+    s.bathFixture ||
+    ["BIDET", "TOILET", "BATHTUB", "SINK"].includes(s.fitting)
+  ) {
+    const result = bathroomParts(
+      s.bathFixture ? s : { ...s, bathFixture: s.fitting },
+      style,
+    );
+    return result === parts ? fixtureTrim(s, style) : result;
+  }
   const deco = style === "Art Deco",
     country = style === "Country";
   if (
@@ -203,7 +244,7 @@ export function furnitureParts(s, style) {
             material: deco ? "metal" : country ? "wood" : "dark",
           },
     );
-  return parts.flatMap((p) => {
+  const result = parts.flatMap((p) => {
     if (bed && p.material === "wood" && p.top - p.bottom > 600) {
       if (deco) return flutes({ ...p, material: "soft" }, 9, 65);
       if (country)
@@ -225,4 +266,13 @@ export function furnitureParts(s, style) {
     }
     return p;
   });
+  if (s.fitting === "BED" && s.footprint.length === 4)
+    return bedding(s, style, result);
+  if (
+    s.fitting === "SOFA" ||
+    s.fitting === "ARMCHAIR" ||
+    s.id.includes(":wing:")
+  )
+    return seating(s, style, result);
+  return result;
 }
