@@ -285,7 +285,8 @@
     }
     #message {
       position: fixed;
-      top: 155px;
+      top: var(--bar-edge, 155px);
+      pointer-events: none;
       left: 50%;
       transform: translateX(-50%);
       background: var(--color-graphite);
