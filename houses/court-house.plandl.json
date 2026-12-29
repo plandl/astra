@@ -976,7 +976,8 @@
         "wall": "left",
         "offset": 1900,
         "padding": 100,
-        "width": 850
+        "width": 850,
+        "rotate": 270
       },
       "table": {
         "wall": "left",
@@ -990,7 +991,8 @@
         "wall": "left",
         "offset": 4050,
         "padding": 100,
-        "width": 850
+        "width": 850,
+        "rotate": 90
       },
       "plant:1": {
         "wall": "right",

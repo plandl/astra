@@ -852,7 +852,8 @@
         "wall": "left",
         "offset": 800,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 270
       },
       "table:1": {
         "wall": "left",
@@ -866,13 +867,15 @@
         "wall": "left",
         "offset": 2950,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 90
       },
       "armchair:2": {
         "wall": "left",
         "offset": 6800,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 270
       },
       "table:2": {
         "wall": "left",
@@ -886,7 +889,8 @@
         "wall": "left",
         "offset": 8950,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 90
       },
       "planter:1": {
         "wall": "top",
@@ -953,7 +957,8 @@
         "wall": "right",
         "offset": 800,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 90
       },
       "table": {
         "wall": "right",
@@ -967,7 +972,8 @@
         "wall": "right",
         "offset": 2950,
         "padding": 60,
-        "width": 850
+        "width": 850,
+        "rotate": 270
       },
       "plant:1": {
         "wall": "left",
