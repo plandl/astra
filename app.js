@@ -1,4 +1,5 @@
 import { edgePicker } from "./engine/edge-picker.js";
+import { sunsetClock } from "./engine/coastal-sunset.js";
 import { activityIndicator, afterPaint } from "./engine/activity.js";
 import { withScenery } from "./engine/edge-options.js";
 import { catalog, houseSource } from "./houses.js";
@@ -73,7 +74,7 @@ function gallerySource(state, plot) {
 }
 let onPlot = query.has("plot")
   ? query.get("plot") !== "0"
-  : ["christmas", "mountains", "beach", "shrubs"].includes(review);
+  : ["christmas", "mountains", "beach", "sunset", "shrubs"].includes(review);
 const source =
   custom ??
   (example
@@ -421,6 +422,11 @@ const openEdge = edgePicker(
 );
 
 const climate = conditions($(".plandl-sun-panel").astraClock);
+if (reviewHouse && review === "sunset" && onPlot)
+  climate.preview({
+    ...sunsetClock($(".plandl-sun-panel").astraClock.place()),
+    weather: "clear",
+  });
 // Footer rows change with the tour, the selected layer and the viewport.
 // Keep the floating tools clear even when a phone wraps the style choices.
 const footer = $("footer");
@@ -712,7 +718,7 @@ compare.onclick = async (event) => {
 };
 const reviewShot = reviewState(review, innerWidth / innerHeight);
 if (reviewShot) {
-  if (review === "mountains" || review === "beach" || review === "shrubs") {
+  if (["mountains", "beach", "sunset", "shrubs"].includes(review)) {
     // Fit the horizontal subject between the controls in portrait, too.
     const aspect = innerWidth / innerHeight;
     const { camera } = reviewShot;

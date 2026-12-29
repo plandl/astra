@@ -3,6 +3,7 @@ import { neighbourhood } from "./neighbourhood/index.js";
 import { frontage } from "./neighbourhood/street.js";
 import { weather as seasonalEffects } from "./phenology.js";
 import { Weather, weatherLight, weatherSun } from "./weather.js";
+import { coastLight, sunsetSky } from "./coastal-sunset.js";
 import { shelterVaults } from "./vaults.js";
 import { prepareLens } from "./miniature-lens.js";
 import { miniatureCamera, stageMiniature } from "./miniature.js";
@@ -124,8 +125,9 @@ export class Studio extends Interaction {
     // Compress solar scattering before bloom, preserving a blue horizon.
     const dome = this.sky.mesh.material;
     dome.uniforms.midnightMix = { value: 0 };
+    dome.uniforms.coastSun = { value: new T.Vector4(0, 0, 1, 0) };
     dome.fragmentShader =
-      "uniform float midnightMix;\n" +
+      "uniform float midnightMix; uniform vec4 coastSun;\n" +
       dome.fragmentShader.replace(
         "gl_FragColor = vec4( sky, 1.0 );",
         `
@@ -137,7 +139,8 @@ export class Studio extends Interaction {
       vec3 midnight=mix(vec3(.026,.055,.132),vec3(.002,.006,.032),smoothstep(.0,.55,direction.y));
       midnight+=spark*smoothstep(.02,.26,direction.y)*.85;
       sky=mix(sky,midnight,midnightMix);
-      gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);`,
+      gl_FragColor=vec4(mix(skyDay,sky,nightFade),1.0);
+      ${sunsetSky}`,
       );
     this.porches = [];
     this.weather = new Weather(this);
@@ -647,6 +650,15 @@ export class Studio extends Interaction {
     const cold = this.season.cold;
     this.sky.setHaze(cold);
     this.sky.update(v, sun.altitude, sky.background);
+    const beach = this.context?.beach;
+    const coastalSun = this.sky.mesh.material.uniforms.coastSun.value;
+    coastalSun.set(
+      v.x,
+      v.y,
+      v.z,
+      roof && beach ? coastLight(sun.altitude, this.weather.mode) : 0,
+    );
+    if (beach) beach.material.userData.coastSun.value.copy(coastalSun);
     this.sky.mesh.material.uniforms.midnightMix.value = T.MathUtils.smoothstep(
       -sun.altitude,
       4,

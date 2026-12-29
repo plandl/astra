@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PerspectiveCamera } from "three";
 import { resolveSource } from "@plandl/core";
+import { sunPosition, sunVector } from "@plandl/3d";
+import { coastLight, sunsetClock } from "./engine/coastal-sunset.js";
+import { reviews, reviewState } from "./review.js";
 import { beach, coastField } from "./engine/beach.js";
 import { frame } from "./engine/plot-trees.js";
 import {
@@ -14,6 +17,43 @@ import { disposeScenery } from "./engine/surroundings.js";
 import { sites } from "./gallery-sites.js";
 
 const source = JSON.stringify(sites["sky-terrace"]);
+
+test("three beaches and three mountain views sit opposite the road", () => {
+  const rear = [];
+  for (const site of Object.values(sites)) {
+    const { plot } = resolveSource(JSON.stringify(site)).plan;
+    const edges = plot.edges.map((e) => e.beyond);
+    assert.deepEqual(edges, ["ROAD", "NEIGHBOUR", edges[2], "NEIGHBOUR"]);
+    rear.push(edges[2]);
+  }
+  for (const type of ["BEACH", "CLIFF"])
+    assert.equal(rear.filter((edge) => edge === type).length, 3);
+});
+
+test("sunset preview faces a low setting sun across the real rear beach", () => {
+  const site = sites[reviews.sunset[0]];
+  const { plot } = resolveSource(JSON.stringify(site)).plan;
+  assert.equal(plot.edges[2].beyond, "BEACH");
+  const place = { latitude: 51.507, longitude: -0.128, utcOffset: 0 };
+  const time = sunsetClock(place);
+  const sun = sunPosition({ ...place, ...time });
+  assert.ok(sun.altitude > 0 && sun.altitude < 4);
+  assert.ok(
+    sunPosition({ ...place, ...time, minutes: time.minutes + 30 }).altitude < 0,
+  );
+  const v = sunVector(sun, site["plot:Garden"].north);
+  const { position, target } = reviewState("sunset").camera;
+  const dx = target.x - position.x,
+    dy = target.y - position.y;
+  assert.ok((dx * v.x + dy * v.y) / Math.hypot(dx, dy) > 0.95 && v.y > 0);
+  assert.equal(coastLight(sun.altitude, "clear"), 1);
+  for (const weather of ["storm", "rain", "fog"])
+    assert.equal(coastLight(sun.altitude, weather), 0);
+  for (const alt of [-12, 25]) assert.equal(coastLight(alt, "clear"), 0);
+  for (const alt of [-6, 9])
+    assert.ok(coastLight(alt, "clear") > 0 && coastLight(alt, "clear") < 1);
+});
+
 function coast(changes) {
   const { plan } = resolveSource(withScenery(source, new Map(changes)));
   assert.deepEqual(
@@ -112,6 +152,7 @@ test("surf follows the existing wave clock and can idle when looking inland", ()
   const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
   mesh.material.onBeforeCompile(shader);
   assert.equal(shader.uniforms.surfTime, clock);
+  assert.equal(shader.uniforms.coastSun, mesh.material.userData.coastSun);
   const camera = new PerspectiveCamera(55, 1, 0.1, 500);
   camera.up.set(0, 0, 1);
   camera.position.set(12, 21, 6);

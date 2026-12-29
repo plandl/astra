@@ -29,7 +29,7 @@
     "fence:2": {
       "edge": 3,
       "type": "open",
-      "beyond": "field"
+      "beyond": "beach"
     },
     "gate:Front": {
       "edge": 1,

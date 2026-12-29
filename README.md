@@ -111,6 +111,8 @@ Astra fits the surroundings to each side of a polygonal plot, including angled b
 
 **Beach** uses `"beyond":"beach"` on the plot or a single fence. [Preview the shoreline at Sky Terrace](https://plandl.org/astra/?review=beach&plot=1). The tide line moves gently across wet sand. Selecting adjacent sides creates a continuous shore. The property and its access paths stay in place.
 
+Glassfront House, Atrium House and Three Wings have a beach behind the garden. [Watch the sunset at Atrium House](https://plandl.org/astra/?review=sunset) and move the clock in **Time & Weather** to follow the reflections across the waves. A clear sky brings out the colours at sunrise and sunset. Barn Loft, Sky Terrace and Timber Hearth face mountains across the back fence.
+
 **Mountains** uses the PlanDL fence setting `"beyond": "cliff"`. Try [the mountain view at Sky Terrace](https://plandl.org/astra/?review=mountains&plot=1&style=Country). Outside the fence the land slopes down about three metres into a wooded hollow. The house, paths and garden stay level. **Basic** and 2D use a stone strip. Until [the PlanDL change](https://github.com/plandl/plandl/issues/18) ships, the install script backports the enum and material mappings to the three pinned 0.15.4 packages in this project's `node_modules`. If you disabled install scripts, run `node cliff-compat.mjs` before building.
 
 For a projecting living room, open the [three-gable example](https://plandl.org/astra/?review=house-plan-541&style=Country). The [roof notes](CROSS-GABLES.md) explain how to choose the end walls. Gutters follow the low eaves, with outlets where a post or uninterrupted exterior wall supports the downpipe.
