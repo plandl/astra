@@ -50,6 +50,15 @@ export const reviews = {
     undefined,
     61,
   ],
+  "lodge-terrace": [
+    "library-lodge",
+    [11690, -3250, 1540],
+    [11750, 535, 680],
+    "outside",
+    undefined,
+    47,
+    { frontage: true },
+  ],
   "turret-house": [
     "turret-house",
     [24400, -19300, 2650],

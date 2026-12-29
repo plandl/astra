@@ -4,13 +4,15 @@
 
 [Watch a house take shape and start the guided tour](https://plandl.org/astra/?demo=build&style=Art+Deco) · [Open the floor plan](https://plandl.org/astra/)
 
-Explore ten PlanDL houses, from a 56 m² cottage to a 243 m² home with three wings. Start with the floor plan, watch the house take shape and walk through it in Modern, Art Deco or Country style.
+PlanDL Astra turns a [PlanDL floor plan](https://plandl.org/docs/language/) into a furnished house you can walk through in your browser. PlanDL describes rooms, openings, furniture and the plot in a JSON file. Open your own file or explore ten houses, from a 56 m² cottage to a 243 m² home with three wings.
+
+Choose **Basic** or **Astra** in the upper right to compare the same view. In Astra, switch between Modern, Art Deco and Country. Try the [Library Lodge terrace](https://plandl.org/astra/?review=lodge-terrace) to see how the finishes and upholstery change while the two armchairs stay facing each other across the coffee table.
 
 [Explore Turret House](https://plandl.org/astra/?review=turret-house&style=Country) or open its [PlanDL file](examples/turret-house.plandl.json). Its two floors, bay, porch, stairs and gables use standard PlanDL geometry. The square corner is part of the upper landing. The reference photo’s raised tower and round windows are omitted.
 
 ## Run locally
 
-Use Node.js 26 and a browser with WebGL 2.
+Use Node.js 26.13 or later in the 26.x series and a browser with WebGL 2. The viewer runs locally without a Codex login, API key or model credits.
 
 ```sh
 git clone https://github.com/plandl/astra.git
@@ -19,28 +21,42 @@ npm ci
 npm start
 ```
 
-Open [the local viewer](http://127.0.0.1:4317/astra/). Restart the server after changing source files because it bundles the app on startup. Run `npm test` for offline checks.
+Open [the local viewer](http://127.0.0.1:4317/astra/). The server listens on loopback and bundles the app on startup. Restart it after changing source files.
 
-### Preview the attic and stairs
+Run `npm test` for offline checks. The lockfile pins the PlanDL packages to 0.15.4. That setup runs the ten gallery houses and skips the attic checks. The [install script](cliff-compat.mjs) adds support for beach and cliff boundaries to the installed compiler, SVG and 3D packages. If you disabled install scripts, run `node cliff-compat.mjs` before building.
 
-The [studio example](examples/attic-stairs.plandl.json) uses the language changes in [PlanDL issue 19](https://github.com/plandl/plandl/issues/19). Until the matching packages ship, build the local compiler and renderer branches, then use the following commands after `npm ci`. The last step copies their distributions into Astra's installed packages. Run `npm ci` again to restore the released packages.
+### Include the attic and exterior spiral stairs
+
+The hosted viewer includes the [attic studio](https://plandl.org/astra/?review=attic-stairs) and its [PlanDL file](examples/attic-stairs.plandl.json). To reproduce that build and run the full test suite, use the compiler and renderer revisions below. Astra uses internal viewer hooks that changed in PlanDL 0.16.0.
+
+Run these commands from `astra` after `npm ci`. They create two sibling directories, `../astra-core` and `../astra-render`.
 
 ```sh
-npm --prefix ../plandl run build
-(cd ../plandl-render && npm run try -- ../plandl && npm run build)
-npm run try -- ../plandl ../plandl-render
+git clone https://github.com/plandl/plandl.git ../astra-core
+git -C ../astra-core checkout --detach dd9afec2bffc2426185bdbf8ecc3199d8e9ffe47
+npm --prefix ../astra-core ci
+npm --prefix ../astra-core run build
+
+git clone https://github.com/plandl/plandl-render.git ../astra-render
+git -C ../astra-render checkout --detach a5c74b2c7a68aaa941462480ec765a45f716dfb3
+npm --prefix ../astra-render ci
+(cd ../astra-render && npm run try -- ../astra-core && npm run build)
+npm run try -- ../astra-core ../astra-render
+npm test
 npm start
 ```
+
+The last `npm run try` copies the compiled packages into Astra's `node_modules`. Run `npm ci` in Astra to restore the locked versions.
 
 Switch Basic and Astra in the [garden view](http://127.0.0.1:4317/astra/?review=attic-stairs). The [office window](http://127.0.0.1:4317/astra/?review=attic-office) spans the ridge. The [landing side](http://127.0.0.1:4317/astra/?review=attic-landing) has two trapezoidal windows. The [floor plan](http://127.0.0.1:4317/astra/?example=attic-stairs) marks 2 m of clear height with dashed lines.
 
 For angled windows with `"curtains":true`, Astra fits rotating vertical blinds in Modern and tied curtains in Art Deco and Country. Click the glass, slats or cloth to open or close each window's treatment. Changing style preserves the current position.
 
+### Build the static viewer
+
 Run `npm run build` for a static `dist/astra/` directory. Serve it at `/astra/` with a trailing slash redirect from `/astra` preserving the query string. The logo, design tokens and licensed fonts come from the plandl.org site.
 
 For a plandl.org release, set `UMAMI_WEBSITE_ID` to the site's public `params.umami.websiteID` when running `npm run build`. The counter loads from `/u/script.js` on plandl.org and respects Do Not Track. Local previews and builds without the ID omit it.
-
-The server listens on loopback. Voice input and live code generation are inactive. The viewer needs no Codex login, API key or model credits.
 
 ## House gallery
 
@@ -73,7 +89,7 @@ Each gallery house has eight prebuilt placements on one fixed site. The gates, r
 
 ## Demos
 
-The [Demos menu](showcase.js) opens one presentation at a time. Use the close button or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
+The **Demos** menu opens one presentation at a time. Use **Back**, **Exit** or Escape to return to exploration. Style controls remain available in 3D. During assembly, finish changes appear immediately and style-specific furniture geometry updates at the end of the animation.
 
 - **Paper to house** plays straight through as the walls fold up, furniture arrives, storeys stack and the garden grows. **3D Build** follows the same sequence and automatically starts the room tour. Playback controls appear only when the tour begins.
 - **Guided tour** flies over the roof and enters through the front door. It shows the main living room, kitchen, terrace and bedrooms when available. Halls can connect the stops. Bathrooms, storage and utility spaces stay off the itinerary. Steer to explore freely. **Continue** returns to the point where you interrupted the tour. **Exit** leaves you in control at your current position. Switching **Plot** keeps the tour in its current room and preserves pause or playback.
@@ -91,7 +107,7 @@ Choose **Walk** during Fog, Rain, Storm or Snow to enter the house in the same w
 
 The browser remembers your chosen date, time and weather across houses and visits. Adjust a slider or pause playback to keep that moment. Automatic demo playback and weather previews leave saved choices alone. **Reset** (the circular arrow on phones) restores 21 March at 14:00 and clear skies, keeping the location and north direction. On mobile the 3D view follows the space between the toolbar and the bottom controls as the panel opens or closes.
 
-Try [Barn Loft in Art Deco on its plot](http://127.0.0.1:4317/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](http://127.0.0.1:4317/astra/?house=three-wings&style=Country&demo=miniature).
+Try [Barn Loft in Art Deco on its plot](https://plandl.org/astra/?house=barn-loft&plot=1&style=Art+Deco&view=outside) or [the Three Wings scale model](https://plandl.org/astra/?house=three-wings&style=Country&demo=miniature).
 
 ## Explore the house
 
@@ -113,7 +129,7 @@ Astra fits the surroundings to each side of a polygonal plot, including angled b
 
 Glassfront House, Atrium House and Three Wings have a beach behind the garden. [Watch the sunset at Atrium House](https://plandl.org/astra/?review=sunset) and move the clock in **Time & Weather** to follow the reflections across the waves. A clear sky brings out the colours at sunrise and sunset. Barn Loft, Sky Terrace and Timber Hearth face mountains across the back fence.
 
-**Mountains** uses the PlanDL fence setting `"beyond": "cliff"`. Try [the mountain view at Sky Terrace](https://plandl.org/astra/?review=mountains&plot=1&style=Country). Outside the fence the land slopes down about three metres into a wooded hollow. The house, paths and garden stay level. **Basic** and 2D use a stone strip. Until [the PlanDL change](https://github.com/plandl/plandl/issues/18) ships, the install script backports the enum and material mappings to the three pinned 0.15.4 packages in this project's `node_modules`. If you disabled install scripts, run `node cliff-compat.mjs` before building.
+**Mountains** uses the PlanDL fence setting `"beyond": "cliff"`. Try [the mountain view at Sky Terrace](https://plandl.org/astra/?review=mountains&plot=1&style=Country). Outside the fence the land slopes down about three metres into a wooded hollow. The house, paths and garden stay level. **Basic** and 2D use a stone strip.
 
 For a projecting living room, open the [three-gable example](https://plandl.org/astra/?review=house-plan-541&style=Country). The [roof notes](CROSS-GABLES.md) explain how to choose the end walls. Gutters follow the low eaves, with outlets where a post or uninterrupted exterior wall supports the downpipe.
 
@@ -153,6 +169,6 @@ Switch from **Rain** to **Clear** to see reflections linger in the low spots as 
 
 ## Renderer
 
-[Studio](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. Window treatments, entrance canopies, dining rugs and prints adapt to the resolved geometry. Plans without plots get a planted garden and approach paving.
+[Astra](engine/renderer.js) implements the 3D interface loaded by PlanDL's viewer. It batches geometry by finish, storey and assembly phase. The [animation](engine/assembly.js) uses the positions of storeys on the SVG drawing and transforms the 3D groups. [Styles](engine/styles.js) provide procedural surface textures and [ornaments](engine/ornaments.js) add instanced architectural details. Window treatments, entrance canopies, dining rugs and prints adapt to the resolved geometry. Plans without plots get a planted garden and approach paving.
 
-The compiler, 2D drawing, toolbar, geometry primitives, sky and seasonal helpers come from [PlanDL](https://github.com/plandl/plandl). [Interaction](engine/interaction.js) and the base [material catalogue](engine/catalog.js) adapt MIT-licensed PlanDL 0.15.3 code for camera movement, picking, collisions, doors, mirrors, lamps and fireplaces. Use the locked dependencies because the engine imports some internal helpers. The stock 3D viewer is used for the comparison page.
+The [PlanDL compiler](https://github.com/plandl/plandl) resolves the plan. [PlanDL Render](https://github.com/plandl/plandl-render) provides the 2D drawing, toolbar, Basic renderer, geometry primitives, sky and seasonal helpers. [Interaction](engine/interaction.js) and the base [material catalogue](engine/catalog.js) adapt MIT-licensed PlanDL 0.15.3 code for camera movement, picking, collisions, doors, mirrors, lamps and fireplaces.

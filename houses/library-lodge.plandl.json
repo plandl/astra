@@ -734,7 +734,8 @@
           "wall": "bottom",
           "offset": 500,
           "padding": 60,
-          "width": 850
+          "width": 850,
+          "rotate": 90
         },
         "table": {
           "wall": "bottom",
@@ -748,7 +749,8 @@
           "wall": "bottom",
           "offset": 2650,
           "padding": 60,
-          "width": 850
+          "width": 850,
+          "rotate": 270
         },
         "planter:1": {
           "wall": "left",
