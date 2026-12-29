@@ -353,6 +353,8 @@ const handle = mountViewer(root, {
 // Astra's header, footer, dialogs and scene share the viewport. The stock
 // toggle normally enlarges only the drawing inside an article.
 const fullscreen = new FullscreenToggle(document.documentElement, () => {
+  // The toolbar can move without resizing when full screen changes.
+  fitControls();
   if (viewer?.isWalking) viewer.canvas.focus({ preventScroll: true });
 });
 $(".plandl-tools").append(fullscreen.button());
@@ -439,7 +441,7 @@ function fitControls() {
   const bar = toolbar.getBoundingClientRect();
   const space = box.width && box.left < 186 ? innerHeight - box.top + 10 : 18;
   root.style.setProperty("--tool-inset", Math.ceil(space) + "px");
-  root.style.setProperty("--bar-edge", Math.ceil(bar.bottom) + 10 + "px");
+  document.body.style.setProperty("--bar-edge", Math.ceil(bar.bottom) + 10 + "px");
   const view =
     stage.dataset.stageMode === "3d" ? comparison?.active : undefined;
   // Exploded view fits the separated storeys to its own controls.

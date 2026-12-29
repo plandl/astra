@@ -228,7 +228,7 @@ body:not(.basic)
   grid-template-rows: repeat(4, auto);
   grid-auto-flow: column;
   width: min(430px, 94vw);
-  max-height: calc(100dvh - 90px);
+  max-height: calc(100dvh - 90px - var(--fullscreen-inset, 0px));
   overflow: auto;
   gap: 3px;
   padding: 9px;
@@ -398,6 +398,42 @@ header:has(details[open]) .tools {
   .plandl-view-caption {
     top: 58px;
     max-width: 96%;
+  }
+}
+/* The browser can intercept pointer input at the top of a full screen
+   even when its own controls are invisible. Leave that strip to it. */
+html.plandl-stage-full {
+  --fullscreen-inset: env(safe-area-inset-top, 0px);
+}
+@media (pointer: fine) {
+  html.plandl-stage-full {
+    --fullscreen-inset: max(env(safe-area-inset-top, 0px), clamp(40px, 7vh, 64px));
+  }
+}
+html.plandl-stage-full :is(header, .plandl-view-caption) {
+  margin-top: var(--fullscreen-inset);
+}
+/* On a shared row only the two visible panels need a hit area. Keep the
+   middle of the row clear for the viewer toolbar and its menus. */
+@media (min-width: 1150px) {
+  html.plandl-stage-full header {
+    display: contents;
+  }
+  html.plandl-stage-full header > .panel {
+    position: fixed;
+    top: calc(var(--fullscreen-inset) + 14px);
+    z-index: 7;
+  }
+  html.plandl-stage-full .brand {
+    left: 18px;
+  }
+  html.plandl-stage-full .tools {
+    right: 18px;
+  }
+  @media (max-height: 580px) {
+    html.plandl-stage-full header > .panel {
+      top: calc(var(--fullscreen-inset) + 8px);
+    }
   }
 }
 #scene .plandl-zoom,
