@@ -1,6 +1,7 @@
 import * as T from "three";
 import { neighbourhoodLayout } from "./neighbourhood/layout.js";
 import { grassTuft } from "./groundcover.js";
+import { sunsetWater } from "./coastal-sunset.js";
 
 const { smoothstep, lerp } = T.MathUtils;
 const fields = new WeakMap();
@@ -115,9 +116,11 @@ function shoreMaterial(clock) {
   const material = new T.MeshStandardMaterial({ roughness: 0.89 });
   const snow = { value: 0 };
   material.userData.snow = snow;
+  material.userData.coastSun = { value: new T.Vector4(0, 0, 1, 0) };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.surfTime = clock;
     shader.uniforms.shoreSnow = snow;
+    shader.uniforms.coastSun = material.userData.coastSun;
     shader.vertexShader =
       `
       attribute float coast;
@@ -138,6 +141,7 @@ function shoreMaterial(clock) {
       varying vec3 shore;
       uniform float surfTime;
       uniform float shoreSnow;
+      uniform vec4 coastSun;
       float grain(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
         q += dot(q,q.yzx+33.33);
@@ -197,6 +201,18 @@ function shoreMaterial(clock) {
       normal = normalize(normal + mat3(viewMatrix)*vec3(chop*.36*sea,0.));
       float fresnel = pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
       diffuseColor.rgb += sea*fresnel*vec3(.19,.24,.31);
+    `,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          sunsetWater + "\n#include <opaque_fragment>",
+        )
+        .replace(
+          "#include <fog_fragment>",
+          `
+      vec3 seaColour = gl_FragColor.rgb;
+      #include <fog_fragment>
+      gl_FragColor.rgb = mix(gl_FragColor.rgb,seaColour,.91*coastSun.w*sea);
     `,
         );
   };

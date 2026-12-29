@@ -35,6 +35,9 @@ test("Astra remembers the chosen clock and weather, independently of demo frames
   clock.set({ dayOfYear: 15, minutes: 360 });
   first.save({ weather: "rain" });
   assert.deepEqual(clock.selected, { ...evening, weather: "rain" });
+  first.preview({ dayOfYear: 315, minutes: 953, weather: "clear" });
+  assert.equal(first.weather, "clear");
+  assert.deepEqual(clock.read(), { dayOfYear: 315, minutes: 953 });
   const next = panel();
   const second = conditions(next, () => store);
   assert.deepEqual(next.read(), evening);

@@ -77,6 +77,14 @@ export const reviews = {
     38,
     { frontage: true },
   ],
+  sunset: [
+    "atrium-house",
+    [625, 21450, 5350],
+    [20400, 47600, 2750],
+    "outside",
+    undefined,
+    48,
+  ],
   beach: [
     "sky-terrace",
     [5050, 17300, 10000],

@@ -31,6 +31,11 @@ export function conditions(clock, storage = viewerStorage) {
     get weather() {
       return choice.weather;
     },
+    preview(value) {
+      choice = value;
+      clock.selected = value;
+      clock.set(value);
+    },
     save(patch) {
       choice = { ...choice, ...patch };
       clock.selected = choice;
