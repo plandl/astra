@@ -30,12 +30,13 @@
     }
     body {
       margin: 0;
+      --credit-height: calc(24px + env(safe-area-inset-bottom, 0px));
       background: var(--color-paper);
       color: var(--color-ink);
       font: var(--text-sm) var(--font-body);
       -webkit-font-smoothing: antialiased;
     }
-    :is(button, select):focus-visible {
+    :is(button, select, .project-credit):focus-visible {
       outline: 2px solid var(--color-focus);
       outline-offset: 2px;
     }
@@ -136,11 +137,41 @@
     }
     footer {
       left: 50%;
-      bottom: max(23px, env(safe-area-inset-bottom));
+      bottom: calc(var(--credit-height) + 6px);
       transform: translateX(-50%);
       width: max-content;
       max-width: 96%;
       justify-content: center;
+    }
+    .project-credit {
+      position: fixed;
+      z-index: 4;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      height: var(--credit-height);
+      padding: 0 10px env(safe-area-inset-bottom, 0px);
+      border-radius: 7px 7px 0 0;
+      background: color-mix(in srgb, var(--color-plate) 94%, transparent);
+      color: var(--color-ink-2);
+      box-shadow: 0 0 0 1px var(--color-rule);
+      font: 400 12px/1.2 var(--font-body);
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .project-credit strong {
+      font-weight: 600;
+    }
+    .project-credit svg,
+    .project-credit:is(:hover, :focus-visible) {
+      color: var(--color-accent-deep);
+    }
+    .project-credit:is(:hover, :focus-visible) span {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
     .styles button {
       border: 1px solid transparent;
@@ -333,7 +364,6 @@
     @media (max-width: 615px) {
       footer {
         flex-direction: column-reverse;
-        bottom: 10px;
         gap: 6px;
       }
       #build {
@@ -369,9 +399,6 @@
     @media (max-height: 580px) {
       #scene .plandl-drawing {
         padding: 70px 3vw;
-      }
-      footer {
-        bottom: 6px;
       }
       .plandl-view-caption {
         top: 8px;
@@ -645,5 +672,11 @@
     </div>
     <button id="build">3D Build <span>↗</span></button>
   </footer>
+  <a class="project-credit" href="https://plandl.org/" target="_blank" rel="noopener">
+    <span>built with <strong>GPT-6.3 Astra</strong> and <strong>PlanDL</strong></span>
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 9.5 9.5 2.5M3.5 2.5h6v6"/>
+    </svg>
+  </a>
   <script async src="./app.js"></script>
 </html>

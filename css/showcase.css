@@ -435,6 +435,12 @@ html.plandl-stage-full :is(header, .plandl-view-caption) {
 body.exploded #scene :is(.plandl-zoom, .plandl-north) {
   bottom: var(--tool-inset, 22px);
 }
+@media (max-width: 365px) {
+  /* Basic has no footer to lift the compass above the credit. */
+  #scene .plandl-north {
+    bottom: max(var(--tool-inset, 22px), var(--credit-height) + 6px);
+  }
+}
 #scene .plandl-hint {
   top: var(--bar-edge, 135px);
 }
@@ -557,7 +563,6 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    bottom: max(8px, env(safe-area-inset-bottom));
     width: min(94vw, 420px);
     padding: 4px;
     background: var(--color-plate);
