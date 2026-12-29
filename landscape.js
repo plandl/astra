@@ -3,6 +3,7 @@ import { borderFlower } from "./engine/flowers.js";
 import { borderShrub } from "./engine/shrubs.js";
 import { grassTuft, seedLawn } from "./engine/groundcover.js";
 import { frame } from "./engine/plot-trees.js";
+import { coastField } from "./engine/beach.js";
 import { planting } from "./engine/plotless.js";
 import {
   BoxGeometry,
@@ -159,6 +160,7 @@ export function landscape(viewer) {
   if (plot) {
     // Keep the simple pines well behind the detailed trees and neighbours.
     const cliffs = plot.edges.filter((e) => e.beyond === "CLIFF").map(frame);
+    const coast = coastField(plot);
     const { minX, maxX, minY, maxY } = plot.bounds;
     const cx = (minX + maxX) / 2000,
       cy = (minY + maxY) / 2000;
@@ -169,6 +171,7 @@ export function landscape(viewer) {
       const x = cx + r * Math.cos(a),
         y = cy + r * Math.sin(a);
       if (
+        (coast && coast(x, y) > -2) ||
         cliffs.some(
           ({ edge: { inward, start } }) =>
             (x - start.x / 1000) * inward.x + (y - start.y / 1000) * inward.y <

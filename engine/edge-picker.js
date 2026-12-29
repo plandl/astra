@@ -19,6 +19,7 @@ export function edgePicker(root, plan, canEdit, changes, change) {
     FOREST: "M9 2 3 10h3l-4 7h14l-4-7h3Z M9 17v5 M16 5l5 8h-2l3 5h-4 M17 19v3",
     FIELD: "M2 14Q10 7 22 15 M3 20q6-6 13-8 M12 21q4-5 9-6 M13 8a3 3 0 1 1 6 0",
     CLIFF: "M1 20 10 4l6 10 3-5 4 11Z M6 11l4 2 3-3",
+    BEACH: "M5 13a7 7 0 0 1 14 0 M12 2v1 M3 6l1 1 M21 6l-1 1 M2 15q2.5-2 5 0t5 0t5 0t5 0 M2 20q2.5-2 5 0t5 0t5 0t5 0",
     ROAD: "M8 3 2 21 M16 3l6 18 M12 4v3m0 4v3m0 4v3",
     FOOTPATH:
       "M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M5 12l3-4 5 1 3 4h4 M12 9l-2 6 4 2 1 5 M10 15l-2 4-5 2",

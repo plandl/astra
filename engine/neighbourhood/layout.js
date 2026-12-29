@@ -19,6 +19,7 @@ const depths = {
   FOREST: 28000,
   NEIGHBOUR: gardenDepth * 1000,
   CLIFF: 39000,
+  BEACH: 32000,
 };
 const layouts = new WeakMap();
 export const atEdge = (edge, u, d) => ({

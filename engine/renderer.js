@@ -193,7 +193,7 @@ export class Studio extends Interaction {
             camera === this.camera &&
             mesh.material === this.materials.get("water")
           )
-            this.poolVisible = true;
+            this.waterVisible = true;
         };
       const plant = plants.length
         ? new PlantMesh(
@@ -278,7 +278,29 @@ export class Studio extends Interaction {
       );
     if (this.model && this.plan) {
       this.clearOrnaments();
-      this.context = surroundings(this.plan, name, this.model, this.region);
+      this.context = surroundings(
+        this.plan,
+        name,
+        this.model,
+        this.region,
+        this.materials.get("water").userData.waveTime,
+      );
+      const coast = this.context.beach;
+      if (coast)
+        coast.onAfterRender = (
+          _renderer,
+          _scene,
+          camera,
+          _geometry,
+          material,
+        ) => {
+          if (
+            camera === this.camera &&
+            material === coast.material &&
+            coast.surfVisible(camera)
+          )
+            this.waterVisible = true;
+        };
       this.trees = grove(this.model.trees ?? [], name);
       this.plantNear();
       this.scene.add(this.trees, this.context);
@@ -740,7 +762,7 @@ export class Studio extends Interaction {
     if (this.frame || this.closed) return;
     this.frame = requestAnimationFrame((now) => {
       this.frame = 0;
-      this.poolVisible = false;
+      this.waterVisible = false;
       const time = this.materials.get("water").userData.waveTime;
       if (!this.motion.matches) time.value = now / 1000;
       if (!this.assembly && !this.exploded && this.movingFurniture) {
@@ -790,7 +812,12 @@ export class Studio extends Interaction {
       this.afterFrame?.();
       if (
         animate &&
-        (rain || drifting || twinkle || this.poolVisible || active || street) &&
+        (rain ||
+          drifting ||
+          twinkle ||
+          this.waterVisible ||
+          active ||
+          street) &&
         !this.waveTimer
       ) {
         this.waveTimer = setTimeout(

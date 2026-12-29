@@ -804,6 +804,9 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
   min-height: 44px;
   border-color: var(--color-rule);
 }
+#edge-picker .edge-options button:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
 #edge-picker button:enabled:hover {
   background: #eaf3ff;
 }

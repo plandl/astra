@@ -6,6 +6,7 @@ export const scenery = {
   FOREST: "Forest",
   FIELD: "Field",
   CLIFF: "Mountains",
+  BEACH: "Beach",
   ROAD: "Road",
   FOOTPATH: "Footpath",
 };
