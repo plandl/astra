@@ -1,4 +1,6 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { spill, wallShadows } from "./wall-shadow.js";
 import { spaceContains } from "@plandl/core/geometry";
 import { roomLight } from "./day.js";
 import { vaultHeight, vaultPatch } from "./vaults.js";
@@ -41,7 +43,8 @@ export function layoutLights(plan, model, matrix) {
       const slope =
         type !== "BEDSIDE" && vaultPatch(model.vaults, room.name, at);
       const ridge = slope && vaultHeight(model.vaults, room.name, at);
-      let mount = ridge ? Math.max(ceiling, ridge / 1000) : ceiling;
+      let mount = slope?.attic ? ridge / 1000 : ridge ? Math.max(ceiling, ridge / 1000) : ceiling;
+      if (slope?.attic) point.z = Math.min(point.z, mount - drop);
       if (type !== "BEDSIDE") {
         for (let i = storey + 1; i < model.storeys.length; i++) {
           const level = model.storeys[i];
@@ -73,7 +76,7 @@ export function layoutLights(plan, model, matrix) {
         color,
         power,
         radius,
-        drop: drop + (mount - ceiling),
+        drop: drop + Math.max(0, mount - ceiling),
       });
     }
     const count = room.roomType === "LIVING" && maxX - minX > 6500 ? 2 : 1;
@@ -111,8 +114,8 @@ export function layoutLights(plan, model, matrix) {
   return lights;
 }
 
-// Evaluate diffuse light in plan coordinates. Each source is clipped to its room
-// and floor, including window recesses. Switching never recompiles a material.
+// Evaluate diffuse light in plan coordinates. The room rectangle bounds
+// the work while the visibility mask defines the actual illuminated area.
 export function lightingUniforms(materials) {
   const vectors = () => ({
     value: Array.from({ length: limit }, () => new T.Vector4()),
@@ -124,6 +127,7 @@ export function lightingUniforms(materials) {
     lampTint: vectors(),
     lampBox: vectors(),
     floorShadow: { value: null },
+    wallShadow: { value: null },
     windowGain: { value: 0 },
   };
   lightMaterials(materials, u);
@@ -171,33 +175,48 @@ export function lightMaterials(materials, u) {
       uniform int lampCount;
       uniform mat4 lampLocal;
       uniform vec4 lampPos[${limit}], lampTint[${limit}], lampBox[${limit}];
-      uniform sampler2D floorShadow;
+      uniform sampler2D floorShadow,wallShadow;
       ` +
         s.fragmentShader.replace(
           "#include <lights_fragment_end>",
           `#include <lights_fragment_end>
       vec3 rn=mat3(lampLocal)*inverseTransformDirection(normal,viewMatrix);
+      float cornerShade=0.;
+      const float spill=${spill.toFixed(2)};
       for(int i=0;i<lampCount;i++){
         vec4 p=lampPos[i], c=lampTint[i], b=lampBox[i];
         if(roomPoint.z<p.w-.015 || roomPoint.z>c.w+.02) continue;
         vec2 edge=min(roomPoint.xy-b.xz,b.yw-roomPoint.xy);
-        if(min(edge.x,edge.y)<-.025)continue;
+        float outsideRoom=max(-edge.x,-edge.y);
+        if(outsideRoom>=spill)continue;
+        vec2 cell=vec2(float(i%8),float(i/8));
+        // Offset the sample towards the visible side of a wall. This keeps
+        // the face itself lit without shining through to the opposite side.
+        vec2 atRoom=(roomPoint.xy+.04*rn.xy-b.xz+spill)/(b.yw-b.xz+2.*spill);
+        vec2 mask=texture2D(wallShadow,(cell+clamp(atRoom,.005,.995))/vec2(8.,4.)).rg;
+        float fade=1.-smoothstep(.06,spill,outsideRoom);
+        float floorEdge=1.-smoothstep(.02,.28,roomPoint.z-p.w);
+        float ceilingEdge=1.-smoothstep(.02,.18,c.w-roomPoint.z);
+        cornerShade=max(cornerShade,mask.y*fade*(.16+.44*floorEdge+.30*ceilingEdge));
+        if(mask.x<.001 || dot(c.rgb,c.rgb)<.00001)continue;
         vec3 d=p.xyz-roomPoint;
         float d2=dot(d,d);
         float nd=max(0.,dot(rn,d)*inversesqrt(d2+.001));
-          float falloff=(.17+.83*nd)/(1.12+d2);
+          float falloff=mask.x*fade*(.17+.83*nd)/(1.12+d2);
           falloff*=1.-.62*smoothstep(0.,.55,-d.z);
           ${
             floor
               ? `if(roomPoint.z<p.w+.02){
             vec2 uv=clamp((roomPoint.xy-b.xz)/(b.yw-b.xz),vec2(.005),vec2(.995));
-            vec2 cell=vec2(float(i%8),float(i/8));
-            falloff*=1.-.77*texture2D(floorShadow,(cell+uv)/vec2(8.,4.)).a;
+            float shadow=texture2D(floorShadow,(cell+uv)/vec2(8.,4.)).a;
+            falloff*=1.-.77*shadow*(1.-smoothstep(-.07,.14,outsideRoom));
           }`
               : ""
           }
           reflectedLight.directDiffuse+=diffuseColor.rgb*c.rgb*falloff;
-      }`,
+      }
+      reflectedLight.indirectDiffuse*=1.-cornerShade;
+      reflectedLight.directDiffuse*=1.-.42*cornerShade;`,
         );
     };
   }
@@ -212,7 +231,7 @@ export function buildFixtures(v, plan) {
     v.lamps = v.lamps.sort((a, b) => b.power - a.power).slice(0, limit);
   u.lampCount.value = v.lamps.length;
   for (const [i, l] of v.lamps.entries()) {
-    const { point, radius, drop } = l;
+    const { point, radius } = l;
     const group = (l.group = new T.Group());
     group.position.copy(point).applyMatrix4(frame);
     v.scene.add(group);
@@ -225,29 +244,6 @@ export function buildFixtures(v, plan) {
       metalness: 0.58,
       roughness: 0.36,
     }));
-    function cylinder(top, bottom, h, z, mat) {
-      const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, h, 32), mat);
-      mesh.rotation.x = Math.PI / 2;
-      mesh.position.z = z;
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      return mesh;
-    }
-    if (l.type === "BEDSIDE") {
-      cylinder(0.105, 0.13, 0.205, 0, shade);
-    } else {
-      const h = drop > 0.25 ? 0.16 : 0.08;
-      cylinder(radius * 0.92, radius, h, 0, shade);
-      cylinder(radius * 0.94, radius * 0.96, 0.036, h / 2, trim);
-      cylinder(radius * 0.76, radius * 0.76, 0.012, h / 2 + 0.019, shade);
-      const canopy = cylinder(0.075, 0.075, 0.042, drop - 0.02, trim);
-      if (l.slope) {
-        const normal = new T.Vector3(-l.slope.dx, -l.slope.dy, 1).normalize();
-        canopy.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
-        canopy.position.set(0, 0, drop).addScaledVector(normal, -0.02);
-      }
-      if (drop > h / 2 + 0.04) cylinder(0.009, 0.009, drop, drop / 2, trim);
-    }
     const grip = (l.grip = new T.Mesh(
       new T.SphereGeometry(radius + 0.085, 12, 8),
       v.gripMaterial,
@@ -257,6 +253,9 @@ export function buildFixtures(v, plan) {
     u.lampPos.value[i].set(point.x, point.y, point.z, l.floor);
     u.lampBox.value[i].copy(l.bounds);
   }
+  styleFixtures(v.lamps, v.styleName ?? "Modern");
+  u.wallShadow.value?.dispose();
+  u.wallShadow.value = wallShadows(v.model, v.lamps, v.doors);
   for (const patch of v.model.glows) {
     const window = v.model.solids.find((s) => s.id === patch.window);
     if (!window) continue;
@@ -283,6 +282,7 @@ export function buildFixtures(v, plan) {
 // Close-ups and flyovers can move indoors while Outside stays selected.
 // Check the camera on each draw, even when the weather has not changed.
 export function updateGlazing(v) {
+  v.lighting.wallShadow?.value?.updateDoors();
   const { x, y, z } = v.camera.position;
   const point = { x: x * 1000, y: y * 1000 };
   // Fade the exterior sky tint near a threshold, including a free camera
@@ -358,5 +358,84 @@ export function updateLights(v, dusk, cut, walking) {
     const level = 1 - Math.exp(-0.27 * flux);
     mesh.visible = level > 0;
     mesh.material.opacity = level * 0.75;
+  }
+}
+
+// Build separate diffuser and trim meshes so a switch only changes the
+// emissive material. The grip, ceiling anchor and lamp key stay in place.
+export function styleFixtures(lamps, style) {
+  for (const l of lamps) {
+    if (l.finish === style) continue;
+    l.finish = style;
+    const modern = style === "Modern",
+      deco = style === "Art Deco";
+    const bedside = l.type === "BEDSIDE";
+    const r = l.radius;
+    const h = bedside
+      ? 0.19
+      : Math.min(l.drop * 1.2, l.drop > 0.25 ? 0.18 : 0.083);
+    const shade = [],
+      trim = [];
+    function ring(parts, top, bottom, tall, z, n = 32) {
+      const geometry = new T.CylinderGeometry(top, bottom, tall, n)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, z);
+      parts.push(geometry);
+    }
+    if (modern) {
+      const t = h * (bedside ? 0.98 : 0.55);
+      ring(trim, r, r, t, 0);
+      ring(shade, r * 0.92, r * 0.9, t * 0.31, -t * 0.54);
+      ring(shade, r * 0.81, r * 0.83, t * 0.19, t * 0.51);
+    } else if (deco) {
+      // Stepped opal glass, bronze waist and a pendant finial.
+      for (let i = 0; i < 3; i++) {
+        const w = r * (1 - 0.19 * i);
+        const z = h * (0.26 - i * 0.32);
+        ring(shade, w, w * 0.86, h * 0.32, z, 12);
+        ring(trim, w * 1.01, w * 1.01, h * 0.058, z + h * 0.15, 12);
+      }
+      ring(trim, r * 0.24, r * 0.13, h * 0.16, -h * 0.58, 12);
+    } else {
+      // Flared shade with a rolled hem and a turned cap.
+      ring(shade, r * 0.43, r, h * 0.95, 0);
+      ring(trim, r * 1.01, r * 0.99, 0.012, -h * 0.46);
+      ring(trim, r * 0.48, r * 0.42, 0.017, h * 0.46);
+      ring(trim, r * 0.12, r * 0.22, 0.032, h * 0.56);
+    }
+    if (!bedside) {
+      const canopy = new T.CylinderGeometry(0.075, 0.075, 0.042, 24);
+      const normal = new T.Vector3(
+        -(l.slope?.dx ?? 0),
+        -(l.slope?.dy ?? 0),
+        1,
+      ).normalize();
+      canopy.applyQuaternion(
+        new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), normal),
+      );
+      canopy.translate(
+        -normal.x * 0.02,
+        -normal.y * 0.02,
+        l.drop - normal.z * 0.02,
+      );
+      trim.push(canopy);
+      if (l.drop > 0.04) ring(trim, 0.007, 0.007, l.drop, l.drop / 2, 12);
+    }
+    for (const [parts, mat] of [
+      [shade, l.shade],
+      [trim, l.trim],
+    ]) {
+      const geometry = mergeGeometries(parts);
+      for (const g of parts) g.dispose();
+      const old = l.group.children.find((m) => m.material === mat);
+      if (old) {
+        old.geometry.dispose();
+        old.geometry = geometry;
+      } else {
+        const mesh = new T.Mesh(geometry, mat);
+        mesh.receiveShadow = true;
+        l.group.add(mesh);
+      }
+    }
   }
 }

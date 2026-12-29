@@ -1,6 +1,7 @@
 import * as T from "three";
 import { lightMaterials } from "../lighting.js";
 import { designs } from "../styles.js";
+import { angledWindow } from "./angled-window.js";
 import { sleepingCat } from "./cat.js";
 import { coffee } from "./coffee.js";
 import { landscape, surface } from "./effects.js";
@@ -26,11 +27,13 @@ function heading(s) {
   return Math.atan2(b.x - a.x, a.y - b.y);
 }
 
-function curtain(s, fabric) {
+function curtain(s, fabric, rod) {
   const [a, b] = s.footprint;
   const w = Math.hypot(b.x - a.x, b.y - a.y) / 1000;
   const h = (s.top - s.bottom) / 1000;
-  const folds = Math.max(2, Math.round(w / 0.09));
+  const reach = rod ? center(rod).distanceTo(center(s, rod.top)) : w / 2;
+  const extension = Math.max(0, reach - w / 2);
+  const folds = Math.max(2, Math.min(14, Math.round((w + extension) / 0.18)));
   const across = folds * 12;
   const rows = 32;
   const geometry = new T.PlaneGeometry(1, 1, across, rows);
@@ -58,7 +61,7 @@ function curtain(s, fabric) {
     0
       ? side
       : -side;
-  function update(t) {
+  function update(t, amount = 0) {
     const breeze = t * 1.28 + phase;
     for (let j = 0; j <= rows; j++) {
       const v = j / rows,
@@ -69,7 +72,9 @@ function curtain(s, fabric) {
         const u = i / across,
           edge = 0.5 + sign * (u - 0.5);
         const fold = 2 * Math.PI * folds * u;
-        const x = w * (u - 0.5) + sign * edge * sway;
+        const x =
+          w * (u - 0.5) +
+          sign * edge * (sway * (1 - amount) + extension * amount);
         const y =
           0.039 * Math.sin(fold + 0.3 * v * Math.sin(wave + u)) -
           0.019 * v * (1 + Math.sin(wave + u * 3));
@@ -84,12 +89,13 @@ function curtain(s, fabric) {
       }
     }
     pos.needsUpdate = true;
+    geometry.boundingBox = null;
     geometry.computeVertexNormals();
   }
   update(0);
   geometry.computeBoundingSphere();
-  geometry.boundingSphere.radius += 0.12;
-  return { mesh, update };
+  geometry.boundingSphere.radius += 0.12 + extension;
+  return { mesh, update, extension };
 }
 
 // A soft contact patch also grounds small objects when screen AO is disabled.
@@ -121,13 +127,23 @@ function television(s) {
   const w = Math.hypot(b.x - a.x, b.y - a.y) / 1000;
   const h = (panel.top - panel.bottom) / 1000;
   if (Math.abs(w / h - 16 / 9) > 0.05) return;
-  const mesh = surface(w - 0.027, h - 0.027, landscape);
+  const mesh = surface(w - 0.016, h - 0.025, landscape);
+  const indicator = new T.Mesh(
+    new T.SphereGeometry(0.0022, 10, 6),
+    new T.MeshBasicMaterial({ color: 0xff491d }),
+  );
+  indicator.name = "Standby";
+  indicator.position.set(w * 0.43, -h / 2 + 0.0035, 0.003);
+  mesh.add(indicator);
   mesh.rotation.set(Math.PI / 2, 0, heading(s), "ZXY");
   mesh.position.copy(center(panel, (panel.bottom + panel.top) / 2));
   mesh.translateZ(Math.hypot(d.x - a.x, d.y - a.y) / 2000 + 0.001);
+  mesh.translateY(0.0045);
   return {
     mesh,
-    update(t) {
+    update(t, power = 0) {
+      indicator.visible = !power;
+      mesh.material.uniforms.power.value = power;
       mesh.material.uniforms.seconds.value = t;
     },
   };
@@ -152,7 +168,7 @@ function styledDetail(make) {
     for (const item of variants.values()) item.mesh.visible = item === current;
   }
   style("Modern");
-  return { mesh, style, update: (t) => current.update(t) };
+  return { mesh, style, update: (t, amount) => current.update(t, amount) };
 }
 
 export function inhabited(plan, model, lighting, fires = []) {
@@ -178,6 +194,16 @@ export function inhabited(plan, model, lighting, fires = []) {
       .filter((r) => ["LIVING", "KITCHEN"].includes(r.roomType))
       .map((r) => r.storey + "/" + r.name),
   );
+  const rods = new Map(
+    model.solids
+      .filter((s) => s.kind === "curtain" && s.id.endsWith(":rod"))
+      .map((s) => [s.id, s]),
+  );
+  const raked = new Map(
+    model.solids
+      .filter((s) => s.kind === "window" && s.surfaces)
+      .map((s) => [s.id.replace(/window@(\d+)$/, "curtains@$1:rod"), s]),
+  );
   const cats = new Set();
   function add(s, name, item, range) {
     if (!item) return;
@@ -188,11 +214,59 @@ export function inhabited(plan, model, lighting, fires = []) {
     const bounds = new T.Box3()
       .setFromObject(mesh)
       .getBoundingSphere(new T.Sphere());
-    bounds.radius += 0.12;
-    live.push({ mesh, update, style: item.style, range, bounds });
+    bounds.radius += 0.12 + (item.extension ?? 0);
+    const detail = {
+      mesh,
+      update,
+      style: item.style,
+      range,
+      bounds,
+      amount: 0,
+      target: 0,
+    };
+    const commands = {
+      Curtain: ["Draw curtains", "Open curtains"],
+      Television: ["Turn TV on", "Turn TV off"],
+      Coffee: ["Turn the cup", "Turn the cup back"],
+      "Sleeping cat": ["Pet the cat", "Pet the cat"],
+    }[name];
+    if (commands) {
+      if (name === "Curtain")
+        detail.rod = s.id.replace(/:(start|end)$/, ":rod");
+      detail.label = () =>
+        item.label?.(detail.target) ?? commands[detail.target];
+      detail.onDemand = !!item.onDemand;
+      detail.click = (instant = false) => {
+        if (detail.rod) {
+          const target = 1 - detail.target;
+          for (const other of live)
+            if (other.rod === detail.rod) {
+              other.target = target;
+              if (instant) other.update(elapsed, (other.amount = target));
+            }
+          return;
+        }
+        if (name === "Sleeping cat") {
+          detail.target = instant ? 1 - detail.target : 1;
+          detail.rest = instant ? undefined : elapsed + 1.75;
+        } else detail.target = 1 - detail.target;
+        if (instant || name === "Television") {
+          detail.amount = detail.target;
+          update(elapsed, detail.amount);
+        }
+      };
+    }
+    live.push(detail);
   }
   for (const s of model.solids) {
-    if (isDrape(s)) add(s, "Curtain", curtain(s, fabric), 9);
+    if (isDrape(s)) {
+      const rod = rods.get(s.id.replace(/:(start|end)$/, ":rod"));
+      const win = rod?.curtainTrack && raked.get(rod.id);
+      if (win) {
+        if (s.id.endsWith(":start"))
+          add(rod, "Curtain", angledWindow(win, rod, s.bottom, fabric), 9);
+      } else add(s, "Curtain", curtain(s, fabric, rod), 9);
+    }
     const f = furniture.get(s.id);
     if (!f || !s.parts?.length) continue;
     if (f.type === "TV_STAND" && s.footprint.length === 4)
@@ -257,9 +331,36 @@ export function inhabited(plan, model, lighting, fires = []) {
   }
   return {
     root,
+    pick(raycaster) {
+      if (!root.visible) return;
+      let nearest;
+      for (const item of live) {
+        if (
+          !item.click ||
+          !item.mesh.visible ||
+          !raycaster.ray.intersectsSphere(item.bounds)
+        )
+          continue;
+        const meshes = [];
+        item.mesh.traverseVisible((m) => {
+          if (m.isMesh && !m.material.transparent) meshes.push(m);
+        });
+        const hit = raycaster.intersectObjects(meshes, false)[0];
+        if (hit && (!nearest || nearest.distance > hit.distance))
+          nearest = {
+            distance: hit.distance,
+            label: item.label(),
+            click: item.click,
+          };
+      }
+      return nearest;
+    },
     style(name) {
       fabric.color.set(designs[name].colors.linen);
-      for (const item of live) item.style?.(name);
+      for (const item of live) {
+        item.style?.(name);
+        if (item.style) item.update(elapsed, item.amount);
+      }
     },
     show(cut) {
       for (const { mesh } of live) mesh.visible = mesh.userData.storey <= cut;
@@ -283,11 +384,30 @@ export function inhabited(plan, model, lighting, fires = []) {
       previous = now;
       elapsed += dt;
       let active = false;
-      for (const { mesh, range, update, bounds } of live) {
+      for (const detail of live) {
+        const { mesh, range, update, bounds } = detail;
+        if (elapsed >= detail.rest) {
+          detail.target = 0;
+          detail.rest = undefined;
+        }
+        if (detail.amount !== detail.target) {
+          detail.amount = T.MathUtils.damp(
+            detail.amount,
+            detail.target,
+            detail.rod ? 5 : 8,
+            dt,
+          );
+          if (Math.abs(detail.amount - detail.target) < 0.001)
+            detail.amount = detail.target;
+          update(elapsed, detail.amount);
+          active = true;
+        }
+        if (detail.onDemand || (mesh.name === "Television" && !detail.target))
+          continue;
         if (!mesh.visible || camera.position.distanceTo(mesh.position) > range)
           continue;
         if (!frustum.intersectsSphere(bounds)) continue;
-        update(elapsed);
+        update(elapsed, detail.amount);
         active = true;
       }
       for (const { flames, light, power } of fires) {
@@ -307,7 +427,10 @@ export function inhabited(plan, model, lighting, fires = []) {
     },
     dispose() {
       root.removeFromParent();
-      root.traverse((o) => o.geometry?.dispose());
+      root.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+      });
       for (const m of materials) m.dispose();
     },
   };

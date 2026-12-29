@@ -5,7 +5,10 @@ import * as T from "three";
 function effectMaterial(fragment) {
   const transparent = fragment === steam || fragment === fire;
   return new T.ShaderMaterial({
-    uniforms: { seconds: { value: 0 } },
+    uniforms: {
+      seconds: { value: 0 },
+      power: { value: fragment === landscape ? 0 : 1 },
+    },
     transparent,
     depthWrite: !transparent,
     side: fragment === steam ? T.DoubleSide : T.FrontSide,
@@ -25,7 +28,7 @@ function effectMaterial(fragment) {
       }`,
     fragmentShader: `
       varying vec2 st;
-      uniform float seconds;
+      uniform float seconds, power;
       float hash(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -39,6 +42,19 @@ function effectMaterial(fragment) {
       }
       ${fragment}
       void main(){
+        ${
+          fragment === landscape
+            ? `
+        // A dark pane still catches soft, oblique highlights. Skip the
+        // animated scene altogether when the set is in standby.
+        if (power < 0.5) {
+          float x = st.x + 0.32 * (1.0-st.y);
+          float glare = smoothstep(0.18,0.54,x)*(1.0-smoothstep(0.54,0.59,x))
+            + 0.65*smoothstep(0.6,0.68,x)*(1.0-smoothstep(0.68,0.71,x));
+          gl_FragColor=vec4(vec3(.005,.008,.013)*(.48+st.y+glare*(.2+st.y)),1.);
+        } else `
+            : ""
+        }
         gl_FragColor=paint(st,seconds);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

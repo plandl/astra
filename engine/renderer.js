@@ -6,13 +6,17 @@ import { Weather, weatherLight, weatherSun } from "./weather.js";
 import { shelterVaults } from "./vaults.js";
 import { prepareLens } from "./miniature-lens.js";
 import { miniatureCamera, stageMiniature } from "./miniature.js";
+import { isCarport } from "./roof-joinery.js";
+import { treeRegion } from "./tree-regions.js";
 import { grove } from "./trees.js";
+import { ravines } from "./terrain.js";
 import { surroundings, disposeScenery } from "./surroundings.js";
 import { siteFeatures } from "./site-features.js";
 import { sitePlan } from "./site-plan.js";
 import { interior } from "./interior.js";
 import { bathroomModel } from "./bathroom.js";
 import { diningDecor, diningModel } from "./dining.js";
+import { furnitureMotion } from "./furniture-motion.js";
 import { bakeShadows } from "./shadows.js";
 import {
   skyLight,
@@ -23,6 +27,7 @@ import {
 import {
   lightingUniforms,
   buildFixtures,
+  styleFixtures,
   updateGlazing,
   updateLights,
 } from "./lighting.js";
@@ -54,7 +59,6 @@ import { SkinLibrary } from "./skins.js";
 import { LOOKS, PLANT_ROLES, NO_SHADOW } from "./catalog.js";
 import { meshFor, batches, houseNames, isSiteObject } from "./geometry.js";
 import { film } from "./film.js";
-import { siteFrame } from "./site.js";
 import { ornaments } from "./ornaments.js";
 import { elevations, exteriorWindows, reveals } from "./details.js";
 import { landscape } from "../landscape.js";
@@ -171,7 +175,16 @@ export class Studio extends Interaction {
       ? model.solids.filter((s) => !isDrape(s))
       : model.solids;
     const buildings = houseNames(this.plan);
-    for (const batch of batches({ solids }, this.styleName, true, buildings)) {
+    for (const batch of batches(
+      {
+        solids,
+        rainwaterOnly: model.rainwaterOnly,
+        context: this.model.solids,
+      },
+      this.styleName,
+      true,
+      buildings,
+    )) {
       const { storey, ceiling, material, plants } = batch;
       const mesh = this.meshOf(material, batch);
       if (material === "water")
@@ -192,6 +205,7 @@ export class Studio extends Interaction {
         : null;
       this.buckets.push({
         mesh,
+        rainwater: batch.rainwater,
         phase: batch.phase,
         stack: batch.stack,
         site: batch.site,
@@ -221,7 +235,12 @@ export class Studio extends Interaction {
     if (changed && this.model) {
       const rest = [];
       for (const b of this.buckets) {
-        if (!b.stack && b.phase !== "furnish" && b.phase !== "fence") {
+        if (
+          !b.rainwater &&
+          !b.stack &&
+          b.phase !== "furnish" &&
+          b.phase !== "fence"
+        ) {
           rest.push(b);
           continue;
         }
@@ -231,19 +250,24 @@ export class Studio extends Interaction {
       this.buckets = rest;
       this.restyleDoors();
       this.addBatches({
+        rainwaterOnly: true,
         solids: this.model.solids.filter(
           (s) =>
             ["furniture", "curtain", "mat"].includes(s.kind) ||
+            (s.kind === "roof" && s.surfaces) ||
+            isCarport(s) ||
             s.id.startsWith("fence:") ||
             isStack(s),
         ),
       });
       this.season = null;
+      this.furnitureMotion = furnitureMotion(this, this.furnitureMotion);
       bakeShadows(this);
     }
     this.library.style(name);
     this.festive.style(name);
     this.life?.style(name);
+    styleFixtures(this.lamps, name);
     for (const l of this.lamps)
       l.trim.color.set(
         name === "Art Deco"
@@ -252,16 +276,11 @@ export class Studio extends Interaction {
             ? 0x8a5030
             : 0x303536,
       );
-    if (this.model && this.site && this.plan) {
+    if (this.model && this.plan) {
       this.clearOrnaments();
-      this.context = surroundings(this.plan, name, this.model);
+      this.context = surroundings(this.plan, name, this.model, this.region);
       this.trees = grove(this.model.trees ?? [], name);
-      if (this.garden) {
-        this.near = grove(this.garden.userData.near, name, "near");
-        this.near.applyMatrix4(this.site.matrix);
-        this.near.visible = this.garden.visible;
-        this.scene.add(this.near);
-      }
+      this.plantNear();
       this.scene.add(this.trees, this.context);
       this.changeSeason(this.displaySeason);
       this.dining = diningDecor(
@@ -280,12 +299,7 @@ export class Studio extends Interaction {
       this.scene.add(this.trim);
       this.showDecor();
       this.scene.add(this.dining);
-      this.ornaments = ornaments(
-        this.windows,
-        name,
-        this.elevation,
-        this.demoGarden ? this.site.matrix : undefined,
-      );
+      this.ornaments = ornaments(this.windows, name, this.elevation);
       this.scene.add(this.ornaments);
       this.ornaments.visible = this.detail.visible;
       for (const m of this.ornaments.children)
@@ -309,12 +323,20 @@ export class Studio extends Interaction {
     for (const group of this.dining.children)
       group.visible = group.userData.storey <= cut;
   }
+  plantNear() {
+    if (!this.garden) return;
+    this.near = grove(this.garden.userData.near, this.styleName, "near");
+    this.near.visible = this.garden.visible;
+    this.scene.add(this.near);
+  }
   changeSeason(season) {
     this.trees?.season(season);
     this.near?.season(season);
     this.context?.traverse((o) => o.season?.(season));
   }
   clearOrnaments() {
+    disposeScenery(this.falling);
+    this.falling = null;
     for (const group of [this.context, this.trees, this.near])
       disposeScenery(group);
     this.context = this.near = this.trees = null;
@@ -343,9 +365,8 @@ export class Studio extends Interaction {
     this.exploded?.close();
     this.life?.dispose();
     this.life = null;
-    for (const item of [this.board, this.neighbourhood, this.falling])
-      disposeScenery(item);
-    this.board = this.neighbourhood = this.falling = null;
+    for (const item of [this.board, this.neighbourhood]) disposeScenery(item);
+    this.board = this.neighbourhood = null;
     this.weather.clearModel();
     for (const l of this.lamps) {
       l.group.removeFromParent();
@@ -356,6 +377,8 @@ export class Studio extends Interaction {
     this.lamps = [];
     this.lighting.floorShadow.value?.dispose();
     this.lighting.floorShadow.value = null;
+    this.lighting.wallShadow.value?.dispose();
+    this.lighting.wallShadow.value = null;
     for (const { mesh } of this.spills) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
@@ -370,6 +393,7 @@ export class Studio extends Interaction {
       mesh.geometry.dispose();
     }
     this.buckets = [];
+    this.furnitureMotion = undefined;
     if (this.detail) {
       this.detail.removeFromParent();
       this.detail.dispose();
@@ -389,6 +413,7 @@ export class Studio extends Interaction {
   show(model, options = this.options, reset = false) {
     const first = !this.model;
     this.clearModel();
+    this.region = treeRegion(this.getPlace?.());
     if (model.resolvedPlan) this.plan = sitePlan(model.resolvedPlan, model);
     if (this.plan)
       model = siteFeatures(
@@ -405,6 +430,7 @@ export class Studio extends Interaction {
     shelterVaults(this.covers, model.vaults);
     this.masks.setCovers(this.covers);
     this.addBatches(model);
+    this.furnitureMotion = furnitureMotion(this);
     this.buildDoors(model);
     const buildings = houseNames(this.plan);
     for (const door of this.doors)
@@ -426,9 +452,6 @@ export class Studio extends Interaction {
     this.ground.position.set((min.x + max.x) / 2000, (min.y + max.y) / 2000, 0);
     this.cutKey = null;
     this.season = null;
-    this.site = this.demoGarden
-      ? siteFrame(model)
-      : { matrix: new T.Matrix4() };
     if (this.plan) {
       buildFixtures(this, this.plan);
       bakeShadows(this);
@@ -441,15 +464,8 @@ export class Studio extends Interaction {
         this.scene.add(light);
         return light;
       });
-      if (this.plan.plot || !this.plan.plans?.length) {
+      if (this.plan.plot || !this.plan.plans?.length)
         this.garden = landscape(this);
-        this.garden.applyMatrix4(this.site.matrix);
-      }
-      if (this.demoGarden && this.porches.length) {
-        this.porches[0].position
-          .set(4.8, -0.37, 2.45)
-          .applyMatrix4(this.site.matrix);
-      }
       this.windows = exteriorWindows(this.plan, model);
       this.detail = reveals(this.windows, this.materials.get("frame"));
       this.scene.add(this.detail);
@@ -480,6 +496,17 @@ export class Studio extends Interaction {
     this.options = options;
     const model = this.model;
     if (!model) return;
+    const region = treeRegion(this.getPlace?.());
+    if (region !== this.region) {
+      this.region = region;
+      disposeScenery(this.falling);
+      this.falling = null;
+      disposeScenery(this.near);
+      this.context?.plant(region);
+      this.garden?.plant(region);
+      this.plantNear();
+      this.season = null;
+    }
     this.sunDemo?.(options);
     if (this.isWalking || !options.roof) this.exploded?.close();
     const walking = this.isWalking && !this.walking.arriving;
@@ -493,23 +520,31 @@ export class Studio extends Interaction {
         (excavation?.level ?? model.ground) / 1000 - 0.002;
       this.ground.geometry.dispose();
       this.ground.geometry = groundGeometry(
-        excavation?.holes ?? model.groundHoles,
+        [
+          ...(excavation?.holes ?? model.groundHoles ?? []),
+          ...ravines(this.plan?.plot),
+        ],
         this.ground.position,
       );
     }
     this.ground.receiveShadow = cut >= (model.groundStorey ?? 0);
     const season = this.displaySeason;
-    if (this.showcase?.season) {
+    if (
+      this.showcase?.season ||
+      (season.snow < 1 &&
+        (season.fallen > 0 || season.turn * season.leaves > 0))
+    ) {
       if (!this.falling) {
         this.falling = seasonalEffects(
           model,
           this.garden,
-          this.site.matrix,
           this.covers,
+          this.context?.leafSources,
         );
         this.scene.add(this.falling);
       }
-      this.falling.update(this.showcase, this.motion.matches);
+      if (this.showcase?.season)
+        this.falling.update(this.showcase, this.motion.matches);
     } else if (this.falling) {
       disposeScenery(this.falling);
       this.falling = null;
@@ -546,11 +581,17 @@ export class Studio extends Interaction {
       for (const m of this.ornaments.children) m.castShadow = !options.sun;
     }
     if (this.garden) {
-      this.garden.visible = whole;
-      this.near.visible = whole;
+      const showGarden =
+        whole || (!!this.plan?.plot && cut >= (model.groundStorey ?? 0));
+      this.garden.visible = showGarden;
+      this.near.visible = showGarden;
       for (const m of this.garden.children) {
         m.castShadow = !this.plan.plot && !options.sun;
-        if (m.userData.grass) m.scale.z = Math.max(0.01, 1 - season.snow);
+        if (m.userData.grass) {
+          m.scale.z = Math.max(0.01, 1 - season.snow);
+          if (this.plan?.plot)
+            m.position.z = -this.garden.position.z * (1 - m.scale.z);
+        }
         if (m.userData.flower)
           m.scale.z = Math.max(0.01, season.bloom * (1 - season.snow));
         m.visible = m.scale.z > 0.01;
@@ -568,6 +609,7 @@ export class Studio extends Interaction {
     for (const light of this.porches) light.intensity = roof ? dusk * 7 : 0;
     this.festive.show(season.festive, dusk, cut, roof);
     this.carLights(dusk);
+    this.context?.setTreeShadows(!options.sun);
     this.context?.traverse((o) => o.evening?.(dusk));
     updateLights(this, dusk, cut, walking);
     this.windowDusk = dusk;
@@ -633,6 +675,7 @@ export class Studio extends Interaction {
     );
     const span =
       radius +
+      (this.plan?.plot?.edges.some((e) => e.beyond === "NEIGHBOUR") ? 20 : 0) +
       Math.min(24, (max.z - this.model.ground) / 2000 / Math.max(0.05, v.z)) *
         0.62;
     const focus = key.target.position.set(
@@ -675,11 +718,6 @@ export class Studio extends Interaction {
   }
   drawScene() {
     updateGlazing(this);
-    this.context?.update(
-      this.camera.position,
-      this.garden?.visible,
-      !this.options?.sun,
-    );
     this.sky.follow(this.camera.position);
     this.aimMirrors();
     const miniature = this.inMiniature && !this.assembly;
@@ -705,6 +743,11 @@ export class Studio extends Interaction {
       this.poolVisible = false;
       const time = this.materials.get("water").userData.waveTime;
       if (!this.motion.matches) time.value = now / 1000;
+      if (!this.assembly && !this.exploded && this.movingFurniture) {
+        this.movingFurniture = this.furnitureMotion?.animate(now);
+        if (this.movingFurniture) this.render();
+        else if (this.plan) bakeShadows(this);
+      }
       this.assembly?.();
       this.camera.updateMatrixWorld();
       const animate =
@@ -726,6 +769,20 @@ export class Studio extends Interaction {
         sun: !!this.options?.sun,
       });
       const rain = this.model && this.weather.frame(this, time.value);
+      let drifting = false;
+      if (this.falling) {
+        this.falling.visible =
+          !this.assembly &&
+          !this.exploded &&
+          !this.inMiniature &&
+          (this.isWalking || !!this.options?.roof);
+        if (this.falling.visible && !this.showcase?.season)
+          drifting = this.falling.live(
+            this.displaySeason,
+            time.value,
+            this.motion.matches,
+          );
+      }
       const twinkle = this.festive.frame(time.value, animate);
       if (this.roofTransition) this.roofTransition.draw(now);
       else this.drawScene();
@@ -733,7 +790,7 @@ export class Studio extends Interaction {
       this.afterFrame?.();
       if (
         animate &&
-        (rain || twinkle || this.poolVisible || active || street) &&
+        (rain || drifting || twinkle || this.poolVisible || active || street) &&
         !this.waveTimer
       ) {
         this.waveTimer = setTimeout(

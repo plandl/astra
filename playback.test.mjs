@@ -34,6 +34,30 @@ test("Walk to 2D clears the walls vertically and levels the drawing without roll
   }
 });
 
+test("3D Build slows the opening and reaches the roof at normal speed", async (t) => {
+  globalThis.document = new EventTarget();
+  t.after(() => delete globalThis.document);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const viewer = {
+    options: { roof: true },
+    motion: new EventTarget(),
+    render() {},
+  };
+  const stages = [];
+  const playing = transport(viewer, (p) => stages.push(p), false, true);
+  for (; now <= 3400; now += 100) {
+    viewer.assembly();
+    viewer.afterFrame();
+  }
+  await playing;
+  assert.equal(stages[0], 0);
+  assert.ok(stages[10] > 0.19 && stages[10] < 0.21);
+  assert.ok(stages.every((p, i) => !i || p > stages[i - 1]));
+  assert.ok(Math.abs(stages[30] - stages[22] - 800 / 2650) < 1e-9);
+  assert.equal(stages[34], 1);
+});
+
 test("construction runs without player elements and finishes on Escape", async (t) => {
   globalThis.document = new EventTarget();
   t.after(() => delete globalThis.document);

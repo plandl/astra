@@ -1,3 +1,5 @@
+import { flyoverBounds } from "./cinematic.js";
+
 // Keep a full-bleed canvas and shift its optical centre into the free space.
 // Offsets are in CSS pixels, just like the rectangles and pointer coordinates.
 export function mobileFrame(canvas, toolbar, footer, overview) {
@@ -78,22 +80,24 @@ export function mobileFraming() {
 }
 
 export function overviewShot(viewer, look) {
-  const { min, max } = viewer.model.bounds;
-  const top = look === "top",
-    target = viewer.controls.target
-      .clone()
-      .set(
-        (min.x + max.x) / 2000,
-        (min.y + max.y) / 2000,
-        (min.z + max.z) / 2000,
-      );
+  const top = look === "top";
+  const site = !!viewer.plan.plot?.edges?.length;
+  const { min, max } =
+    site && !top ? flyoverBounds(viewer.model) : viewer.model.bounds;
+  const target = viewer.controls.target
+    .clone()
+    .set(
+      (min.x + max.x) / 2000,
+      (min.y + max.y) / 2000,
+      (min.z + max.z) / 2000,
+    );
   const out = viewer.model.entrances[0]?.out ?? { x: 0, y: -1 };
   const direction = target
     .clone()
     .set(
       out.x - 0.62 * out.y,
       out.y + 0.62 * out.x,
-      top ? 1.72 : viewer.plan.plot?.edges?.length ? 1.05 : 0.32,
+      top ? 1.72 : site ? 0.68 : 0.32,
     )
     .normalize();
   const right = direction.clone().cross(viewer.camera.up).normalize(),
@@ -105,6 +109,7 @@ export function overviewShot(viewer, look) {
   const aspect = clientHeight
     ? clientWidth / clientHeight
     : viewer.camera.aspect;
+  const margin = top ? 1.17 : site ? 1.24 : 1.1;
   let distance = 1;
   for (const x of [min.x, max.x])
     for (const y of [min.y, max.y])
@@ -116,7 +121,7 @@ export function overviewShot(viewer, look) {
         distance = Math.max(
           distance,
           d.dot(direction) +
-            (1.17 *
+            (margin *
               Math.max(Math.abs(d.dot(up)), Math.abs(d.dot(right)) / aspect)) /
               tan,
         );

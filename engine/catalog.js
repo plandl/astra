@@ -27,6 +27,7 @@ export const LOOKS = {
     metalness: 0.54,
   },
   pane: { colour: "#cfe6f5", roughness: 0.05, opacity: 0.25 },
+  "door-lining": { colour: "#e2ded4", roughness: 0.45, bounce: 2 },
   door: { colour: "#f1ede6", roughness: 0.55, bounce: 2 },
   frame: { colour: "#f7f7f4", roughness: 0.5, bounce: 2 },
   stair: { colour: "#ffffff", roughness: 0.6 },
@@ -78,6 +79,8 @@ export const LOOKS = {
   ceiling: { colour: "#f6f5f1", roughness: 0.9, bounce: 2.6 },
   soil: { colour: "#5a4636", roughness: 1 },
   bloom: { colour: "#d9546e", roughness: 0.8 },
+  stalk: { colour: "#527335", roughness: 0.94 },
+  pollen: { colour: "#ef9923", roughness: 0.86 },
   petal: { colour: "#f2d65c", roughness: 0.8 },
   evergreen: { colour: "#3f6b3c", roughness: 0.9 },
   blossom: { colour: "#ffffff", roughness: 0.8 },
@@ -106,10 +109,13 @@ export const PLANT_ROLES = {
   blossom: "blossom",
   bloom: "bloom",
   petal: "bloom",
+  stalk: "bloom",
+  pollen: "bloom",
   litter: "fallen",
 };
 /** Materials that are never outdoors, or are a cut through a wall: no snow on them, so they need no cover test. */
 export const NO_SNOW = new Set([
+  "door-lining",
   "shower-glass",
   "shower-tile",
   "path",
@@ -136,6 +142,8 @@ export const NO_SNOW = new Set([
   "litter",
   "bloom",
   "petal",
+  "stalk",
+  "pollen",
   "brake",
   "lens",
   "tint",
@@ -148,7 +156,16 @@ export const NO_SNOW = new Set([
   "coir",
 ]);
 /** Faceted, like clumps of leaves. */
-export const FACETED = new Set(["foliage", "leaf", "evergreen", "blossom"]);
+export const FACETED = new Set([
+  "foliage",
+  "leaf",
+  "evergreen",
+  "blossom",
+  "petal",
+  "bloom",
+  "pollen",
+  "stalk",
+]);
 export const SEE_THROUGH = new Set([
   "shower-glass",
   "glass",

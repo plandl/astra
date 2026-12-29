@@ -47,7 +47,7 @@ export const designs = {
     },
   },
   Country: {
-    label: "Red brick · clay tile",
+    label: "Limewash · clay tile",
     metal: "#f6e8cc",
     accent: "#325142",
     colors: {
@@ -94,21 +94,42 @@ function tile(size, draw) {
   return map;
 }
 
+// Overlapping washes cross the mortar joints. Wrap the brush marks at the
+// texture edges so long façades and chimneys share one continuous finish.
+function limewash(g, r, rect) {
+  rect(0, 0, 1024, 1024, "#fff6e036");
+  for (let i = 0; i < 120; i++) {
+    const u = r() * 1024,
+      v = r() * 1024,
+      radius = 32 + 140 * r();
+    const tint = r() < 0.7 ? "#fffbe853" : "#a6794926";
+    const wrap = (x) =>
+      x < radius ? [x, x + 1024] : x + radius > 1024 ? [x, x - 1024] : [x];
+    for (const x of wrap(u))
+      for (const y of wrap(v)) {
+        const wash = g.createRadialGradient(x, y, 0, x, y, radius);
+        wash.addColorStop(0, tint);
+        wash.addColorStop(1, tint.slice(0, 7) + "00");
+        rect(x - radius, y - radius, 2 * radius, 2 * radius, wash);
+      }
+  }
+}
+
 function masonry(deco) {
   return tile(deco ? 3.2 : 1.92, (g, r, rect) => {
     const h = deco ? 128 : 1024 / 24,
       w = deco ? 256 : 128,
       gap = deco ? 2 : 5;
-    rect(0, 0, 1024, 1024, deco ? "#948367" : "#d2bc9e");
+    rect(0, 0, 1024, 1024, deco ? "#948367" : "#b3a689");
     const palette = deco
       ? ["#ede0c6", "#e9dec7", "#e6d9c0", "#f0e5ce"]
-      : ["#ae513a", "#8c4231", "#a34836", "#a9563c", "#964632", "#b56749"];
+      : ["#f4ead2", "#eadcbc", "#e7d6b6", "#f3e4c4", "#eee4cb", "#ddceb1"];
     for (let j = 0; j < Math.round(1024 / h); j++)
       for (let x = (-(j % 2) * w) / 2; x < 1024; x += w) {
         let y = j * h;
         const color = palette[Math.floor(r() * palette.length)];
         for (const a of x < 0 ? [x, x + 1024] : [x]) {
-          rect(a, y, w - gap, h - gap, "#77533c");
+          rect(a, y, w - gap, h - gap, deco ? "#77533c" : "#c9b99b");
           rect(a + 1, y + 1, w - gap - 1, h - gap - 2, color);
           rect(a + 2, y + 1, w - gap - 4, 2, "#fff8e74d");
           for (let k = 0; k < 52; k++)
@@ -121,6 +142,7 @@ function masonry(deco) {
             );
         }
       }
+    if (!deco) limewash(g, r, rect);
   });
 }
 function roof(deco) {

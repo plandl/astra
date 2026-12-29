@@ -1,9 +1,9 @@
 import { passageView, planGaze, screens, wallDistance } from "./sightlines.js";
-import { stroll } from "./cinematic.js";
+import { flyoverBounds, stroll } from "./cinematic.js";
 import { WalkWorld } from "@plandl/3d";
-import { STEP_UP } from "../node_modules/@plandl/3d/dist/walk.js";
+import { EYE_HEIGHT, STEP_UP } from "../node_modules/@plandl/3d/dist/walk.js";
 import { chooseStop, composition, insideRoom } from "./compositions.js";
-import { threshold, walkingEntrances } from "./course.js";
+import { walkEntry, walkingEntrances } from "./course.js";
 
 const step = 175;
 const directions = [
@@ -40,16 +40,37 @@ function approach(world, start, entry) {
 // Sample the compiler's solid walking world, including stair treads. Keeping
 // height in the key lets the route revisit the same XY on another floor.
 export function tourRoute(model, rooms) {
+  const steps = planSteps(model, rooms);
+  let result = steps.next();
+  while (!result.done) result = steps.next();
+  return result.value;
+}
+
+// A browser that cannot start the route worker can run the same search in
+// slices. Yield between batches of walking samples and camera decisions.
+export async function planInFrames(model, rooms, active) {
+  const steps = planSteps(model, rooms);
+  while (active()) {
+    const until = performance.now() + 10;
+    do {
+      const result = steps.next();
+      if (result.done) return result.value;
+    } while (performance.now() < until);
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+function* planSteps(model, rooms, wholeSite = false) {
   const entrances = walkingEntrances(model);
   const world = new WalkWorld({ ...model, entrances });
-  const outside = entrances.length ? world.entrance() : undefined;
+  const arrival = entrances.length ? walkEntry(model, world) : undefined;
+  const outside = arrival?.spot;
   const start = outside ?? world.start(model.groundStorey ?? 0);
   if (!start) return { legs: [], missing: rooms.map((r) => r.name) };
-  const entry = outside && threshold(model, start);
-  const pathIn = approach(world, start, entry);
+  const pathIn = approach(world, start, arrival?.entry);
   const first = pathIn.at(-1);
   const targets = rooms
-    .filter((r) => r.type === "ROOM")
+    .filter((r) => r.type === "ROOM" || r.type === "TERRACE")
     .map((r) => {
       const index =
         r.levelIndex ?? model.storeys.findIndex((s) => s.name === r.storey);
@@ -57,9 +78,11 @@ export function tourRoute(model, rooms) {
       return {
         label: r.label || r.name,
         floor: model.storeys[index]?.label || r.storey,
+        rank: r.tourRank ?? 0,
         roomType: r.roomType,
         half: r.half,
         focus: r.focus,
+        originalFocus: r.focus,
         views: r.views,
         passage: r.passage && !r.focus,
         index,
@@ -75,7 +98,32 @@ export function tourRoute(model, rooms) {
     });
   const nodes = new Map(),
     queue = [];
-  const { min, max } = model.bounds;
+  // A tour needs the dwelling, terrace and entrance. Avoid flooding the
+  // entire garden with 175 mm samples. Retry the full plot if reaching a
+  // room requires going around a detached building or an obstruction.
+  const local = !wholeSite && entrances.some((e) => e.id.startsWith("gate@"));
+  const { min, max } = local ? flyoverBounds(model) : model.bounds;
+  const x0 = Math.min(
+    min.x - 1400,
+    first.x - step,
+    ...targets.map((r) => r.minX - step),
+  );
+  const x1 = Math.max(
+    max.x + 1400,
+    first.x + step,
+    ...targets.map((r) => r.maxX + step),
+  );
+  const y0 = Math.min(
+    min.y - 1400,
+    first.y - step,
+    ...targets.map((r) => r.minY - step),
+  );
+  const y1 = Math.max(
+    max.y + 1400,
+    first.y + step,
+    ...targets.map((r) => r.maxY + step),
+  );
+  const floors = new Map();
   const key = (x, y, z) =>
     Math.round(x) + "," + Math.round(y) + "," + Math.round(z);
   function insert({ x, y, z }) {
@@ -93,18 +141,18 @@ export function tourRoute(model, rooms) {
   }
   const origin = insert(first);
   for (let i = 0; i < queue.length && i < 65000; i++) {
+    if (i % 64 === 0) yield;
     const node = queue[i];
     for (const [a, b] of directions) {
       const x = node.x + a * step,
         y = node.y + b * step;
-      if (
-        x < Math.min(min.x - 1400, first.x - step) ||
-        x > Math.max(max.x + 1400, first.x + step) ||
-        y < Math.min(min.y - 1400, first.y - step) ||
-        y > Math.max(max.y + 1400, first.y + step)
-      )
-        continue;
-      let z = world.standing(x, y, node.z, false);
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      // Neighbours on the same level ask the same collision question.
+      // Still check each uphill move independently below.
+      const sample = key(x, y, node.z);
+      if (!floors.has(sample))
+        floors.set(sample, world.standing(x, y, node.z, false));
+      let z = floors.get(sample);
       if (z === undefined) continue;
       // A second surface over a tread (e.g. a sloping wardrobe) may
       // become walkable partway through one grid step.
@@ -117,6 +165,7 @@ export function tourRoute(model, rooms) {
     }
   }
   for (const room of targets) {
+    yield;
     // A shallow niche can have less free floor than one grid interval.
     // Probe just inside its edge from the connected graph, in both
     // directions so the camera can leave the way it entered.
@@ -143,6 +192,14 @@ export function tourRoute(model, rooms) {
         room.candidates.push(stop);
       }
     }
+    if (!room.passage) chooseStop(room, world, model);
+  }
+  for (const room of targets.filter((r) => r.passage)) {
+    // Stand where the room we are about to enter is already visible.
+    const next = targets.find(
+      (r) => r.rank > room.rank && r.stop && r.z === room.z,
+    );
+    if (next) room.onward = { ...point(next.stop), height: EYE_HEIGHT };
     chooseStop(room, world, model);
   }
   const legs = [];
@@ -160,12 +217,16 @@ export function tourRoute(model, rooms) {
     });
   let current = origin;
   planLeg: while (pending.length) {
+    yield;
+    const rank = Math.min(...pending.map((t) => t.rank));
     const search = [current],
       prev = new Map([[current, null]]);
     let room;
     for (const at of search) {
       room = pending.find(
-        (t) => t.stop === at && (legs.length || !foyer || t === foyer),
+        (t) =>
+          t.stop === at &&
+          (!legs.length && foyer ? t === foyer : t.rank === rank),
       );
       if (room) break;
       for (const n of at.next)
@@ -179,8 +240,9 @@ export function tourRoute(model, rooms) {
       // composition. Use another reachable spot before giving up a room.
       for (const target of pending.slice()) {
         target.candidates = target.candidates.filter((n) => prev.has(n));
-        if (target.candidates.length) chooseStop(target, world, model);
-        else {
+        target.focus = target.originalFocus;
+        chooseStop(target, world, model);
+        if (!target.stop) {
           if (target === foyer) foyer = undefined;
           disconnected.push(target);
           pending.splice(pending.indexOf(target), 1);
@@ -248,7 +310,10 @@ export function tourRoute(model, rooms) {
   }
   // Keep the camera out of walls. If a narrow niche has no standing room,
   // frame it through its opening from the nearest reachable point.
+  if (local && disconnected.length) return yield* planSteps(model, rooms, true);
   for (const room of disconnected) {
+    yield;
+    room.focus = room.originalFocus;
     const { minX, maxX, minY, maxY, z } = room;
     for (let y = minY + 110; y < maxY - 100; y += 100)
       for (let x = minX + 110; x < maxX - 100; x += 100) {
@@ -280,14 +345,38 @@ export function tourRoute(model, rooms) {
   const edges = screens(model.solids);
   let previous = start;
   for (const [index, leg] of legs.entries()) {
+    yield;
     const next = legs[index + 1];
     if (leg.passage) {
       leg.look = passageView(edges, leg, next?.cut ? undefined : next);
       leg.pan = 0;
+      // In an L-shaped hall, pass through the doorway before pausing if
+      // the first bend opens up a much longer view. Keep the checked path.
+      const at = leg.points.at(-1);
+      const bend = next?.points[1];
+      const depth = (p, heading) =>
+        wallDistance(edges, { ...p, pitch: leg.pitch, heading }, 5000);
+      if (
+        !leg.cut &&
+        next &&
+        !next.cut &&
+        next.points.length > 2 &&
+        bend.z === at.z &&
+        distance(at, bend) < 2500 &&
+        depth(at, leg.look) < 3000
+      ) {
+        const points = [...leg.points, bend];
+        const look = passageView(edges, { ...leg, points }, next);
+        if (depth(bend, look) > 4000) {
+          leg.points = points;
+          leg.look = look;
+          next.points.shift();
+        }
+      }
     }
     // Recheck the smoothed path between samples. Give a tight doorway
     // more time only if an ordinary walking pace would sweep past a wall.
-    for (const pace of [1, 1.25, 1.55, 1.9, 2.25]) {
+    for (const pace of [1, 1.1, 1.25, 1.55, 1.9, 2.25]) {
       const shot = stroll({ ...leg, gaze: undefined, pace }, previous);
       const gaze = planGaze(shot, edges);
       const motion = stroll({ ...leg, gaze, pace }, previous);

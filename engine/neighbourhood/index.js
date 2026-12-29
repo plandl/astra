@@ -26,7 +26,9 @@ function frontage(street, posts) {
   const shadow = softPatch(rig, 0.52),
     actors = [];
   if (right - left > 7) {
-    for (const sign of [1, -1]) actors.push(walker(rig, shadow, street, sign));
+    if (Math.min(right - 2, half + 10) - Math.max(left + 2, -half - 10) > 2)
+      for (const sign of [1, -1])
+        actors.push(walker(rig, shadow, street, sign));
     if (road) {
       const beam = softPatch(rig, 0, true);
       for (const sign of [-1, 1])
@@ -35,7 +37,13 @@ function frontage(street, posts) {
   }
   const perches = posts
     .map((post) => post.clone().applyMatrix4(inverse))
-    .filter((p) => Math.abs(p.y) < 0.03 && Math.abs(p.x) < half - 0.15)
+    .filter(
+      (p) =>
+        Math.abs(p.y) < 0.03 &&
+        Math.abs(p.x) < half - 0.15 &&
+        p.x > left &&
+        p.x < right,
+    )
     .sort((a, b) => a.x - b.x);
   // Reserve disjoint stretches of fence. A gate leaf or terrace rail is
   // never a landing site, even when the gates are open.

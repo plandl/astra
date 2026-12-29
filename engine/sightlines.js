@@ -81,7 +81,7 @@ export function passageView(edges, leg, next) {
   const p = leg.points.at(-1);
   const far = (q) => Math.hypot(q.x - p.x, q.y - p.y) >= 900;
   const before = leg.points.findLast(far) ?? leg.points[0];
-  const after = next?.points.find(far) ?? next?.points.at(-1);
+  const after = next?.points.at(-1);
   const incoming =
     before === p ? leg.look : Math.atan2(p.y - before.y, p.x - before.x);
   const outgoing =
@@ -92,9 +92,18 @@ export function passageView(edges, leg, next) {
     const yaw = outgoing + i * step;
     return { yaw, u: Math.cos(yaw), v: Math.sin(yaw) };
   });
+  // A column, open door or tall cupboard filling a portrait frame is as
+  // opaque as a wall. Prefer a clear cone around the outgoing direction.
   const distances = traceRays(edges, { ...p, pitch: leg.pitch }, rays, {
     depth: 5200,
   });
+  // A clear line to the next stop is a natural continuation of the walk.
+  if (
+    after &&
+    distances[0] > 4000 &&
+    Math.min(distances[3], distances[count - 3]) > 2500
+  )
+    return outgoing;
   const range = (i) => distances[(i + count) % count];
   let best = -Infinity,
     look = leg.look;
@@ -103,7 +112,7 @@ export function passageView(edges, leg, next) {
       0.4 * Math.min(range(i - 2), range(i), range(i + 2)) +
       0.2 * (range(i - 5) + range(i + 5)) +
       0.1 * (range(i - 10) + range(i + 10)) +
-      1350 * Math.cos(yaw - outgoing) +
+      2750 * Math.cos(yaw - outgoing) +
       640 * Math.cos(yaw - incoming);
     if (score > best) {
       best = score;

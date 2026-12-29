@@ -1,0 +1,101 @@
+{
+  "version":"1.0",
+  "plan:TurretHouse":{
+    "note":"Two floors on an 8600 mm square main footprint plus a projecting front bay. Room sizes, stair and openings are estimated from the reference drawings.",
+    "default":{"outer_thickness":230,"bearing_thickness":200},
+    "grid":{"lines_x":[1300,2700,3600,4710,5910,7010,8240],"lines_y":[600,2000,3000,4300,5500,6500,8840]},
+    "storey:Ground":{
+      "level":0,"height":3050,
+      "room:Living":{
+        "type":"living","label":"Living room","x":[0,4],"y":[1,4],"merge":["Bay","Passage","Lobby"],
+        "window":{"wall":"left","offset":800,"width":1250},
+        "sofa":{"wall":"right","offset":720,"width":2180},
+        "table":{"wall":"right","offset":880,"padding":1350,"width":1200,"type":"coffee"},
+        "tv_stand":{"wall":"left","offset":740,"width":1900}
+      },
+      "room:Bay":{"x":[1,3],"y":[0,1],
+        "window:1":{"wall":"bottom","offset":160,"width":760},
+        "window:2":{"wall":"bottom","offset":1080,"width":760}
+      },
+      "room:Passage":{"x":[3,4],"y":[4,5]},
+      "room:Lobby":{"x":[2,4],"y":[5,6]},
+      "room:Entry":{"type":"circulation","label":"Entrance","x":[4,6],"y":[2,4],
+        "window":{"wall":"bottom","offset":430,"width":900},
+        "hooks":{"wall":"left","offset":200,"width":900},
+        "shoe_bench":{"wall":"left","offset":200,"width":900}
+      },
+      "room:Kitchen":{"type":"kitchen","label":"Kitchen and dining","x":[4,7],"y":[4,7],
+        "window:1":{"wall":"top","offset":800,"width":1500},
+        "window:2":{"wall":"right","offset":660,"width":1320},
+        "fridge":{"wall":"left","offset":2630,"width":650},
+        "oven":{"wall":"left","offset":1980,"width":600},
+        "hood":{"wall":"left","offset":1980,"width":600},
+        "sink":{"wall":"top","offset":1200,"width":720},
+        "cabinet:1":{"wall":"top","offset":610,"width":590},
+        "cabinet:2":{"wall":"top","offset":1920,"width":1050},
+        "dishwasher":{"wall":"left","offset":3280,"width":600},
+        "table":{"wall":"right","offset":800,"padding":808,"width":1500,"flowers":true,"chairs":["front","back","start","end"]}
+      },
+      "room:Study":{"type":"office","x":[0,2],"y":[5,7],
+        "window":{"wall":"left","offset":740,"width":1220},
+        "bed":{"wall":"left","offset":2130,"width":950},
+        "desk":{"wall":"bottom","offset":100,"width":1450}
+      },
+      "room:Shower":{"type":"bathroom","label":"Shower room","x":[2,4],"y":[6,7],
+        "shower":{"wall":"top","offset":0,"width":900},
+        "toilet":{"wall":"right","offset":710,"width":500},
+        "sink":{"wall":"left","offset":770,"width":550,"depth":420}
+      },
+      "stair:Stair":{"x":[0,3],"y":[4,5],"up":"top","shape":"l","turn":"right","winders":true,"width":920},
+      "terrace:Porch":{"x":[4,7],"y":[1,2],"merge":["Return"],"steps":{"wall":"right","width":1300,"offset":1380,"treads":3},"railing":{"wall":"bottom","type":"open"},"railing:2":{"wall":"right","type":"open"}},
+      "terrace:Return":{"x":[6,7],"y":[2,4]},
+      "door:Porch-Entry":{"between":["Return","Entry"],"width":920,"entrance":true},
+      "door:Entry-Kitchen":{"between":["Entry","Kitchen"],"width":900,"hinge":"left","at":"start"},
+      "opening:Living-Kitchen":{"between":["Passage","Kitchen"],"width":930},
+      "door:Living-Study":{"between":["Lobby","Study"],"width":810},
+      "door:Living-Shower":{"between":["Lobby","Shower"],"width":800},
+      "opening:Living-Stair":{"between":["Living","Stair"],"width":1100,"at":"start"},
+      "roof":{"type":"hip","pitch":23,"overhang":150},
+      "roof:2":{"over":"Porch","type":"hip","pitch":14,"overhang":250}
+    },
+    "storey:Upper":{
+      "level":1,"height":3100,
+      "room:Front":{"type":"bedroom","label":"Front bedroom","x":[0,4],"y":[1,3],"merge":["Closet","SouthCut"],
+        "window:1":{"wall":"bottom","offset":680,"width":920,"curtains":true},
+        "window:2":{"wall":"bottom","offset":2840,"width":920,"curtains":true},
+        "bed":{"wall":"left","offset":1090,"width":1500},
+        "wardrobe":{"wall":"right","offset":0,"width":1450}
+      },
+      "room:Closet":{"x":[0,3],"y":[3,4]},
+      "room:SouthCut":{"x":[3,4],"y":[3,4],"half":"bottom_left"},
+      "room:Bedroom":{"type":"bedroom","label":"East bedroom","x":[4,7],"y":[5,7],"merge":["Dressing","EastCut"],
+        "window:1":{"wall":"right","offset":198,"width":915,"curtains":true},
+        "window:2":{"wall":"right","offset":2820,"width":930,"curtains":true},
+        "bed":{"wall":"top","offset":850,"width":1600}
+      },
+      "room:Dressing":{"x":[5,7],"y":[4,5],"wardrobe":{"wall":"bottom","offset":180,"width":1480}},
+      "room:EastCut":{"x":[4,5],"y":[4,5],"half":"top_right"},
+      "room:Single":{"type":"bedroom","label":"Single bedroom","x":[0,2],"y":[5,7],
+        "window":{"wall":"left","offset":780,"width":1250},
+        "bed":{"wall":"left","offset":2140,"width":950},
+        "wardrobe":{"wall":"bottom","offset":0,"width":1500}
+      },
+      "room:Bath":{"type":"bathroom","label":"Bathroom","x":[2,4],"y":[6,7],
+        "toilet":{"wall":"right","offset":810,"width":500},
+        "sink":{"wall":"left","offset":790,"width":580,"depth":450},
+        "bathtub":{"wall":"top","offset":0,"width":1600}
+      },
+      "room:Landing":{"type":"circulation","label":"Upper hall","x":[3,4],"y":[4,5],"merge":["NorthHall","WestCut","StairCut","LandingCorner"]},
+      "door:South":{"between":["WestCut","SouthCut"],"width":840},
+      "door:East":{"between":["StairCut","EastCut"],"width":840},
+      "room:NorthHall":{"x":[2,4],"y":[5,6]},
+      "room:WestCut":{"x":[3,4],"y":[3,4],"half":"top_right"},
+      "room:StairCut":{"x":[4,5],"y":[4,5],"half":"bottom_left"},
+      "room:LandingCorner":{"x":[4,6],"y":[2,4],"window:1":{"wall":"bottom","offset":660,"width":880},"window:2":{"wall":"right","offset":660,"width":870}},
+      "opening:Landing-Stair":{"between":["Stair","Landing"],"width":950},
+      "door:Landing-Single":{"between":["NorthHall","Single"],"width":800},
+      "door:Landing-Bath":{"between":["NorthHall","Bath"],"width":800},
+      "roof":{"type":"gable","pitch":32,"overhang":310,"gables":["Front.bottom","Bedroom.right"]}
+    }
+  }
+}

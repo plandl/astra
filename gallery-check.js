@@ -1,3 +1,4 @@
+import { tourRooms } from "./engine/compositions.js";
 // Development-only, opt-in browser smoke test. Each layout gets a fresh page
 // to catch startup and disposal issues. Reuse the real controls and WebGL loop.
 import { designs } from "./engine/styles.js";
@@ -106,10 +107,7 @@ export async function check({
             );
           $("#tour .pause").click();
           const list = $("#tour select");
-          if (
-            list.options.length - 1 !==
-            v.plan.rooms.filter((r) => r.type === "ROOM").length
-          )
+          if (list.options.length - 1 !== tourRooms(v.plan, v.model).length)
             fail("missing room");
           list.selectedIndex = 1;
           list.onchange();

@@ -4,6 +4,7 @@ export function sitePlan(plan, model) {
   if (!plan.plans?.length) return plan;
   const out = {
     ...plan,
+    terraces: [...(plan.terraces ?? [])],
     voids: [...(plan.voids ?? [])],
     stairs: [...(plan.stairs ?? [])],
   };
@@ -27,7 +28,12 @@ export function sitePlan(plan, model) {
         levelIndex: storey,
       };
     }
-    for (const r of [...p.rooms, ...(p.voids ?? []), ...(p.stairs ?? [])]) {
+    for (const r of [
+      ...p.rooms,
+      ...(p.terraces ?? []),
+      ...(p.voids ?? []),
+      ...(p.stairs ?? []),
+    ]) {
       const { minX, minY, maxX, maxY } = r.bounds;
       const room = located(r);
 
@@ -37,14 +43,16 @@ export function sitePlan(plan, model) {
           s.id.startsWith(prefix) &&
           s.kind === "slab" &&
           s.storey === room.levelIndex &&
-          s.material === "floor",
+          s.material === (r.type === "TERRACE" ? "terrace" : "floor"),
       );
       const spaces =
         r.type === "VOID"
           ? out.voids
           : r.type === "STAIR"
             ? out.stairs
-            : out.rooms;
+            : r.type === "TERRACE"
+              ? out.terraces
+              : out.rooms;
       spaces.push({
         ...room,
         name: prefix + r.name,

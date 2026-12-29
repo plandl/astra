@@ -42,7 +42,12 @@ export function bakeShadows(v) {
     ctx = tile.getContext("2d");
   const furniture = v.model.solids
     .filter((s) => s.kind === "furniture" && s.parts?.length)
-    .map((s) => ({ storey: s.storey, parts: furnitureParts(s, v.styleName) }));
+    .map((s) => ({
+      storey: s.storey,
+      parts: furnitureParts(s, v.styleName).map(
+        (part) => v.furnitureMotion?.transform(s, part) ?? part,
+      ),
+    }));
   for (const [i, l] of v.lamps.entries()) {
     ctx.clearRect(0, 0, size, size);
     const b = l.bounds;
@@ -51,7 +56,8 @@ export function bakeShadows(v) {
     for (const item of furniture) {
       if (item.storey !== l.storey) continue;
       for (const part of item.parts) {
-        if (SEE_THROUGH.has(part.material) || part.footprint.length < 3) continue;
+        if (SEE_THROUGH.has(part.material) || part.footprint.length < 3)
+          continue;
         for (const poly of project(part, l, v.lighting.lampLocal.value)) {
           ctx.beginPath();
           for (const [x, y] of poly) ctx.lineTo((x - b.x) * sx, (y - b.z) * sy);

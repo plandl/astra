@@ -476,7 +476,8 @@
       "window": {
         "wall": "left",
         "offset": 1600,
-        "width": 1600
+        "width": 1600,
+        "curtains": true
       },
       "bed": {
         "wall": "top",
@@ -617,7 +618,8 @@
       "window:2": {
         "wall": "top",
         "offset": 4850,
-        "width": 1200
+        "width": 1200,
+        "curtains": true
       },
       "window:3": {
         "wall": "left",
@@ -1063,7 +1065,8 @@
       "window:2": {
         "wall": "left",
         "offset": 1675,
-        "width": 1200
+        "width": 1200,
+        "curtains": true
       },
       "bed": {
         "wall": "right",
@@ -1312,7 +1315,8 @@
       "window": {
         "wall": "bottom",
         "offset": 750,
-        "width": 1800
+        "width": 1800,
+        "curtains": true
       },
       "bed": {
         "wall": "right",

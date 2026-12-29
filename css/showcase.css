@@ -454,11 +454,6 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
   #scene .plandl-view-bar {
     gap: 4px;
   }
-  #scene .plot-north {
-    bottom: 0;
-    right: calc(100% + 6px);
-    font-size: 11px;
-  }
   #scene .plandl-controls {
     padding: 4px;
   }
@@ -752,4 +747,85 @@ body.exploded #scene :is(.plandl-zoom, .plandl-north) {
 }
 #paste-plan button[type="submit"]:hover {
   background: var(--color-accent-deep);
+}
+
+.plandl-beyond[data-edge] {
+  cursor: pointer;
+}
+.plandl-beyond[data-edge]:is(:hover, :focus-visible) polygon {
+  stroke: var(--color-accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+#edge-picker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+  width: min(304px, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #14233924;
+  font: 14px var(--font-body);
+}
+#edge-picker > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 7px 4px;
+}
+#edge-picker button {
+  font: 600 13px var(--font-body);
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+}
+#edge-picker > div:first-child button {
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+}
+#edge-picker .edge-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#edge-picker .edge-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  min-height: 44px;
+  border-color: var(--color-rule);
+}
+#edge-picker button:enabled:hover {
+  background: #eaf3ff;
+}
+#edge-picker .edge-options button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: white;
+  border-color: var(--color-accent);
+}
+#edge-picker button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#edge-picker p {
+  margin: 10px 4px 2px;
+  font-size: 13px;
+}
+#edge-picker p:empty {
+  display: none;
+}
+#edge-picker .reset {
+  margin-top: 8px;
+  width: 100%;
+  color: var(--color-accent);
+  min-height: 36px;
 }

@@ -1,4 +1,6 @@
 import { tourRooms } from "./compositions.js";
+import { planInFrames } from "./route.js";
+import { afterPaint } from "./activity.js";
 import { WalkWorld } from "@plandl/3d";
 
 // One local worker for this page. Its synchronous route solver replies in
@@ -13,19 +15,33 @@ export function startPlanner() {
       ? "./route-worker.js"
       : __ROUTE_WORKER__,
   );
-  worker.onmessage = ({ data }) => pending.shift().resolve(data);
-  worker.onerror = () => {
-    worker.terminate();
-    worker = undefined;
-    for (const job of pending.splice(0))
-      job.reject(Error("Unable to plan the walk."));
+  const planner = worker;
+  planner.onmessage = ({ data }) => {
+    if (worker !== planner) return;
+    const job = pending.shift();
+    clearTimeout(job.timeout);
+    job.resolve(data);
   };
+  function failed() {
+    if (worker !== planner) return;
+    planner.terminate();
+    worker = undefined;
+    for (const job of pending.splice(0)) {
+      clearTimeout(job.timeout);
+      job.reject(Error("Unable to plan the walk."));
+    }
+  }
+  planner.onerror = planner.onmessageerror = failed;
 }
 function planRoute(input) {
   return new Promise((resolve, reject) => {
     startPlanner();
     worker.postMessage(input);
-    pending.push({ resolve, reject });
+    pending.push({
+      resolve,
+      reject,
+      timeout: setTimeout(worker.onerror, 15000),
+    });
   });
 }
 export function tourPlan({ model, plan }) {
@@ -38,6 +54,23 @@ export function tourPlan({ model, plan }) {
     route.catch(() => routes.delete(model));
   }
   return routes.get(model);
+}
+
+// Only do recovery work for a tour the visitor has actually started.
+// Speculative preparation can fail silently and be retried on demand.
+export async function activeTourPlan(viewer, active, recovering) {
+  try {
+    return await tourPlan(viewer);
+  } catch {
+    if (!active()) return;
+    recovering();
+    await afterPaint();
+    if (!active()) return;
+    const { model, plan } = viewer;
+    const route = await planInFrames(model, tourRooms(plan, model), active);
+    if (route) routes.set(model, Promise.resolve(route));
+    return route;
+  }
 }
 
 // The gallery places the same house on a raised plot. Door IDs and the

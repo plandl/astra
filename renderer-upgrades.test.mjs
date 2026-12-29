@@ -150,3 +150,29 @@ test("roof and wall relief are deterministic and use separate height and roughne
     }
   assert.equal(signatures.size, 6);
 });
+
+test("House 541 keeps three upper lights and a pentagonal centre pane through every orientation", () => {
+  const source = readFileSync("examples/projecting-gable.plandl.json", "utf8");
+  for (const state of configurations) {
+    const { plan } = resolveSource(orientedSource(source, state));
+    assert.deepEqual(
+      plan.diagnostics.filter((d) => d.severity !== "advice"),
+      [],
+    );
+    const model = vaultedRooms(buildScene(plan), plan);
+    const lights = model.gableWindows;
+    assert.equal(lights.length, 3);
+    assert.ok(lights.every((w) => w.room === "Living" && w.top > w.base + 300));
+    const high = lights.toSorted((a, b) => b.top - a.top)[0];
+    assert.ok(high.width > 1200 && high.top > 4000);
+    const panes = model.solids
+      .flatMap((s) => s.surfaces ?? [])
+      .filter((s) => s.vault && s.material === "pane");
+    assert.ok(panes.every((s) => s.positions.every(Number.isFinite)));
+    // Two trapezoids and a pentagon, triangulated on both faces.
+    assert.equal(
+      panes.reduce((n, s) => n + s.positions.length, 0),
+      7 * 2 * 9,
+    );
+  }
+});

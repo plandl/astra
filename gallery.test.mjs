@@ -210,6 +210,64 @@ function checkWindowTrim(plan, model) {
   assert.ok(checked > 0);
 }
 
+test("stair and void openings stay clear of trim while the kitchen keeps its lintel", () => {
+  const lodge = JSON.parse(readFileSync("houses/library-lodge.plandl.json"));
+  for (const plot of [false, true]) {
+    const { plan: raw } = resolveSource(houseSource(lodge, plot));
+    const scene = buildScene(raw),
+      plan = sitePlan(raw, scene);
+    const model = siteFeatures(scene, plan);
+    const runs = wallRuns(plan, model);
+    const wall = (name, vertical, sign) =>
+      runs.find(
+        (r) =>
+          r.room.name === (plot ? "House/" : "") + name &&
+          r.vertical === vertical &&
+          r.sign === sign,
+      );
+    const stair = wall("Living", false, -1);
+    const voidEdge = wall("UpperHall", false, 1);
+    const kitchen = wall("Living", true, -1);
+    for (const style of Object.keys(designs)) {
+      const trim = interior(
+        plan,
+        model,
+        new Matrix4(),
+        style,
+        lightingUniforms([]),
+      );
+      // Probe just inside the wall at the centre of each opening, floor to ceiling.
+      function across(run) {
+        const { a, b } = run.holes[0];
+        const along = (a + b) / 2,
+          into = run.face + run.sign * 6;
+        const x = (run.vertical ? into : along) / 1000;
+        const y = (run.vertical ? along : into) / 1000;
+        const heights = [],
+          matrix = new Matrix4();
+        for (const mesh of trim.children) {
+          if (!mesh.isInstancedMesh || mesh.userData.storey !== run.storey)
+            continue;
+          mesh.geometry.computeBoundingBox();
+          for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, matrix);
+            const { min, max } = mesh.geometry.boundingBox
+              .clone()
+              .applyMatrix4(matrix);
+            if (min.x < x && x < max.x && min.y < y && y < max.y)
+              heights.push(Math.round(1000 * min.z - run.floor));
+          }
+        }
+        return heights;
+      }
+      assert.deepEqual(across(stair), [], style);
+      assert.deepEqual(across(voidEdge), [], style);
+      assert.ok(across(kitchen).includes(2100), style);
+      trim.dispose();
+    }
+  }
+});
+
 test("flush window trim leaves the counter, sink surround and dishwasher top clear", () => {
   const barn = JSON.parse(readFileSync("houses/barn-loft.plandl.json"));
   for (const source of [

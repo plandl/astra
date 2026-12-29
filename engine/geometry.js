@@ -1,5 +1,9 @@
 import { recline } from "./lounger.js";
+import { carportFrame, isCarport } from "./roof-joinery.js";
+import { rainwater } from "./rainwater.js";
 import { fenceParts } from "./garden.js";
+import { flowerParts } from "./flowers.js";
+import { shrubParts } from "./shrubs.js";
 import { furnitureParts } from "./furniture.js";
 import {
   BufferGeometry,
@@ -74,6 +78,15 @@ function appendGeometry(geometry, group, x = 0, y = 0, z = 0) {
 export function batches(model, style, trackPieces = false, buildings) {
   const groups = new Map();
   for (const [index, s] of model.solids.entries()) {
+    // Modern blinds have a track in the reveal instead of a wall-mounted rod.
+    if (s.curtainTrack && style === "Modern") continue;
+    if (
+      model.rainwaterOnly &&
+      s.kind === "roof" &&
+      !s.surfaces &&
+      !isCarport(s)
+    )
+      continue;
     if (s.open && s.parts && s.grip) continue;
     const fence = s.id.startsWith("fence:");
     const stack = isStack(s);
@@ -91,10 +104,20 @@ export function batches(model, style, trackPieces = false, buildings) {
                 ? "base"
                 : "shell";
       const vehicle = s.material === "car" ? s.id : undefined;
-      const key = [s.storey, phase, material, site, vehicle, stack].join("/");
+      const drainage = !!part?.rainwater;
+      const key = [
+        s.storey,
+        phase,
+        material,
+        site,
+        vehicle,
+        stack,
+        drainage,
+      ].join("/");
       if (!groups.has(key))
         groups.set(key, {
           material,
+          rainwater: drainage,
           stack,
           phase,
           site,
@@ -117,6 +140,19 @@ export function batches(model, style, trackPieces = false, buildings) {
       }
       return batch;
     }
+    if (style && isCarport(s)) {
+      for (const part of carportFrame(
+        s,
+        model.context ?? model.solids,
+        style,
+      )) {
+        triangles(
+          layer(part.material, { ...part, rainwater: true }),
+          part.positions,
+        );
+      }
+      if (model.rainwaterOnly && !s.surfaces) continue;
+    }
     if (stack && style) {
       for (const p of stackParts(s, style)) {
         const sink = layer(p.material, p);
@@ -133,7 +169,13 @@ export function batches(model, style, trackPieces = false, buildings) {
         prism(p.footprint, p.bottom, p.top, { caps: sink, sides: sink });
       }
     } else if (s.parts) {
-      for (const [j, p] of furnitureParts(s, style).entries()) {
+      const parts =
+        style && s.fitting === "BUSH"
+          ? shrubParts(s)
+          : style && s.fitting === "FLOWERS"
+            ? flowerParts(s, style)
+            : furnitureParts(s, style);
+      for (const [j, p] of parts.entries()) {
         const group = layer(p.material, p),
           start = group.positions.length;
         if (p.form?.shape === "lathe") {
@@ -166,14 +208,16 @@ export function batches(model, style, trackPieces = false, buildings) {
           appendGeometry(g, group, 0, 0, p.bottom);
           continue;
         }
-        shaped(
-          p.footprint,
-          p.bottom,
-          p.top,
-          p.form,
-          group,
-          Math.floor(hash(index, j) * 100000),
-        );
+        if (p.faces) triangles(group, p.faces);
+        else
+          shaped(
+            p.footprint,
+            p.bottom,
+            p.top,
+            p.form,
+            group,
+            Math.floor(hash(index, j) * 100000),
+          );
         if (p.hinge) recline(group, start, p.hinge);
         if (!PLANT_ROLES[p.material]) continue;
         const t = p.plant;
@@ -189,7 +233,17 @@ export function batches(model, style, trackPieces = false, buildings) {
           group.plants.push(...attr);
       }
     } else if (s.surfaces) {
-      for (const face of s.surfaces) {
+      if (s.kind === "roof" && style) {
+        for (const { positions, ...part } of rainwater(
+          s,
+          model.context ?? model.solids,
+          style,
+        )) {
+          triangles(layer(part.material, part), positions);
+        }
+        if (model.rainwaterOnly) continue;
+      }
+      for (const face of s.displaySurfaces ?? s.surfaces) {
         const group = layer(face.material, face.vault ? face : undefined),
           offset = (group.positions.length / 3) * 2;
         const uv = triangles(group, face.positions, face.uvs);

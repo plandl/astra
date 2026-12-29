@@ -747,7 +747,8 @@
         "wall": "top",
         "offset": 1100,
         "width": 1600,
-        "tall": true
+        "tall": true,
+        "curtains": true
       },
       "bed": {
         "wall": "left",

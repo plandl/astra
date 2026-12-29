@@ -102,10 +102,9 @@ test("scene batches preserve finite coordinates, UVs and the storey cut", () => 
 });
 
 import { orientPlan } from "@plandl/core";
-import { Vector3 } from "three";
-import { siteFrame } from "./engine/site.js";
+import { Matrix4, Vector3 } from "three";
 import { designs } from "./engine/styles.js";
-import { exteriorWindows } from "./engine/details.js";
+import { elevations, exteriorWindows } from "./engine/details.js";
 import { ornaments } from "./engine/ornaments.js";
 import { phaseAt } from "./engine/assembly.js";
 
@@ -127,17 +126,31 @@ test("rotations and reflections keep the porch aligned and window trim local", (
   const raw = readFileSync("house.json", "utf8");
   for (const mirror of [false, true])
     for (let i = 0; i < 4; i++) {
-      const model = buildScene(resolveSource(orientPlan(raw, i, mirror)).plan);
-      const { local, matrix } = siteFrame(model),
-        door = model.entrances[0];
-      assert.ok(
-        new Vector3(4.8, 1.5, 0)
-          .applyMatrix4(matrix)
-          .distanceTo(new Vector3(door.x / 1000, door.y / 1000, 0)) < 0.001,
-      );
-      const points = local.solids.flatMap((s) => s.footprint);
-      assert.equal(Math.min(...points.map((p) => p.x)), -162);
-      assert.equal(Math.max(...points.map((p) => p.x)), 9462);
+      const { plan } = resolveSource(orientPlan(raw, i, mirror));
+      const model = buildScene(plan);
+      const [entry] = elevations(plan, model).entries;
+      const [door] = model.entrances;
+      assert.deepEqual(entry.point(0), { x: door.x / 1000, y: door.y / 1000 });
+      const porch = entry.point(1);
+      assert.deepEqual(porch, {
+        x: door.x / 1000 + door.out.x,
+        y: door.y / 1000 + door.out.y,
+      });
+      const windows = exteriorWindows(plan, model);
+      assert.ok(windows.length);
+      for (const w of windows) {
+        const footprint = model.solids.find((s) => s.id === w.id).footprint;
+        const mid = w.point(0, w.glass);
+        for (const axis of ["x", "y"]) {
+          const coords = footprint.map((p) => p[axis]);
+          assert.ok(
+            Math.abs(
+              mid[axis] * 1000 -
+                (Math.min(...coords) + Math.max(...coords)) / 2,
+            ) < 1,
+          );
+        }
+      }
     }
 });
 test("each style supplies a different set of architectural details", () => {
@@ -164,7 +177,7 @@ import { project } from "./engine/shadows.js";
 const sample = resolveSource(readFileSync("house.json", "utf8")).plan;
 import { diningModel } from "./engine/dining.js";
 const home = diningModel(buildScene(sample), sample);
-const frame = siteFrame(home).matrix;
+const frame = new Matrix4();
 test("room profiles include the open kitchen, two living pendants and eight bedside lamps", () => {
   const lights = layoutLights(sample, home, frame);
   assert.equal(new Set(lights.map((l) => l.key)).size, 24);

@@ -1,7 +1,10 @@
 import * as T from "three";
+import { designs } from "./styles.js";
 import { layoutLights, lightMaterials } from "./lighting.js";
 import {
   SLAB_THICKNESS,
+  openingHeights,
+  opensToCeiling,
   rectangle,
   subtractConvex,
 } from "@plandl/core/geometry";
@@ -27,6 +30,9 @@ export function wallRuns(plan, model) {
     // Pane bounds are in site coordinates. Use the same floor for both
     // converting them to local heights and positioning the finished trim.
     const floor = room.floor ?? model.storeys[storey].elevation;
+    const heights = openingHeights(
+      room.roomHeight ?? model.storeys[storey].height,
+    );
     for (const [vertical, line, sign] of [
       [true, minX, 1],
       [true, maxX, -1],
@@ -65,11 +71,26 @@ export function wallRuns(plan, model) {
           const id = (o.prefix ?? "") + "window@" + o.location.line;
           const pane = o.type === "WINDOW" && panes.get(id);
           const upperPane = o.doors ? (panes.get(id + ":over") ?? pane) : pane;
+          // Beside stairs and voids PlanDL can leave the entire wall open.
+          // There is no lintel there to carry a casing or a cornice.
+          const fullHeight =
+            o.type === "OPENING" &&
+            (o.edge ||
+              opensToCeiling(plan, o) ||
+              heights.opening === heights.ceiling);
           openings.set(key, {
             a,
             b,
+            ...(upperPane?.surfaces && { raked: true }),
             sill: pane && !o.doors ? pane.bottom - floor : 0,
-            head: upperPane ? upperPane.top - floor : 2100,
+            head: upperPane
+              ? upperPane.top - floor
+              : fullHeight
+                ? heights.ceiling
+                : o.type === "OPENING"
+                  ? heights.opening
+                  : heights.door,
+            ...(fullHeight && { fullHeight: true }),
           });
         }
         const holes = [...openings.values()].sort((a, b) => a.a - b.a);
@@ -107,7 +128,7 @@ export function wallRuns(plan, model) {
 const finishes = {
   Modern: {
     panel: "#dac1a3",
-    base: "#987c61",
+    base: designs.Modern.colors.lacquer,
     edge: "#6d5340",
     frame: "#c29e78",
     crown: "#f8f5eb",
@@ -140,7 +161,7 @@ export function interior(plan, model, matrix, style, lighting) {
       key,
       new T.MeshStandardMaterial({
         color,
-        roughness: 0.6,
+        roughness: key === "base" && style === "Modern" ? 0.45 : 0.6,
         metalness: key === "edge" && deco ? 0.44 : 0,
       }),
     );
@@ -216,16 +237,25 @@ export function interior(plan, model, matrix, style, lighting) {
             [43, 18],
             [19, 65],
           ];
-    if (!model.vaults?.some((v) => v.room === room.name)) {
+    const vaulted = model.vaults?.some((v) => v.room === room.name);
+    function cornice(a, b) {
+      if (vaulted || b <= a) return;
       for (const [drop, depth] of profile)
-        strip("crown", start, end, height - drop, height, depth, true);
-      if (deco) strip("edge", start, end, height - 95, height - 86, 45, true);
+        strip("crown", a, b, height - drop, height, depth, true);
+      if (deco) strip("edge", a, b, height - 95, height - 86, 45, true);
     }
     function panels(a, b, cap = 840) {
       if (b - a < 1) return;
       const skirting = deco ? 132 : country ? 115 : 76;
       strip("base", a, b, 1, skirting, 28);
-      strip(deco ? "edge" : "frame", a, b, skirting - 10, skirting + 3, 32);
+      strip(
+        deco ? "edge" : country ? "frame" : "base",
+        a,
+        b,
+        skirting - 10,
+        skirting + 3,
+        32,
+      );
       if (!paneled || cap < skirting + 100) return;
       strip("panel", a, b, skirting, cap, 13);
       strip("base", a, b, cap - 38, cap, 26);
@@ -247,16 +277,30 @@ export function interior(plan, model, matrix, style, lighting) {
         } else if (i) strip("edge", x - 2, x + 2, skirting + 4, cap - 38, 16);
       }
     }
-    let cursor = start;
-    for (const { a, b, sill, head } of holes) {
+    let cursor = start,
+      crownStart = start;
+    for (const { a, b, sill, head, fullHeight, raked } of holes) {
+      if (raked) {
+        panels(cursor, a);
+        if (sill > 0) panels(a, b, Math.min(840, sill - 85));
+        cursor = b;
+        continue;
+      }
+      if (fullHeight) {
+        cornice(crownStart, a);
+        panels(cursor, a);
+        crownStart = cursor = b;
+        continue;
+      }
       const left = Math.max(start, a - width),
         right = Math.min(end, b + width);
       panels(cursor, left);
       if (sill > 0) panels(left, right, Math.min(840, sill - 85));
       const low = sill ? Math.max(0, sill - 65) : 0;
-      strip("frame", left, a, low, head, 35);
-      strip("frame", b, right, low, head, 35);
-      strip("frame", left, right, head, head + width, 36);
+      const casing = style === "Modern" && !sill ? "base" : "frame";
+      strip(casing, left, a, low, head, 35);
+      strip(casing, b, right, low, head, 35);
+      strip(casing, left, right, head, head + width, 36);
       if (sill) {
         // A flush counter owns the shared surface. Cut only the projecting
         // trim, leaving the compiled window ledge and exposed ends intact.
@@ -304,6 +348,7 @@ export function interior(plan, model, matrix, style, lighting) {
       }
       cursor = right;
     }
+    cornice(crownStart, end);
     panels(cursor, end);
   }
   // A stepped plaster rose around each hanging light. Build it in the

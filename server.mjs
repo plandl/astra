@@ -51,7 +51,7 @@ const bundle = await build({
             let contents = await readFile(path, "utf8");
             function extend(before, after) {
               if (!contents.includes(before))
-                throw Error("Sun panel playback changed: " + before);
+                throw Error("Sun panel changed: " + before);
               contents = contents.replace(before, after);
             }
             extend(
@@ -112,11 +112,35 @@ const bundle = await build({
               ' : element.astraDay ? "Loop from dawn to dawn" : dayTitle + " (loops)";',
             );
             extend("Play the year at ", "Loop the year at ");
-            // Read and restore the actual clock, including a paused minute
-            // between slider ticks. Leave place and plot north alone.
+            // In Astra the survey sets the starting bearing. Keep an explicit
+            // choice (including 0°) through panel restores and site redraws.
+            extend("let fixed;", "let plotNorth, chosenNorth;");
+            extend("if (fixed !== undefined)\n            return;", "");
             extend(
-              "const fixNorth = (degrees) => {",
+              "rememberNorth(planKey, north);",
+              "chosenNorth = north; rememberNorth(planKey, north);",
+            );
+            extend(
+              "north = fixed ?? rememberedNorth(planKey);",
+              "north = chosenNorth ?? plotNorth ?? rememberedNorth(planKey);",
+            );
+            extend(
+              "north = fixed ?? Math.round",
+              "north = chosenNorth = Math.round",
+            );
+            extend(
+              "northFixed: () => fixed !== undefined",
+              "northFixed: () => false",
+            );
+            const lock = contents.match(
+              /const fixNorth = \(degrees\) => \{[\s\S]*?\n    \};/,
+            );
+            if (!lock?.[0].includes("northNumber.disabled"))
+              throw Error("Sun panel plot bearing changed");
+            extend(
+              lock[0],
               `element.astraClock = {
+                place: current,
                 read: () => ({ dayOfYear: day, minutes }),
                 set(value) {
                   stop();
@@ -125,7 +149,13 @@ const bundle = await build({
                   setDay(value.dayOfYear);
                 },
               };
-              const fixNorth = (degrees) => {`,
+              const fixNorth = (degrees) => {
+                plotNorth = degrees === undefined ? undefined : Math.round(normalizeDegrees(degrees)) % 360;
+                const next = chosenNorth ?? plotNorth ?? rememberedNorth(planKey);
+                if (next === north) return;
+                north = next;
+                update();
+              };`,
             );
             return { contents, loader: "js" };
           },
@@ -245,7 +275,10 @@ const bundle = await build({
 });
 const routes = new Map([
   ["/plandl.svg", ["image/svg+xml", await readFile("plandl.svg")]],
-  ["/art-deco-dining.jpg", ["image/jpeg", await readFile("art-deco-dining.jpg")]],
+  [
+    "/art-deco-dining.jpg",
+    ["image/jpeg", await readFile("art-deco-dining.jpg")],
+  ],
   [
     "/route-worker.js",
     ["text/javascript", routeWorker.outputFiles[0].contents],

@@ -1,5 +1,11 @@
 import { wallRuns } from "./interior.js";
-import { tableFlowers } from "@plandl/core/geometry";
+import {
+  SLAB_THICKNESS,
+  tableFlowers,
+  area,
+  clipConvex,
+  rectangle,
+} from "@plandl/core/geometry";
 import * as T from "three";
 import { lightMaterials } from "./lighting.js";
 
@@ -43,6 +49,123 @@ function painted(width, height, draw) {
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
+}
+
+// These panoramic prints share the room palette, with a different composition
+// in each bedroom. Draw at the installed 2:1 ratio so suns stay circular.
+function panorama(style, index) {
+  const [cream, green, clay, gold, ink] = palettes[style];
+  return painted(1024, 512, (c, rect, disc, path) => {
+    rect(cream, 0, 0, 1024, 512);
+    c.save();
+    c.beginPath();
+    c.rect(36, 36, 952, 440);
+    c.clip();
+    const x = [328, 652, 476][index];
+    if (style === "Art Deco") {
+      rect(ink, 0, 0, 1024, 512);
+      for (let j = -12; j <= 12; j++) {
+        const a = j * 0.13;
+        path(
+          gold,
+          [
+            [512, 365],
+            [512 + 1100 * Math.sin(a), 365 - 1100 * Math.cos(a)],
+          ],
+          2,
+        );
+      }
+      disc(gold, 512, 278, 123);
+      disc(clay, 512, 278, 110);
+      for (const sign of [-1, 1]) {
+        c.save();
+        c.translate(512, 0);
+        c.scale(sign, 1);
+        for (let k = 0; k < 5; k++) {
+          const u = 520 - 69 * k,
+            v = 89 + 28 * k;
+          const ridge = [
+            [u, v],
+            [u - 65, v + 75],
+            [u - 65, v + 138],
+            [-12, 445],
+          ];
+          path(k % 2 ? ink : green, [...ridge, [-12, 512], [550, 512]]);
+          path(gold, ridge, 5);
+          path(
+            gold,
+            ridge.map(([x, y]) => [x + 14, y + 22]),
+            2,
+          );
+        }
+        c.restore();
+      }
+      for (let i = 0; i < 2; i++) {
+        c.lineWidth = 4 - i * 2;
+        c.strokeStyle = gold;
+        c.strokeRect(49 + i * 9, 49 + i * 9, 926 - i * 18, 414 - i * 18);
+      }
+    } else if (style === "Country") {
+      rect("#c6d8d5", 0, 0, 1024, 512);
+      disc("#fff1c8", x, 163, 84);
+      for (const [k, col] of [
+        "#859f98",
+        "#567567",
+        "#d6b46e",
+        "#829366",
+        green,
+      ].entries()) {
+        const hills = Array.from({ length: 104 }, (_, i) => [
+          i * 10,
+          222 +
+            k * 44 +
+            36 * Math.sin(0.094 * i + k + index) +
+            8 * Math.sin(0.28 * i + k),
+        ]);
+        path(col, [...hills, [1040, 512], [0, 512]]);
+      }
+      // Meadow daisies in the foreground, each on a leaning stem.
+      for (let i = 0; i < 46; i++) {
+        const a = 65 + i * 20 + 16 * Math.cos(i * 3),
+          y = 381 + 56 * Math.sin(i * 11.39 + index) + 26 * Math.cos(i * 1.76);
+        const r = 4 + 4 * (1 + Math.sin(i * 14));
+        path(
+          "#344e36",
+          [
+            [a + 17, 485],
+            [a, y],
+          ],
+          3,
+        );
+        path("#bec284", [
+          [a + 11, y + 54],
+          [a - 17, y + 31],
+          [a + 8, y + 42],
+        ]);
+        for (let k = 0; k < 6; k++)
+          disc(
+            i % 3 ? cream : clay,
+            a + r * Math.cos((k * tau) / 6),
+            y + r * Math.sin((k * tau) / 6),
+            r * 0.65,
+          );
+        disc(gold, a, y, r * 0.61);
+      }
+    } else {
+      rect("#d8d5c2", 0, 0, 1024, 512);
+      disc(clay, x, 200, 106);
+      disc("#779c97", 866, 718, 553);
+      disc(green, 135, 805, 590);
+      for (let i = 0; i < 10; i++) {
+        c.beginPath();
+        c.arc(830, 800, 460 + i * 12, Math.PI, tau);
+        c.strokeStyle = i === 0 ? gold : ink;
+        c.lineWidth = i === 0 ? 9 : 4;
+        c.stroke();
+      }
+    }
+    c.restore();
+  });
 }
 
 function print(style, index) {
@@ -392,10 +515,120 @@ export function diningModel(model, plan, rugs = true) {
   };
 }
 
+// A bed's first edge is the headboard, in the placed building's coordinates.
+// Use the highest of the three headboard profiles and leave room for the
+// picture rail at the top. Do not shift the art off-centre to dodge a window.
+function bedroomLayout(plan, model, runs) {
+  const beds = new Map(
+    plan.furniture
+      .filter((f) => f.type === "BED")
+      .map((f) => [(f.prefix ?? "") + "furniture@" + f.location.line, f]),
+  );
+  const prints = [];
+  for (const bed of model.solids) {
+    const spec = beds.get(bed.id);
+    if (!spec || bed.footprint.length !== 4) continue;
+    const [a, b, , foot] = bed.footprint;
+    const vertical = a.x === b.x,
+      u = vertical ? "y" : "x",
+      v = vertical ? "x" : "y";
+    const mid = (a[u] + b[u]) / 2,
+      sign = Math.sign(foot[v] - a[v]);
+    const width = Math.min(1420, Math.abs(b[u] - a[u]) * 0.72);
+    if (width < 580) continue;
+    const left = mid - width / 2 - 30,
+      right = mid + width / 2 + 30;
+    const run = runs.find(
+      (r) =>
+        r.room.name === spec.room &&
+        (r.room.roomType === "BEDROOM" ||
+          (!r.room.roomType &&
+            plan.rooms.some(
+              (parent) =>
+                parent.prefix === r.room.prefix &&
+                parent.storey === r.room.storey &&
+                parent.roomType === "BEDROOM" &&
+                parent.compound &&
+                parent.compound === r.room.compound,
+            ))) &&
+        r.storey === bed.storey &&
+        r.vertical === vertical &&
+        r.sign === sign &&
+        Math.abs(r.face - a[v]) < 90 &&
+        left > r.start + 90 &&
+        right < r.end - 90,
+    );
+    if (!run || run.holes.some((h) => left < h.b + 110 && right > h.a - 110))
+      continue;
+    const { face, storey, floor, room } = run;
+    const ceiling =
+      floor +
+      (room.roomHeight ?? model.storeys[storey].height) -
+      SLAB_THICKNESS;
+    const bottom = floor + 1380,
+      top = bottom + width / 2 + 60;
+    if (top > ceiling - 215) continue;
+    const low = Math.min(face, face + 145 * sign),
+      high = Math.max(face, face + 145 * sign);
+    const mount = vertical
+      ? rectangle(low, left, high, right)
+      : rectangle(left, low, right, high);
+    if (
+      model.solids.some((s) => {
+        if (
+          s.storey !== storey ||
+          s === bed ||
+          s.bottom > top + 60 ||
+          s.kind === "wall"
+        )
+          return false;
+        if (s.top < bottom - 60 && !s.parts?.some((p) => p.top >= bottom - 60))
+          return false;
+        // Terrace roof outlines can wrap around the room. Test the actual
+        // soffit triangles, since the low eave may be several metres away.
+        if (s.kind === "roof" && s.surfaces) {
+          for (const face of s.surfaces) {
+            if (face.material !== "soffit") continue;
+            const p = face.positions;
+            for (let j = 0; j < p.length; j += 9) {
+              if (Math.min(p[j + 2], p[j + 5], p[j + 8]) > top + 60) continue;
+              const tri = [j, j + 3, j + 6].map((k) => ({
+                x: p[k],
+                y: p[k + 1],
+              }));
+              if (area(clipConvex(tri, mount)) > 0) return true;
+            }
+          }
+          return false;
+        }
+        const side = s.footprint.map((p) => sign * (p[v] - face)),
+          span = s.footprint.map((p) => p[u]);
+        return (
+          Math.min(...side) < 145 &&
+          Math.max(...side) > 0 &&
+          Math.min(...span) < right + 45 &&
+          Math.max(...span) > left - 45
+        );
+      })
+    )
+      continue;
+    const line = face + sign * 2;
+    prints.push({
+      x: (vertical ? line : mid) / 1000,
+      y: (vertical ? mid : line) / 1000,
+      z: (bottom + top) / 2000,
+      w: width / 1000,
+      angle: vertical ? (sign * Math.PI) / 2 : sign === 1 ? Math.PI : 0,
+      storey,
+      bed: bed.id,
+    });
+  }
+  return prints;
+}
+
 // Hang prints only on continuous wall spans clear of openings and tall furniture.
 function galleryLayout(plan, model, rooms) {
   const art = [];
-  if (!rooms.size) return art;
   const runs = wallRuns(plan, model);
   for (const room of rooms) {
     let best;
@@ -455,7 +688,7 @@ function galleryLayout(plan, model, rooms) {
       });
     }
   }
-  return art;
+  return art.concat(bedroomLayout(plan, model, runs));
 }
 export function diningDecor(style, lighting, decor, artwork) {
   const root = new T.Group(),
@@ -498,14 +731,15 @@ export function diningDecor(style, lighting, decor, artwork) {
     roughness: 0.38,
   });
   const mount = mat("mat", cream);
-  for (const [index, { x, y, z, w, angle, storey }] of artwork.entries()) {
+  for (const [index, { x, y, z, w, angle, storey, bed }] of artwork.entries()) {
     const i = index % 3;
     const frame = new T.Group();
     frame.position.set(x, y, z);
     frame.rotation.z = angle;
     frame.userData.storey = storey;
     root.add(frame);
-    const h = w * 1.375;
+    const h = bed ? w / 2 : w * 1.375;
+    const key = (bed ? "panorama" : "art") + i;
     put(
       frame,
       new T.BoxGeometry(w + 0.06, 0.043, h + 0.06),
@@ -525,7 +759,8 @@ export function diningDecor(style, lighting, decor, artwork) {
     const canvas = put(
       frame,
       new T.PlaneGeometry(w, h),
-      mat("art" + i, "white", { map: print(style, i) }),
+      materials.get(key) ??
+        mat(key, "white", { map: bed ? panorama(style, i) : print(style, i) }),
       0,
       -0.052,
       0,

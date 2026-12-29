@@ -11,7 +11,8 @@ export function exteriorWindows(plan, model) {
   );
   const windows = [];
   for (const s of model.solids) {
-    if (s.kind !== "window") continue;
+    // Gable glazing already carries its sloped head and reveals in the mesh.
+    if (s.kind !== "window" || s.surfaces) continue;
     const o = openings.get(s.id.replace(/(~\d+|:over)$/, ""));
     if (!o) continue;
     const normal = openingInward(o),

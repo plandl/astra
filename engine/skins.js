@@ -36,6 +36,40 @@ const trim = {
   soft: "#778e84",
 };
 
+// A tile of fine soil and overlapping bark chips, at garden scale.
+function mulch() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 512;
+  const g = canvas.getContext("2d");
+  let seed = 611;
+  const rand = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+  g.fillStyle = "#402a21";
+  g.fillRect(0, 0, 512, 512);
+  const chips = [
+    "#281b18",
+    "#4d3425",
+    "#39221a",
+    "#654834",
+    "#75533b",
+    "#563622",
+  ];
+  for (let i = 0; i < 6500; i++) {
+    const length = 2 + rand() ** 3 * 19;
+    g.setTransform(1, 0, 0, 1, 512 * rand(), 512 * rand());
+    g.rotate(rand() * Math.PI);
+    g.fillStyle = chips[Math.floor(rand() * chips.length)];
+    g.fillRect(-length * 0.5, 0, length, 1 + length * 0.26);
+    g.fillStyle = "#daa86848";
+    g.fillRect(-length * 0.38, 0, length * 0.74, 0.94);
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.repeat.setScalar(1 / 0.74);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
 function boards(metal) {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -84,11 +118,13 @@ export class SkinLibrary {
       const map =
         key === "water" || key === "deck"
           ? poolMap(key === "water")
-          : key === "outer-wall"
-            ? boards(false)
-            : key === "roof-tile"
-              ? boards(true)
-              : (textureFor(key === "path" ? "terrace" : key) ?? null);
+          : key === "soil"
+            ? mulch()
+            : key === "outer-wall"
+              ? boards(false)
+              : key === "roof-tile"
+                ? boards(true)
+                : (textureFor(key === "path" ? "terrace" : key) ?? null);
       const transparent = SEE_THROUGH.has(key);
       const mat = new T.MeshStandardMaterial({
         name: key,
@@ -104,8 +140,13 @@ export class SkinLibrary {
         roughness: key === "roof-tile" ? 0.5 : spec.roughness,
         metalness: key === "roof-tile" ? 0.32 : (spec.metalness ?? 0),
         flatShading: FACETED.has(key),
+        side: FACETED.has(key) ? T.DoubleSide : T.FrontSide,
         vertexColors: !!PLANT_ROLES[key],
       });
+      if (key === "soil") {
+        mat.bumpMap = map;
+        mat.bumpScale = 0.005;
+      }
       if (!NO_SNOW.has(key)) addSnow(mat, season, { grass: key === "lawn" });
       if (key === "water") {
         animateWater(mat);
@@ -160,6 +201,8 @@ export class SkinLibrary {
       ...gardenColors(name),
       ...poolColors(name),
       ...design.colors,
+      "door-lining":
+        name === "Modern" ? design.colors.lacquer : design.colors.frame,
     }))
       this.materials.get(key).color.set(color);
     for (const key of ["metal", "dark", "floor"]) {
